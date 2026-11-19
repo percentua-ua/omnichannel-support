@@ -26,6 +26,12 @@ services:
       Simulator__Enabled: "true"
       # Optional — set in a .env file next to this compose file:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
+      Voyage__ApiKey: ${Voyage__ApiKey:-}
+      # Voyage (default) or Ollama; Ollama runs on the host, outside this stack.
+      Embeddings__Provider: ${Embeddings__Provider:-Voyage}
+      Ollama__BaseUrl: ${Ollama__BaseUrl:-http://host.docker.internal:11434/}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./samples/perfume-shop/knowledge:/knowledge:ro
     depends_on:

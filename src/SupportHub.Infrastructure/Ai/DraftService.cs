@@ -40,11 +40,11 @@ public sealed class DraftService(
             ? []
             : await search.SearchAsync(query, SourceCount, cancellationToken);
 
-        var result = await claude.CallToolAsync(
+        var result = await claude.CompleteJsonAsync(
             settings.Model,
             DraftPrompts.DraftSystem,
             DraftPrompts.DraftUser(transcript, hits),
-            DraftPrompts.SubmitDraftTool,
+            DraftPrompts.DraftSchema,
             settings.MaxTokens,
             cancellationToken);
 
@@ -54,9 +54,9 @@ public sealed class DraftService(
     }
 
     private Draft BuildDraft(
-        string conversationId, List<Message> history, string query, IReadOnlyList<KnowledgeHit> hits, ToolCallResult result, string model)
+        string conversationId, List<Message> history, string query, IReadOnlyList<KnowledgeHit> hits, StructuredResult result, string model)
     {
-        var input = result.Input;
+        var input = result.Output;
         var citations = ReadSourceIds(input)
             .Where(id => id >= 1 && id <= hits.Count)
             .Distinct()

@@ -111,3 +111,43 @@
 
 **Steps:** No `Voyage:ApiKey`; call search.
 **Expected:** No results (503 from the API); drafts go to a human.
+
+### TC-KNW-015 — Embeddings provider switch
+- **Refs:** KNW-017
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `EmbeddingProviderTests.Provider_setting_selects_the_embeddings_client`
+
+**Steps:** Build the services with `Embeddings:Provider = Ollama`, then with no provider.
+**Expected:** Ollama client with model `bge-m3` and 1024 dimensions; otherwise the Voyage client.
+
+### TC-KNW-016 — Ollama embeds in batches over /api/embed
+- **Refs:** KNW-018
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `EmbeddingProviderTests.Ollama_posts_batches_to_api_embed_and_keeps_input_order`
+
+**Steps:** `Ollama:BatchSize = 2`; embed 3 inputs against a fake Ollama.
+**Expected:** Two requests to `http://localhost:11434/api/embed`, `model: bge-m3`, no auth header; vectors in input order.
+
+### TC-KNW-017 — Wrong vector size is reported
+- **Refs:** KNW-019
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `EmbeddingProviderTests.Wrong_vector_size_fails_with_model_and_both_sizes`
+
+**Steps:** `Ollama:Dimensions = 4`; the fake Ollama returns 3 numbers.
+**Expected:** The call fails; the error names `bge-m3`, 3 and 4.
+
+### TC-KNW-018 — Vector index follows the provider's size
+- **Refs:** KNW-020
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `EmbeddingProviderTests.Vector_index_needs_update_only_when_the_size_differs`
+
+**Steps:** Compare a listed 1024-dimension `knowledge_vector` index with 768 and with 1024.
+**Expected:** Update needed for 768 only.
+
+### TC-KNW-019 — Local sync and search with Ollama
+- **Refs:** KNW-017, KNW-018, KNW-031
+- **Level:** manual · **Type:** smoke · **Priority:** medium
+- **Automation:** manual
+
+**Steps:** Ollama running with `bge-m3`; `Embeddings:Provider = Ollama`, no `Voyage:ApiKey`; start the API, run a full sync, then `GET /api/knowledge/search?q=скільки коштує доставка`.
+**Expected:** Sync succeeds with `embeddingModel: bge-m3` on every chunk; the shipping document is among the results (fusion order, no rerank).

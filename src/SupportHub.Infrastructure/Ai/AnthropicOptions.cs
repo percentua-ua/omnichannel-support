@@ -14,7 +14,8 @@ public sealed class AnthropicOptions
     /// <summary>Cheap model for rewriting the conversation into a search query.</summary>
     public string FastModel { get; set; } = "claude-haiku-4-5";
 
-    public int MaxTokens { get; set; } = 1500;
+    /// <summary>Includes the model's thinking tokens (ADR 0007).</summary>
+    public int MaxTokens { get; set; } = 8000;
 
     public bool IsEnabled => !string.IsNullOrWhiteSpace(ApiKey);
 }

@@ -19,11 +19,11 @@ internal static class SystemEndpoints
             IEnumerable<IKnowledgeSource> sources,
             IOptions<TelegramOptions> telegram,
             IOptions<AnthropicOptions> anthropic,
-            IOptions<VoyageOptions> voyage) => TypedResults.Ok(new SystemStatusDto(
+            IEmbeddingClient embedder) => TypedResults.Ok(new SystemStatusDto(
                 [.. channels.Select(c => c.Channel)],
                 telegram.Value.IsEnabled ? telegram.Value.Mode.ToString() : null,
                 new AiStatusDto(anthropic.Value.IsEnabled, anthropic.Value.Model, anthropic.Value.FastModel),
-                new EmbeddingsStatusDto(voyage.Value.IsEnabled, voyage.Value.EmbeddingModel),
+                new EmbeddingsStatusDto(embedder.IsEnabled, embedder.Model),
                 [.. sources.Select(s => s.Name)])))
             .WithTags("System");
 

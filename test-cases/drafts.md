@@ -24,7 +24,7 @@ Integration cases here use fake Claude and Voyage HTTP handlers so they are dete
 - **Automation:** planned
 
 **Steps:** 25 messages, one with a card number; generate a draft with fake Claude/Voyage.
-**Expected:** Query rewrite uses the fast model; prompt has the last 20 messages, `[card]` instead of the number, 5 sources, forced `submit_draft`; the draft stores model, tokens and query.
+**Expected:** Query rewrite uses the fast model; prompt has the last 20 messages, `[card]` instead of the number, 5 sources, a JSON-schema `output_config.format`; the draft stores model, tokens and query.
 
 ### TC-DRF-004 — Unknown citation ids are dropped
 - **Refs:** DRF-006

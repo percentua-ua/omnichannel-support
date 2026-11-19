@@ -7,7 +7,7 @@ namespace SupportHub.Infrastructure.Channels.Instagram;
 
 public sealed record InstagramProfile(string? Name, string? Username);
 
-/// <summary>Instagram API with Instagram Login (graph.instagram.com).</summary>
+/// <summary>Instagram messaging over the Graph API (host from <c>Instagram:GraphHost</c>).</summary>
 public sealed class InstagramClient(HttpClient http, IOptions<InstagramOptions> options)
 {
     /// <returns>The <c>message_id</c> of the sent message.</returns>

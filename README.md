@@ -14,6 +14,7 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 - [How a message flows](#how-a-message-flows)
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
+- [Run everything locally (step by step)](#run-everything-locally-step-by-step)
 - [Docker Compose (MongoDB + API + UI)](#docker-compose-mongodb--api--ui)
 - [Local Ollama setup](#local-ollama-setup)
 - [Configuration](#configuration)
@@ -38,7 +39,7 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 | AI drafts (Claude) with citations and `needs_human` | done |
 | Knowledge: Markdown folder, Confluence Cloud, hybrid search | done |
 | Admin UI (React) | done — [`web/`](web), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
-| WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); not yet tried against live accounts |
+| WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram receives live DMs, the others are not yet tried against live accounts |
 | Authentication | not yet — don't expose publicly |
 
 ## Architecture
@@ -54,7 +55,7 @@ infrastructure: data, vectors, full-text search, job queue, locks and change eve
                     ┌──────────────────── SupportHub.Api ────────┴──────────────┐
                     │ Endpoints (REST)   SignalR /hubs/inbox   OpenAPI           │
                     │ InboxIngestService   ReplyService   InboxQueries           │
-                    │ DraftWorker ─► DraftService ─► KnowledgeSearchService ─────┼── Voyage (embeddings, rerank)
+                    │ DraftWorker ─► DraftService ─► KnowledgeSearchService ─────┼── Voyage or Ollama (embeddings), Voyage (rerank)
                     │ JobWorker  ─► send_reply / knowledge_sync handlers         │
                     │ KnowledgeSyncScheduler ─► KnowledgeSyncService ◄───────────┼── Markdown folder / Confluence
                     │ TelegramPollingService   InboxChangeNotifier (change stream)│
@@ -81,7 +82,7 @@ Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stac
    - takes the last 20 messages and masks personal data (`PiiMasker`);
    - rewrites them into one search query (`Anthropic:FastModel`);
    - retrieves the top 5 knowledge chunks (hybrid search, below);
-   - calls Claude (`Anthropic:Model`) with a forced `submit_draft` tool → answer, cited source ids, confidence,
+   - calls Claude (`Anthropic:Model`) with a structured-output JSON schema → answer, cited source ids, confidence,
      `needs_human`, reason, language;
    - stores the draft (older pending drafts become `Superseded`).
 4. **Review.** The agent approves (as-is or edited), rejects, or regenerates. Approving or a manual reply creates
@@ -116,8 +117,10 @@ docker-compose.yml              MongoDB + API + UI for local stack
 
 **Fast path (all in Docker):** see [Docker Compose](#docker-compose-mongodb--api--ui).
 
+**Everything incl. Ollama, admin UI and live Instagram:** see [Run everything locally](#run-everything-locally-step-by-step).
+
 **Local dev (API/UI on the host):** prerequisites — .NET SDK 10.0.400+, Docker (for MongoDB), Node 22+,
-PowerShell 7 (sample script). Optional: Anthropic and Voyage API keys, Telegram bot token from
+PowerShell 7 (sample script). Optional: Anthropic and Voyage API keys (or [Ollama](#local-ollama-setup) for free local embeddings), Telegram bot token from
 [@BotFather](https://t.me/BotFather).
 
 ```powershell
@@ -156,6 +159,119 @@ Try the demo shop (Aroma Lane perfume store):
 Then read conversations and drafts via `GET /api/conversations` and `GET /api/conversations/{id}/draft`.
 Without API keys the app still runs: drafts and search are disabled and logged as such.
 
+## Run everything locally (step by step)
+
+The full stack on one Windows machine: MongoDB in Docker, the API and admin UI on the host, free local embeddings
+with Ollama, Claude for drafts and, optionally, a live Instagram account through a tunnel. Secrets live in
+.NET user secrets (`%APPDATA%\Microsoft\UserSecrets\supporthub-api\secrets.json`), never in the repo.
+
+**Prerequisites:** .NET SDK 10.0.400+, Docker Desktop, [Ollama](#local-ollama-setup) with `bge-m3`. For the admin
+UI either Node 22+ or Docker (step 4). For Instagram also `cloudflared` (`winget install Cloudflare.cloudflared`).
+
+### 1. Start MongoDB
+
+```powershell
+docker compose up -d mongodb
+```
+
+If `localhost:27017` is already taken on your machine (for example by a MongoDB in WSL), publish the container on
+another port with a local, untracked `docker-compose.override.yml` and point the API at it:
+
+```yaml
+services:
+  mongodb:
+    ports:
+      - "127.0.0.1:27018:27017"
+```
+
+```powershell
+docker compose up -d mongodb
+dotnet user-secrets set "Mongo:ConnectionString" "mongodb://admin:supporthub-dev@localhost:27018/?directConnection=true&authSource=admin" --project src/SupportHub.Api
+```
+
+### 2. Make sure Ollama is running
+
+```powershell
+ollama list            # bge-m3 must be listed; otherwise: ollama pull bge-m3
+```
+
+### 3. Configure the API (once)
+
+```powershell
+cd src/SupportHub.Api
+dotnet user-secrets set "Embeddings:Provider" "Ollama"
+dotnet user-secrets set "Anthropic:ApiKey" "<Anthropic API key>"
+# Instagram (optional, see step 7)
+dotnet user-secrets set "Instagram:AccessToken" "<system-user token>"
+dotnet user-secrets set "Instagram:AccountId" "<Instagram account id>"
+dotnet user-secrets set "Meta:AppSecret" "<Meta app secret>"
+dotnet user-secrets set "Meta:VerifyToken" "<any random string>"
+dotnet user-secrets list   # check what is set
+```
+
+### 4. Build the admin UI (once, and after changes under `web/`)
+
+The API serves the built UI from `src/SupportHub.Api/wwwroot`. With Node 22+:
+
+```powershell
+cd web
+npm ci
+npm run build
+```
+
+Without Node 22 (for example an older Node on the machine), build in a container from the repo root:
+
+```powershell
+docker run --rm -v "${PWD}:/repo" -v /repo/web/node_modules -w /repo/web node:22-alpine sh -c "npm ci && npx vite build"
+```
+
+### 5. Run the API
+
+```powershell
+cd src/SupportHub.Api
+dotnet run
+```
+
+Open **http://localhost:5080**: the admin UI (inbox, drafts, knowledge). `GET /api/system/status` should show
+embeddings `bge-m3` and AI enabled. On startup the sample knowledge base is synced; after that every 2 minutes in
+Development (Knowledge page → *Sync now* / *Full re-index*, or `POST /api/knowledge/sync` with `{"full": false}`).
+
+### 6. Try it without any messenger
+
+Use **Simulate customer** at the top of the inbox, or `./samples/perfume-shop/simulate.ps1`. A draft appears about
+5 seconds after the last message; approve, edit or reject it in the conversation view. Test questions and
+expected answers: [`samples/perfume-shop/test-conversations.md`](samples/perfume-shop/test-conversations.md).
+
+### 7. Live Instagram (optional)
+
+Meta must reach your machine over HTTPS, so start a tunnel in a second terminal (keep it running):
+
+```powershell
+cloudflared tunnel --url http://localhost:5080
+```
+
+It prints a `https://<random>.trycloudflare.com` address; the address changes on every start. Then in the Meta app
+(*Use cases → Instagram API → API setup with Unified login*):
+
+1. **Configure webhooks:** callback `https://<random>.trycloudflare.com/webhooks/instagram`, verify token = the
+   `Meta:VerifyToken` you set → *Verify and save*. Subscribe the `messages` and `messaging_postbacks` fields.
+2. **Generate access tokens:** the Instagram account has *Webhook Subscription* on.
+3. While the app is unpublished, Meta only delivers DMs from accounts with a role on the app: add the sending
+   account under *App roles → Roles* as **Instagram Tester** and accept the invite in Instagram
+   (*Settings → Website permissions → Apps and websites → Tester invitations*).
+4. In the Instagram app of the business account: *Messages and story replies → Message controls → Connected
+   tools → Allow access to messages*.
+
+DM the business account; the conversation shows up in the inbox, the draft a few seconds later. Approving a draft
+sends the reply to the real customer.
+
+> While the tunnel runs, anyone with its URL can reach the API, which has no login yet. Stop the tunnel when done.
+
+### 8. Stop
+
+`Ctrl+C` in the API and tunnel terminals, then `docker compose stop mongodb` (data is kept; `docker compose down -v`
+wipes it).
+
 ## Docker Compose (MongoDB + API + UI)
 
 Starts MongoDB (with search), the API, and the admin UI. If MongoDB is already up from a previous
@@ -164,7 +280,7 @@ Starts MongoDB (with search), the API, and the admin UI. If MongoDB is already u
 ```powershell
 # Optional secrets for the API container
 copy .env.example .env
-# edit .env → Anthropic__ApiKey
+# edit .env → Anthropic__ApiKey, Voyage__ApiKey or Embeddings__Provider=Ollama
 
 docker compose up -d --build
 ```
@@ -191,37 +307,44 @@ docker compose up -d mongodb
 
 ## Local Ollama setup
 
-Install and run embedding models on the host (not part of Docker Compose). Useful for local embedding
-experiments; the app still uses Voyage until that integration is wired.
+Ollama gives free, local embeddings ([ADR 0006](specs/decisions/0006-ollama-local-embeddings.md)). It runs on
+the host, not in Docker Compose; the API container reaches it at `http://host.docker.internal:11434/`.
 
-**Windows**
-
-```powershell
-irm https://ollama.com/install.ps1 | iex
-ollama --version
-```
-
-Or download: https://ollama.com/download/windows
-
-**Pull an embedding model**
+**Install (Windows)** and pull the multilingual model (UA/RU/EN):
 
 ```powershell
-ollama pull nomic-embed-text
-# multilingual (larger): ollama pull bge-m3
+winget install Ollama.Ollama
+ollama pull bge-m3
 ```
 
-| Model | Approx. size | Dims |
-| --- | --- | --- |
-| `nomic-embed-text` | ~274 MB | 768 |
-| `bge-m3` | ~1.2 GB | 1024 |
+Or download: https://ollama.com/download/windows. Ollama starts in the background on `http://localhost:11434`.
 
-**Test**
+| Model | Approx. size | Dims | Notes |
+| --- | --- | --- | --- |
+| `bge-m3` | ~1.2 GB | 1024 | default; multilingual, same size as `voyage-3.5` |
+| `nomic-embed-text` | ~274 MB | 768 | mostly English; set `Ollama:Dimensions` to 768 |
+
+**Use it in the app**
 
 ```powershell
-curl http://localhost:11434/api/embed -d "{\"model\":\"nomic-embed-text\",\"input\":\"test\"}"
+cd src/SupportHub.Api
+dotnet user-secrets set "Embeddings:Provider" "Ollama"
+dotnet run
 ```
 
-API base: `http://localhost:11434` (`POST /api/embed`).
+With Docker Compose, set `Embeddings__Provider=Ollama` in `.env`. Then sync: `POST /api/knowledge/sync` with
+`{ "full": true }` (switching provider changes the model name, so every document is re-embedded anyway).
+
+- Reranking still needs `Voyage:ApiKey`; without it results are returned in rank-fusion order.
+- A model with a different vector size needs a matching `Ollama:Dimensions`; the `knowledge_vector` index is
+  updated at the next startup.
+- The first request after ~5 minutes idle loads the model (a few seconds).
+
+**Test Ollama directly**
+
+```powershell
+curl http://localhost:11434/api/embed -d "{\"model\":\"bge-m3\",\"input\":\"test\"}"
+```
 
 ## Configuration
 
@@ -235,10 +358,12 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | `Telegram` | `BotToken`, `Mode` (`Polling`/`Webhook`), `WebhookUrl`, `WebhookSecret` | disabled without token |
 | `Meta` | `AppSecret`, `VerifyToken`, `GraphApiVersion` (`v24.0`) | shared by WhatsApp and Instagram webhooks |
 | `WhatsApp` | `AccessToken`, `PhoneNumberId`, `BusinessAccountId` | enabled when all three are set; webhook `/webhooks/whatsapp` |
-| `Instagram` | `AccessToken`, `AccountId` | enabled when both are set; webhook `/webhooks/instagram` |
+| `Instagram` | `AccessToken`, `AccountId`, `GraphHost` (`graph.facebook.com`; `graph.instagram.com` for Instagram-login tokens) | enabled when token and account id are set; webhook `/webhooks/instagram` |
 | `Viber` | `AuthToken`, `SenderName` (`Support`), `WebhookUrl` | enabled with a token; the webhook URL is registered at startup |
-| `Anthropic` | `ApiKey`, `Model` (`claude-sonnet-5-5`), `FastModel` (`claude-haiku-4-5`), `MaxTokens` | drafts disabled without key |
-| `Voyage` | `ApiKey`, `EmbeddingModel` (`voyage-3.5`), `Dimensions` (1024), `RerankModel` (`rerank-2.5`), `MinRelevance` (0.3) | search disabled without key |
+| `Anthropic` | `ApiKey`, `Model` (`claude-sonnet-5-5`), `FastModel` (`claude-haiku-4-5`), `MaxTokens` (8000, includes thinking) | drafts disabled without key |
+| `Embeddings` | `Provider` (`Voyage`/`Ollama`) | which service embeds chunks and queries |
+| `Voyage` | `ApiKey`, `EmbeddingModel` (`voyage-3.5`), `Dimensions` (1024), `RerankModel` (`rerank-2.5`), `MinRelevance` (0.3) | with the Voyage provider, search is disabled without key; reranking always needs the key |
+| `Ollama` | `BaseUrl` (`http://localhost:11434/`), `EmbeddingModel` (`bge-m3`), `Dimensions` (1024), `BatchSize` (32) | used when `Embeddings:Provider` is `Ollama`; no key |
 | `Knowledge` | `SyncInterval` (15 min; 2 min in Development) | |
 | `MarkdownKnowledge` | `Path`, `BaseUrl` | enabled when `Path` is set |
 | `Confluence` | `BaseUrl`, `Email`, `ApiToken`, `SpaceKeys` | enabled when configured |
@@ -255,7 +380,7 @@ Every integration is optional (NFR-005): missing configuration disables the feat
 - **Confluence Cloud** — pages of `Confluence:SpaceKeys` via REST API v2; storage XHTML converted to sections.
 
 **Sync** (startup + every `SyncInterval`, one at a time via a lease): changed documents are chunked
-(≤ 2,400 characters, ~300 overlap), embedded with Voyage and upserted with deterministic ids; removed documents
+(≤ 2,400 characters, ~300 overlap), embedded with the configured provider (Voyage or Ollama) and upserted with deterministic ids; removed documents
 are deleted. State per source is in `sync_state`.
 
 **Search** (per draft):
@@ -264,8 +389,10 @@ are deleted. State per source is in `sync_state`.
 question ─► embedding (cached 30 days)
    ├─► $vectorSearch  knowledge_vector  (cosine, 200 candidates → 20)
    └─► $search        knowledge_text    (title + text → 20)
-         └─► reciprocal rank fusion (k = 60) ─► Voyage rerank ─► drop < 0.3 ─► top 5 to Claude
+         └─► reciprocal rank fusion (k = 60) ─► Voyage rerank* ─► drop < 0.3 ─► top 5 to Claude
 ```
+
+\* only with `Voyage:ApiKey`; otherwise the fusion order is used.
 
 Vector search needs MongoDB 8.3+ Community with `mongot` (free) or Atlas; the dev image bundles both. Details:
 [`specs/capabilities/knowledge/design.md`](specs/capabilities/knowledge/design.md).
@@ -368,7 +495,8 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 ## Known gaps
 
 - No authentication or agent assignment.
-- WhatsApp, Instagram and Viber haven't been tried against live accounts yet (smoke cases TC-CHN-028, -036, -041).
+- WhatsApp and Viber haven't been tried against live accounts yet (smoke cases TC-CHN-028, -036). Instagram (Unified-login
+  token) has received live DMs with sender profile lookup; sending a reply live is not yet confirmed (TC-CHN-041).
   Media isn't downloaded, delivery/read receipts aren't shown, and templates support body parameters only.
 - Many requirements are marked `planned` in `test-cases/` (integration tests for drafts, jobs, sync).
 - No OpenTelemetry metrics/tracing or health checks for dependencies yet.

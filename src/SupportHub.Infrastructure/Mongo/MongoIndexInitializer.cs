@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using SupportHub.Core.Domain;
@@ -11,7 +10,7 @@ namespace SupportHub.Infrastructure.Mongo;
 /// <summary>Creates regular and search indexes at startup. All operations are idempotent.</summary>
 internal sealed class MongoIndexInitializer(
     MongoContext context,
-    IOptions<VoyageOptions> voyageOptions,
+    IEmbeddingClient embedder,
     ILogger<MongoIndexInitializer> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -100,13 +99,22 @@ internal sealed class MongoIndexInitializer(
             var existing = await (await context.KnowledgeChunks.SearchIndexes.ListAsync(cancellationToken: ct)).ToListAsync(ct);
             var names = existing.Select(index => index["name"].AsString).ToHashSet();
 
-            if (!names.Contains(SearchIndexes.KnowledgeVector))
+            var vectorIndex = existing.FirstOrDefault(index => index["name"].AsString == SearchIndexes.KnowledgeVector);
+            if (vectorIndex is null)
             {
                 await context.KnowledgeChunks.SearchIndexes.CreateOneAsync(new CreateSearchIndexModel(
                     SearchIndexes.KnowledgeVector,
                     SearchIndexType.VectorSearch,
-                    SearchIndexes.KnowledgeVectorDefinition(voyageOptions.Value.Dimensions)), ct);
+                    SearchIndexes.KnowledgeVectorDefinition(embedder.Dimensions)), ct);
                 logger.LogInformation("Created vector search index {Index}", SearchIndexes.KnowledgeVector);
+            }
+            else if (SearchIndexes.VectorIndexNeedsUpdate(vectorIndex, embedder.Dimensions))
+            {
+                await context.KnowledgeChunks.SearchIndexes.UpdateAsync(
+                    SearchIndexes.KnowledgeVector, SearchIndexes.KnowledgeVectorDefinition(embedder.Dimensions), ct);
+                logger.LogWarning(
+                    "Updated vector search index {Index} to {Dimensions} dimensions for model {Model}; chunks are re-embedded on the next sync",
+                    SearchIndexes.KnowledgeVector, embedder.Dimensions, embedder.Model);
             }
 
             if (!names.Contains(SearchIndexes.KnowledgeText))
