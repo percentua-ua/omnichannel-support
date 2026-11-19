@@ -13,7 +13,7 @@ internal sealed class KnowledgeSyncScheduler(
     LeaseStore leases,
     IEnumerable<IKnowledgeSource> sources,
     IOptions<KnowledgeOptions> knowledgeOptions,
-    IOptions<VoyageOptions> voyageOptions,
+    IEmbeddingClient embedder,
     ILogger<KnowledgeSyncScheduler> logger) : BackgroundService
 {
     private const string LeaseName = "knowledge-sync-scheduler";
@@ -21,9 +21,9 @@ internal sealed class KnowledgeSyncScheduler(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!sources.Any() || !voyageOptions.Value.IsEnabled)
+        if (!sources.Any() || !embedder.IsEnabled)
         {
-            logger.LogWarning("No knowledge source or no Voyage:ApiKey configured; scheduled knowledge sync is disabled");
+            logger.LogWarning("No knowledge source or no configured embeddings provider; scheduled knowledge sync is disabled");
             return;
         }
 

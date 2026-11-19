@@ -2,7 +2,7 @@
 title: AI reply drafts
 prefix: DRF
 status: implemented
-version: 1
+version: 2
 ---
 
 # AI reply drafts
@@ -19,7 +19,7 @@ Prepare a reply for every customer question, grounded in the knowledge base, for
 - **DRF-002** A draft shall be generated only if the latest message is from the customer.
 - **DRF-003** The system shall use the last 20 messages as context, with personal data masked (AST-006).
 - **DRF-004** The system shall rewrite the conversation into one standalone search query with `Anthropic:FastModel`, then retrieve the top 5 knowledge chunks (KNW-030).
-- **DRF-005** The system shall generate the draft with `Anthropic:Model`, forcing the `submit_draft` tool so the result is structured: `answer`, `source_ids`, `confidence` (0–1), `needs_human`, `reason`, `language`.
+- **DRF-005** The system shall generate the draft with `Anthropic:Model` using structured outputs (`output_config.format`, JSON schema) so the result is structured: `answer`, `source_ids`, `confidence` (0–1), `needs_human`, `reason`, `language`. A response stopped by `max_tokens` or declined (`refusal`) shall fail the generation (DRF-009). See [ADR 0007](../../decisions/0007-structured-output-for-drafts.md).
 - **DRF-006** Citations shall include only source ids that were actually provided; invalid ids are dropped.
 - **DRF-007** `needsHuman` shall be true when the model says so **or** when no knowledge chunks were found.
 - **DRF-008** Saving a new draft shall mark older pending drafts of the conversation `Superseded`. If an outbound message was created after the triggering message, the new draft itself is saved as `Superseded`.

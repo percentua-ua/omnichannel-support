@@ -16,8 +16,8 @@ public sealed record KnowledgeSyncPayload(bool Full);
 public sealed class KnowledgeSyncService(
     MongoContext context,
     IEnumerable<IKnowledgeSource> sources,
-    VoyageClient voyage,
-    IOptions<VoyageOptions> voyageOptions,
+    IEmbeddingClient embedder,
+    IOptions<EmbeddingsOptions> embeddingsOptions,
     TimeProvider clock,
     ILogger<KnowledgeSyncService> logger)
 {
@@ -25,9 +25,10 @@ public sealed class KnowledgeSyncService(
 
     public async Task SyncAllAsync(bool full, CancellationToken cancellationToken)
     {
-        if (!voyageOptions.Value.IsEnabled)
+        if (!embedder.IsEnabled)
         {
-            throw new InvalidOperationException("Voyage:ApiKey is required to embed knowledge");
+            throw new InvalidOperationException(
+                $"The {embeddingsOptions.Value.Provider} embeddings provider is not configured (Voyage needs Voyage:ApiKey)");
         }
 
         foreach (var source in sources)
@@ -42,7 +43,7 @@ public sealed class KnowledgeSyncService(
         try
         {
             var indexed = await LoadIndexedVersionsAsync(source.Name, ct);
-            var model = voyageOptions.Value.EmbeddingModel;
+            var model = embedder.Model;
             var seen = new HashSet<string>();
 
             await foreach (var document in source.ListAsync(ct))
@@ -90,11 +91,9 @@ public sealed class KnowledgeSyncService(
     {
         var sections = await source.LoadSectionsAsync(document, ct);
         var chunks = _chunker.Chunk(sections);
-        var settings = voyageOptions.Value;
-
         var embeddings = chunks.Count == 0
             ? []
-            : await voyage.EmbedAsync(chunks.Select(c => EmbeddingInput(document.Title, c)).ToList(), VoyageInputType.Document, ct);
+            : await embedder.EmbedAsync(chunks.Select(c => EmbeddingInput(document.Title, c)).ToList(), EmbeddingInputType.Document, ct);
 
         var now = clock.GetUtcNow().UtcDateTime;
         var writes = chunks.Select((chunk, index) =>
@@ -112,7 +111,7 @@ public sealed class KnowledgeSyncService(
                 Url = document.Url,
                 Text = chunk.Text,
                 Embedding = embeddings[index],
-                EmbeddingModel = settings.EmbeddingModel,
+                EmbeddingModel = embedder.Model,
                 UpdatedAt = now
             };
             return new ReplaceOneModel<KnowledgeChunk>(Builders<KnowledgeChunk>.Filter.Eq(x => x.Id, entity.Id), entity) { IsUpsert = true };

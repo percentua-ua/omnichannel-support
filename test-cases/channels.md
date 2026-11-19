@@ -152,7 +152,15 @@
 - **Automation:** automated — `MetaGraphClientTests.WhatsApp_posts_to_the_facebook_graph_with_the_bearer_token`
 
 **Steps:** Send a WhatsApp and an Instagram reply through the registered clients with a stubbed HTTP handler.
-**Expected:** `https://graph.facebook.com/v24.0/{PhoneNumberId}/messages` and `https://graph.instagram.com/v24.0/{AccountId}/messages`, each with its channel's Bearer token.
+**Expected:** `https://graph.facebook.com/v24.0/{PhoneNumberId}/messages` and `https://graph.facebook.com/v24.0/{AccountId}/messages`, each with its channel's Bearer token.
+
+### TC-CHN-052 — Instagram Graph host is configurable
+- **Refs:** CHN-028
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `MetaGraphClientTests.Instagram_uses_the_configured_graph_host`
+
+**Steps:** Set `Instagram:GraphHost = graph.instagram.com`; send an Instagram reply with a stubbed HTTP handler.
+**Expected:** The request goes to `https://graph.instagram.com/v24.0/{AccountId}/messages`.
 
 ## WhatsApp
 

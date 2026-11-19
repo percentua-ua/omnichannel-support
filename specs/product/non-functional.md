@@ -2,7 +2,7 @@
 title: Non-functional requirements
 prefix: NFR
 status: implemented
-version: 1
+version: 2
 ---
 
 # Non-functional requirements
@@ -13,7 +13,7 @@ version: 1
 - **NFR-002** The system shall run as one deployable (`SupportHub.Api`) hosting the API and all background workers; every worker shall be safe to run in several instances.
 - **NFR-003** Secrets (API keys, bot tokens) shall come from configuration providers (user secrets, environment), never from committed files.
 - **NFR-004** Personal data in conversations shall be masked before it is sent to external AI providers (see AST-006).
-- **NFR-005** Every integration (Telegram, Claude, Voyage, Confluence, Markdown, Simulator) shall be optional; when it is not configured the related feature is disabled with a log message instead of failing startup.
+- **NFR-005** Every integration (Telegram, Claude, Voyage, Ollama, Confluence, Markdown, Simulator) shall be optional; when it is not configured the related feature is disabled with a log message instead of failing startup.
 - **NFR-006** Calls to external HTTP APIs shall use retries with backoff, timeouts and a circuit breaker.
 - **NFR-007** The build shall treat compiler warnings as errors.
 

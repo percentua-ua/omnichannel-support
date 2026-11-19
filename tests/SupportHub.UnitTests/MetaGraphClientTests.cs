@@ -12,10 +12,12 @@ namespace SupportHub.UnitTests;
 [Trait("Req", "CHN-028")]
 public sealed class MetaGraphClientTests
 {
-    private static IChannelAdapter Adapter<TClient>(ChannelType channel, StubHttpHandler handler) where TClient : class
+    private static IChannelAdapter Adapter<TClient>(
+        ChannelType channel, StubHttpHandler handler, string? instagramGraphHost = null) where TClient : class
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["Instagram:GraphHost"] = instagramGraphHost,
             ["Mongo:ConnectionString"] = "mongodb://localhost:1",
             ["Meta:GraphApiVersion"] = "v24.0",
             ["WhatsApp:AccessToken"] = "wa-token",
@@ -44,7 +46,7 @@ public sealed class MetaGraphClientTests
     }
 
     [Fact]
-    public async Task Instagram_posts_to_the_instagram_graph_with_the_bearer_token()
+    public async Task Instagram_posts_to_the_facebook_graph_by_default_with_the_bearer_token()
     {
         var handler = new StubHttpHandler(_ => (HttpStatusCode.OK, """{ "recipient_id": "1", "message_id": "mid.OUT" }"""));
 
@@ -52,8 +54,20 @@ public sealed class MetaGraphClientTests
             .SendAsync(new OutboundMessage("1234567890123456", "hi"), TestContext.Current.CancellationToken);
 
         var (request, _) = Assert.Single(handler.Requests);
-        Assert.Equal("https://graph.instagram.com/v24.0/17841400000000000/messages", request.RequestUri!.ToString());
+        Assert.Equal("https://graph.facebook.com/v24.0/17841400000000000/messages", request.RequestUri!.ToString());
         Assert.Equal("Bearer ig-token", request.Headers.Authorization!.ToString());
         Assert.Equal("mid.OUT", sent.ExternalMessageId);
+    }
+
+    [Fact]
+    public async Task Instagram_uses_the_configured_graph_host()
+    {
+        var handler = new StubHttpHandler(_ => (HttpStatusCode.OK, """{ "recipient_id": "1", "message_id": "mid.OUT" }"""));
+
+        await Adapter<InstagramClient>(ChannelType.Instagram, handler, instagramGraphHost: "graph.instagram.com")
+            .SendAsync(new OutboundMessage("1234567890123456", "hi"), TestContext.Current.CancellationToken);
+
+        var (request, _) = Assert.Single(handler.Requests);
+        Assert.Equal("https://graph.instagram.com/v24.0/17841400000000000/messages", request.RequestUri!.ToString());
     }
 }
