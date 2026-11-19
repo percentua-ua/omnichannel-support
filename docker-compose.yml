@@ -1,0 +1,46 @@
+services:
+  mongodb:
+    # mongod + mongot (Search and Vector Search) in one container. Development and CI only.
+    image: mongodb/mongodb-atlas-local:preview
+    hostname: mongodb
+    environment:
+      - MONGODB_INITDB_ROOT_USERNAME=admin
+      - MONGODB_INITDB_ROOT_PASSWORD=supporthub-dev
+    ports:
+      - "27017:27017"
+    volumes:
+      - db:/data/db
+      - configdb:/data/configdb
+      - mongot:/data/mongot
+  api:
+    build:
+      context: .
+      dockerfile: src/SupportHub.Api/Dockerfile
+    ports:
+      - "5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Mongo__ConnectionString: mongodb://admin:supporthub-dev@mongodb:27017/?directConnection=true&authSource=admin
+      Mongo__Database: supporthub
+      MarkdownKnowledge__Path: /knowledge
+      Simulator__Enabled: "true"
+      # Optional — set in a .env file next to this compose file:
+      Anthropic__ApiKey: ${Anthropic__ApiKey:-}
+    volumes:
+      - ./samples/perfume-shop/knowledge:/knowledge:ro
+    depends_on:
+      - mongodb
+
+  ui:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+volumes:
+  db:
+  configdb:
+  mongot:

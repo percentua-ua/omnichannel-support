@@ -1,0 +1,15 @@
+.git
+.vs
+.idea
+.cursor
+**/bin/
+**/obj/
+**/node_modules/
+**/TestResults/
+**/coverage/
+web/dist/
+src/SupportHub.Api/wwwroot/
+**/*.user
+.env
+.env.*
+tests/

@@ -1,0 +1,53 @@
+# .NET build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+*.rsuser
+.vs/
+
+# Test results and coverage
+TestResults/
+test-results/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+
+# Secrets and local configuration (NFR-003) — use dotnet user-secrets or environment variables
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.pem
+*.key
+
+# Frontend (web/)
+node_modules/
+web/dist/
+web/.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Admin UI build copied into the API (API-012)
+src/SupportHub.Api/wwwroot/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/

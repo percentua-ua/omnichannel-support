@@ -1,0 +1,34 @@
+---
+description: How to write specs, design notes and decision records in specs/
+globs: specs/**/*.md
+alwaysApply: false
+---
+
+# Writing specs
+
+- `spec.md` follows `specs/_templates/spec.md`: frontmatter (`title`, `prefix`, `status`, `version`), Purpose,
+  Scope, Requirements, Acceptance criteria, Interfaces, Traceability, Open questions.
+- Requirements describe observable behaviour, not implementation. Use EARS wording:
+  - Event: *When &lt;trigger&gt;, the system shall &lt;response&gt;.*
+  - Invariant: *The system shall &lt;always true&gt;.*
+  - Unwanted: *If &lt;bad condition&gt;, the system shall &lt;handling&gt;.*
+- One behaviour per requirement; concrete numbers and names (limits, defaults, config keys, status codes).
+- Acceptance criteria are Given / When / Then with checkable results, ids `<REQ>.a`, `<REQ>.b`.
+
+```markdown
+❌ - **DRF-030** Drafts should be fast and good.
+✅ - **DRF-030** When a draft takes longer than 60 s, the system shall abandon it and store the timeout in `lastDraftError`.
+✅ - **DRF-030.a** Given Claude doesn't answer within 60 s, then no draft is saved and `lastDraftError` mentions the timeout.
+```
+
+## Where things go
+
+- Class names, collections, algorithms → `design.md` of the capability, not `spec.md`.
+- Step-by-step work → `tasks.md` (delete when the spec is `implemented`).
+- Project-wide "why" (technology, architecture) → new `specs/decisions/NNNN-*.md` from `_templates/adr.md`;
+  accepted records are never edited, only superseded.
+- Assistant/bot behaviour (what the AI may say) → `capabilities/assistant-rules/spec.md`; its eval scenarios → `test-cases/assistant-rules.md`.
+- How a requirement is checked (steps, data, manual or automated) → `test-cases/<capability>.md`, not the spec.
+- API shapes → `capabilities/api/spec.md` + generated `openapi.json`; other specs link instead of redefining.
+- Large capability → sub-spec files in the same folder (e.g. `channels/telegram.md`), same prefix.
+- Keep each file under ~150 lines.
