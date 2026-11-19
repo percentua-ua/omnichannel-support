@@ -1,0 +1,103 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using SupportHub.Core.Channels;
+using SupportHub.Core.Domain;
+
+namespace SupportHub.Infrastructure.Jobs;
+
+internal sealed class JobWorker(
+    JobQueue queue,
+    IEnumerable<IJobHandler> handlers,
+    ILogger<JobWorker> logger) : BackgroundService
+{
+    private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan LeaseMargin = TimeSpan.FromSeconds(30);
+
+    private readonly Dictionary<string, IJobHandler> _handlers = handlers.ToDictionary(h => h.JobType);
+    private readonly string _workerId = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (!await RunNextAsync(stoppingToken))
+                {
+                    await Task.Delay(IdleDelay, stoppingToken);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Job loop failed; retrying shortly");
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+            }
+        }
+    }
+
+    /// <returns>False when no job was due.</returns>
+    internal async Task<bool> RunNextAsync(CancellationToken stoppingToken)
+    {
+        var lease = _handlers.Values.Select(h => h.Timeout).DefaultIfEmpty(TimeSpan.FromMinutes(2)).Max() + LeaseMargin;
+        var job = await queue.ClaimNextAsync(_workerId, lease, stoppingToken);
+        if (job is null)
+        {
+            return false;
+        }
+        await RunAsync(job, stoppingToken);
+        return true;
+    }
+
+    private async Task RunAsync(Job job, CancellationToken stoppingToken)
+    {
+        if (!_handlers.TryGetValue(job.Type, out var handler))
+        {
+            await FailAsync(job, null, $"No handler registered for job type '{job.Type}'", stoppingToken);
+            return;
+        }
+
+        if (job.Attempts > job.MaxAttempts)
+        {
+            // Reclaimed after its worker crashed on the last attempt.
+            await FailAsync(job, handler, job.LastError ?? "Worker lease expired", stoppingToken);
+            return;
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        timeout.CancelAfter(handler.Timeout);
+        try
+        {
+            await handler.HandleAsync(job, timeout.Token);
+            await queue.CompleteAsync(job, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (PermanentDeliveryException ex)
+        {
+            logger.LogWarning("Job {JobId} ({JobType}) failed permanently: {Error}", job.Id, job.Type, ex.Message);
+            await FailAsync(job, handler, ex.Message, stoppingToken, permanent: true);
+        }
+        catch (Exception ex)
+        {
+            var error = timeout.IsCancellationRequested ? $"Timed out after {handler.Timeout}" : ex.Message;
+            logger.LogWarning(ex, "Job {JobId} ({JobType}) attempt {Attempt} failed", job.Id, job.Type, job.Attempts);
+            await FailAsync(job, handler, error, stoppingToken);
+        }
+    }
+
+    private async Task FailAsync(Job job, IJobHandler? handler, string error, CancellationToken ct, bool permanent = false)
+    {
+        var isDead = await queue.FailAsync(job, error, ct, permanent);
+        if (isDead && handler is not null)
+        {
+            logger.LogError("Job {JobId} ({JobType}) is dead: {Error}", job.Id, job.Type, error);
+            await handler.OnDeadAsync(job, error, ct);
+        }
+    }
+}

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SupportHub.Core\SupportHub.Core.csproj" />
+    <ProjectReference Include="..\..\src\SupportHub.Infrastructure\SupportHub.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

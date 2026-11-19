@@ -1,0 +1,419 @@
+# Channels
+
+### TC-CHN-001 — Telegram text message is normalized
+- **Refs:** CHN-001, CHN-011
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `TelegramTests.Maps_private_text_message`
+
+**Steps:** Map a private text message (chat 123456, message 77).
+**Expected:** Channel `Telegram`, external id `123456:77`, sender name and username, UTC time.
+
+### TC-CHN-002 — Photo with caption keeps the largest size
+- **Refs:** CHN-012
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `TelegramTests.Maps_photo_caption_and_largest_photo`
+
+**Steps:** Map a photo message with two sizes and a caption.
+**Expected:** One `photo` attachment with the larger file id; the caption is the text.
+
+### TC-CHN-003 — Edits and bot messages are ignored
+- **Refs:** CHN-010
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `TelegramTests.Ignores_updates_without_customer_message`
+
+**Steps:** Map an `edited_message` update and a message from a bot.
+**Expected:** Both map to nothing.
+
+### TC-CHN-004 — Long replies are split under 4096 characters
+- **Refs:** CHN-017
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `TelegramTests.Splits_long_replies_under_telegram_limit`
+
+**Steps:** Split a 9002-character text with line breaks every 3000 characters.
+**Expected:** 3 parts, each ≤ 4096 characters, no text lost.
+
+### TC-CHN-005 — Webhook returns 404 when webhook mode is off
+- **Refs:** CHN-016
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** automated — `TelegramWebhookTests.Returns_404_when_webhook_mode_is_off`
+
+**Steps:** Polling mode; POST to `/webhooks/telegram`.
+**Expected:** 404.
+
+### TC-CHN-006 — Webhook rejects a missing or wrong secret
+- **Refs:** CHN-016
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `TelegramWebhookTests.Returns_401_for_missing_or_wrong_secret`
+
+**Steps:** Webhook mode; POST without the secret header, then with a wrong one.
+**Expected:** 401 both times.
+
+### TC-CHN-007 — Webhook rejects an unparseable body
+- **Refs:** CHN-016
+- **Level:** api · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `TelegramWebhookTests.Returns_400_for_unparseable_body`
+
+**Steps:** Webhook mode, correct secret, body `not json`.
+**Expected:** 400.
+
+### TC-CHN-008 — Real bot: message in, reply out
+- **Refs:** CHN-002, CHN-013
+- **Level:** manual · **Type:** smoke · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Configure `Telegram:BotToken` (polling). Write to the bot from a phone. Approve or send a reply.
+**Expected:** The conversation appears in the inbox; the reply arrives in Telegram; message status `Sent`.
+
+### TC-CHN-009 — Only one instance polls Telegram
+- **Refs:** CHN-014
+- **Level:** integration · **Type:** functional · **Priority:** medium
+- **Automation:** planned
+
+**Steps:** Start two API instances in polling mode against the same database.
+**Expected:** Only the lease holder calls `getUpdates`; the other takes over after the holder stops.
+
+### TC-CHN-010 — Webhook is registered at startup
+- **Refs:** CHN-015
+- **Level:** manual · **Type:** functional · **Priority:** medium
+- **Automation:** manual
+
+**Steps:** Webhook mode with a public URL; start the app; call `getWebhookInfo` for the bot.
+**Expected:** The URL is registered; updates arrive via `/webhooks/telegram`.
+
+### TC-CHN-011 — Simulator endpoint is absent when disabled
+- **Refs:** CHN-020
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** automated — `RoutingTests.Simulator_endpoint_is_absent_when_disabled`
+
+**Steps:** Default configuration; POST to `/api/simulator/messages`.
+**Expected:** 404.
+
+### TC-CHN-012 — Simulated customer conversation
+- **Refs:** CHN-020, CHN-021
+- **Level:** manual · **Type:** smoke · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Development environment; `samples/perfume-shop/simulate.ps1 -Only 1`; approve the draft.
+**Expected:** The conversation appears; the approved reply is logged by the simulator and marked `Sent`.
+
+## Meta webhooks
+
+### TC-CHN-013 — Meta verification echoes the challenge
+- **Refs:** CHN-025
+- **Level:** api · **Type:** functional · **Priority:** high
+- **Automation:** automated — `MetaWebhookTests.Verification_echoes_the_challenge_for_the_right_token`
+
+**Steps:** Verify token `abc`; `GET /webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=abc&hub.challenge=42`.
+**Expected:** 200 with body `42`.
+
+### TC-CHN-014 — Meta verification with a wrong token is forbidden
+- **Refs:** CHN-025
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `MetaWebhookTests.Verification_with_a_wrong_token_is_forbidden`
+
+**Steps:** Verify token `abc`; the same request with `hub.verify_token=xyz`.
+**Expected:** 403.
+
+### TC-CHN-015 — Meta webhook is absent when the channel isn't configured
+- **Refs:** CHN-025, CHN-026
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** automated — `MetaWebhookTests.Disabled_channel_has_no_webhook`
+
+**Steps:** Default configuration; call the WhatsApp verification URL.
+**Expected:** 404.
+
+### TC-CHN-016 — Meta webhook rejects a wrong signature
+- **Refs:** CHN-026
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `MetaWebhookTests.Body_signed_with_another_secret_is_rejected`
+
+**Steps:** POST to `/webhooks/instagram` with `X-Hub-Signature-256` computed with another secret.
+**Expected:** 401; nothing stored.
+
+### TC-CHN-017 — Meta webhook rejects a signed body that isn't JSON
+- **Refs:** CHN-026
+- **Level:** api · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `MetaWebhookTests.Signed_body_that_is_not_json_is_a_bad_request`
+
+**Steps:** POST `not json` to `/webhooks/whatsapp`, correctly signed.
+**Expected:** 400.
+
+### TC-CHN-018 — Every message of a webhook call is stored
+- **Refs:** CHN-027
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.One_webhook_with_two_messages_stores_both`
+
+**Steps:** Process one WhatsApp webhook with 2 messages from the same customer.
+**Expected:** 2 messages in one conversation.
+
+### TC-CHN-019 — Graph API base URLs and access tokens
+- **Refs:** CHN-028
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `MetaGraphClientTests.WhatsApp_posts_to_the_facebook_graph_with_the_bearer_token`
+
+**Steps:** Send a WhatsApp and an Instagram reply through the registered clients with a stubbed HTTP handler.
+**Expected:** `https://graph.facebook.com/v24.0/{PhoneNumberId}/messages` and `https://graph.instagram.com/v24.0/{AccountId}/messages`, each with its channel's Bearer token.
+
+## WhatsApp
+
+### TC-CHN-020 — Status updates and other phone numbers are ignored
+- **Refs:** CHN-030
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `WhatsAppTests.Status_updates_and_other_phone_numbers_are_ignored`
+
+**Steps:** Map a webhook with only `statuses[]`, and one for another `phone_number_id`.
+**Expected:** Nothing to ingest.
+
+### TC-CHN-021 — WhatsApp text message is normalized
+- **Refs:** CHN-031
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `WhatsAppTests.Text_message_uses_wamid_wa_id_and_profile_name`
+
+**Steps:** Map text message `wamid.X` from `wa_id 380501112233` with profile name `Olena`.
+**Expected:** External id `wamid.X`, chat id `380501112233`, title `Olena`, UTC time from `timestamp`.
+
+### TC-CHN-022 — Media captions and other message types
+- **Refs:** CHN-032
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `WhatsAppTests.Image_caption_becomes_text_and_unknown_types_become_attachments`
+
+**Steps:** Map an `image` with caption `broken bottle`, a `location` and a `reaction`.
+**Expected:** Image attachment with the media id and the caption as text; a `location` attachment without a file; the reaction is skipped.
+
+### TC-CHN-023 — Location message is previewed by its type
+- **Refs:** CHN-032
+- **Level:** integration · **Type:** functional · **Priority:** low
+- **Automation:** automated — `ChannelReplyTests.Location_message_is_previewed_by_its_type`
+
+**Steps:** Process a webhook with a `location` message and no contact profile.
+**Expected:** Conversation preview `[location]`, title `+380501112233`.
+
+### TC-CHN-024 — Long WhatsApp replies are split
+- **Refs:** CHN-033
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `WhatsAppTests.Long_replies_are_split_into_text_messages`
+
+**Steps:** Build the requests for a 5000-character reply.
+**Expected:** 2 `type: text` requests with `preview_url: false`.
+
+### TC-CHN-025 — Approved templates are listed
+- **Refs:** CHN-034
+- **Level:** manual · **Type:** smoke · **Priority:** medium
+- **Automation:** manual
+
+**Steps:** Configure a WhatsApp Business Account with an approved and a pending template; `GET /api/channels/whatsapp/templates`.
+**Expected:** Only the approved template, with its body and parameter count.
+
+### TC-CHN-026 — Template request body
+- **Refs:** CHN-035
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `WhatsAppTests.Template_request_has_name_language_and_body_parameters_in_order`
+
+**Steps:** Build the request for template `order_update` (`uk`) with `["Olena", "#1042"]`.
+**Expected:** `type: template`, name, `language.code: uk`, two body `text` parameters in order.
+
+### TC-CHN-027 — Re-engagement error fails the message right away
+- **Refs:** CHN-036, CHN-064
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.Re_engagement_error_from_whatsapp_fails_after_one_attempt`
+
+**Steps:** Queue a WhatsApp reply; the Graph API answers error code `131047`; run the job.
+**Expected:** Message `Failed`, job `Dead` after one attempt, no retry.
+
+### TC-CHN-028 — Real WhatsApp number: message in, reply out
+- **Refs:** CHN-025, CHN-030, CHN-033
+- **Level:** manual · **Type:** smoke · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Configure `Meta:*` and `WhatsApp:*`, subscribe the webhook in the Meta app, write from a phone, reply from the inbox.
+**Expected:** The conversation appears with the profile name; the reply arrives; message status `Sent`.
+
+## Instagram
+
+### TC-CHN-029 — Echoes and deleted messages are ignored
+- **Refs:** CHN-040
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `InstagramTests.Echoes_and_deleted_messages_are_ignored`
+
+**Steps:** Map a message event with `is_echo: true`, and one with `is_deleted: true`.
+**Expected:** Nothing to ingest.
+
+### TC-CHN-030 — Instagram message is normalized
+- **Refs:** CHN-041
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `InstagramTests.Message_uses_mid_igsid_and_millisecond_timestamp`
+
+**Steps:** Map `mid` `aWdfZ` with `timestamp` `1795600000000`.
+**Expected:** External id `aWdfZ`, chat id the IGSID, sent `2026-11-25T09:46:40Z`.
+
+### TC-CHN-031 — Failed profile lookup keeps the IGSID
+- **Refs:** CHN-042
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `InstagramTests.Failed_profile_lookup_keeps_the_igsid_as_name`
+
+**Steps:** The profile lookup answers 400.
+**Expected:** The message is kept with the IGSID as sender name and chat title.
+
+### TC-CHN-032 — Attachment without text
+- **Refs:** CHN-043
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `InstagramTests.Attachment_without_text_is_recorded_with_its_url`
+
+**Steps:** Map a message with one `image` attachment and no text.
+**Expected:** One `image` attachment with the payload URL.
+
+### TC-CHN-033 — Human agent tag after 24 hours
+- **Refs:** CHN-044
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `InstagramTests.Human_agent_window_adds_the_tag`
+
+**Steps:** Build the request for a reply in the `HumanAgent` window (last customer message 3 days ago).
+**Expected:** `messaging_type: MESSAGE_TAG`, `tag: HUMAN_AGENT`.
+
+### TC-CHN-034 — No tag inside 24 hours; long replies split
+- **Refs:** CHN-044
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `InstagramTests.Open_window_has_no_tag_and_long_texts_are_split`
+
+**Steps:** Build the requests for a 1201-character reply in the `Open` window.
+**Expected:** 2 requests without a tag.
+
+### TC-CHN-035 — Window and unavailable-user errors are permanent
+- **Refs:** CHN-045
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `InstagramTests.Window_and_unavailable_errors_are_permanent`
+
+**Steps:** Classify code 10 / subcode 2018278, code 551 and code 2.
+**Expected:** Permanent, permanent, retried.
+
+### TC-CHN-036 — Real Instagram account: message in, reply out
+- **Refs:** CHN-040, CHN-042, CHN-044
+- **Level:** manual · **Type:** smoke · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Configure `Meta:*` and `Instagram:*`, subscribe the `messages` field, send a DM from another account, reply from the inbox.
+**Expected:** The conversation shows the sender's name; the reply arrives; message status `Sent`.
+
+## Viber
+
+### TC-CHN-037 — Viber webhook rejects a wrong signature
+- **Refs:** CHN-050
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `ViberWebhookTests.Body_signed_with_another_token_is_rejected`
+
+**Steps:** POST a message callback signed with another token.
+**Expected:** 401; nothing stored.
+
+### TC-CHN-038 — Viber `webhook` event is acknowledged
+- **Refs:** CHN-051
+- **Level:** api · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `ViberWebhookTests.Webhook_event_is_acknowledged_without_storing`
+
+**Steps:** POST a correctly signed `webhook` event.
+**Expected:** 200; nothing stored.
+
+### TC-CHN-039 — Viber message is normalized
+- **Refs:** CHN-052
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ViberTests.Message_uses_message_token_sender_id_and_name`
+
+**Steps:** Map a `message` event with `message_token` `5741311803571721087` from `01234567890A=` named `Taras`.
+**Expected:** External id `5741311803571721087`, chat id `01234567890A=`, title `Taras`.
+
+### TC-CHN-040 — Viber picture caption
+- **Refs:** CHN-053
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `ViberTests.Picture_text_becomes_the_caption`
+
+**Steps:** Map a `picture` message with text `label`.
+**Expected:** One `picture` attachment with the media URL; text `label`.
+
+### TC-CHN-041 — Viber webhook is registered at startup
+- **Refs:** CHN-054
+- **Level:** manual · **Type:** functional · **Priority:** medium
+- **Automation:** manual
+
+**Steps:** Set `Viber:AuthToken` and a public `Viber:WebhookUrl`; start the app; check the log and send a message to the bot.
+**Expected:** `set_webhook` succeeds after startup; the message arrives via `/webhooks/viber`.
+
+### TC-CHN-042 — Viber reply carries the token and sender name
+- **Refs:** CHN-055
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ViberTests.Reply_carries_the_auth_token_and_sender_name`
+
+**Steps:** Send a reply through the registered adapter with a stubbed HTTP handler.
+**Expected:** `X-Viber-Auth-Token` header, `sender.name` from config, external id from `message_token`.
+
+### TC-CHN-043 — Receiver not subscribed fails the message right away
+- **Refs:** CHN-056, CHN-064
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.Viber_receiver_not_subscribed_fails_after_one_attempt`
+
+**Steps:** Queue a Viber reply; Viber answers `status` 6; run the job.
+**Expected:** Message `Failed` with `notSubscribed` after one attempt.
+
+## Reply window and templates
+
+### TC-CHN-044 — Reply window per channel
+- **Refs:** CHN-060
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ReplyWindowTests.WhatsApp_after_24_hours_allows_only_templates`
+
+**Steps:** Compute the window for WhatsApp 25 h, Instagram 2 days, Instagram 8 days and Telegram 30 days after the last customer message.
+**Expected:** `TemplateOnly`, `HumanAgent` (ends 7 days after the message), `Closed`, `Open`.
+
+### TC-CHN-045 — Conversation carries its reply window
+- **Refs:** CHN-061
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `ConversationDtoTests.Conversation_carries_its_reply_window`
+
+**Steps:** Map an Instagram conversation whose last customer message was 2 days ago.
+**Expected:** `replyWindow` `{ state: HumanAgent, endsAt: +5 days }`.
+
+### TC-CHN-046 — Manual reply outside the WhatsApp window is rejected
+- **Refs:** CHN-062
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.Manual_reply_outside_the_whatsapp_window_is_rejected`
+
+**Steps:** WhatsApp conversation, last customer message 25 h ago; send a manual reply.
+**Expected:** Window closed (409); no message or job created.
+
+### TC-CHN-047 — Draft approval outside the window keeps the draft
+- **Refs:** CHN-062
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.Draft_approval_outside_the_whatsapp_window_leaves_the_draft_pending`
+
+**Steps:** Pending draft in a `TemplateOnly` conversation; approve it.
+**Expected:** Window closed (409); the draft is still `Pending`.
+
+### TC-CHN-048 — Window that closed before sending fails the message
+- **Refs:** CHN-063, CHN-064
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.Reply_whose_window_closed_before_sending_fails_after_one_attempt`
+
+**Steps:** Queue a WhatsApp reply 23 h after the customer's message; advance the clock 2 h; run the job.
+**Expected:** Message `Failed` with "The messaging window closed before the message was sent."; job `Dead` after 1 attempt.
+
+### TC-CHN-049 — Template is queued with the rendered body
+- **Refs:** CHN-034, CHN-065
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`
+
+**Steps:** Approved template `order_update` (`Hi {{1}}, order {{2}} is on its way`); conversation 3 days old; send with `["Olena", "#1042"]`; run the job.
+**Expected:** `Pending` message `Hi Olena, order #1042 is on its way` with the template stored and a `send_reply` job; then `Sent`.
+
+### TC-CHN-050 — Template for a non-WhatsApp conversation is rejected
+- **Refs:** CHN-066
+- **Level:** integration · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `ChannelReplyTests.Template_for_a_non_whatsapp_conversation_is_rejected`
+
+**Steps:** Send a template to an Instagram conversation.
+**Expected:** Invalid template (400).
+
+### TC-CHN-051 — Template with the wrong number of parameters is rejected
+- **Refs:** CHN-066
+- **Level:** integration · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `ChannelReplyTests.Template_with_the_wrong_number_of_parameters_is_rejected`
+
+**Steps:** Send `order_update` (2 parameters) with 1 parameter.
+**Expected:** Invalid template (400); no job.

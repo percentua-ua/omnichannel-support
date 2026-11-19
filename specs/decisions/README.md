@@ -1,0 +1,12 @@
+# Decision records
+
+Why things are the way they are. One file per decision: `NNNN-short-title.md` from `../_templates/adr.md`.
+Decisions are never edited after acceptance — a new record supersedes an old one.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-mongodb-only.md) | MongoDB as the only infrastructure | accepted |
+| [0002](0002-telegram-bot-account.md) | Telegram bot instead of a user account | accepted |
+| [0003](0003-draft-first.md) | Draft-first: a human approves every AI reply | accepted |
+| [0004](0004-claude-and-voyage.md) | Claude for generation, Voyage for embeddings | accepted |
+| [0005](0005-markdown-knowledge-source.md) | Markdown folder as a free knowledge source | accepted |

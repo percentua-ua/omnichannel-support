@@ -1,0 +1,75 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using SupportHub.Core.Domain;
+using SupportHub.Infrastructure.Channels.WhatsApp;
+using SupportHub.Infrastructure.Inbox;
+
+namespace SupportHub.Api.Endpoints;
+
+internal static class InboxEndpoints
+{
+    private const int MaxPageSize = 100;
+
+    public static IEndpointRouteBuilder MapInboxEndpoints(this IEndpointRouteBuilder app)
+    {
+        var conversations = app.MapGroup("/api/conversations").WithTags("Conversations");
+
+        conversations.MapGet("/", async (
+            ConversationStatus? status, DateTime? before, int? limit, InboxQueries queries, TimeProvider clock, CancellationToken ct) =>
+        {
+            var items = await queries.ListConversationsAsync(status, before?.ToUniversalTime(), PageSize(limit), ct);
+            var now = clock.GetUtcNow().UtcDateTime;
+            return TypedResults.Ok(items.Select(c => ConversationDto.From(c, now)));
+        });
+
+        conversations.MapGet("/{id:objectId}", async Task<Results<Ok<ConversationDetailsDto>, NotFound>> (
+            string id, InboxQueries queries, TimeProvider clock, CancellationToken ct) =>
+        {
+            var conversation = await queries.GetConversationAsync(id, ct);
+            if (conversation is null)
+            {
+                return TypedResults.NotFound();
+            }
+            var contact = await queries.GetContactAsync(conversation.ContactId, ct);
+            return TypedResults.Ok(new ConversationDetailsDto(ConversationDto.From(conversation, clock.GetUtcNow().UtcDateTime), contact));
+        });
+
+        conversations.MapGet("/{id:objectId}/messages", async (string id, DateTime? before, int? limit, InboxQueries queries, CancellationToken ct) =>
+            TypedResults.Ok(await queries.ListMessagesAsync(id, before?.ToUniversalTime(), PageSize(limit), ct)));
+
+        conversations.MapGet("/{id:objectId}/draft", async Task<Results<Ok<Draft>, NoContent>> (string id, InboxQueries queries, CancellationToken ct) =>
+            await queries.GetPendingDraftAsync(id, ct) is { } draft ? TypedResults.Ok(draft) : TypedResults.NoContent());
+
+        conversations.MapPost("/{id:objectId}/messages", async (string id, SendMessageRequest request, ReplyService replies, CancellationToken ct) =>
+            (await replies.SendManualAsync(id, request.Text ?? "", ct)).ToHttp());
+
+        conversations.MapPost("/{id:objectId}/messages/template", async (string id, SendTemplateRequest request, ReplyService replies, CancellationToken ct) =>
+            (await replies.SendTemplateAsync(id, request.Name ?? "", request.Language ?? "", request.Parameters ?? [], ct)).ToHttp());
+
+        app.MapGet("/api/channels/whatsapp/templates", async (WhatsAppTemplateCatalog catalog, CancellationToken ct) =>
+                TypedResults.Ok((await catalog.GetApprovedAsync(ct))
+                    .Select(t => new WhatsAppTemplateDto(t.Name, t.Language, t.Body, t.ParameterCount))
+                    .ToList()))
+            .WithTags("Channels");
+
+        conversations.MapPost("/{id:objectId}/read", async Task<Results<NoContent, NotFound>> (string id, ReplyService replies, CancellationToken ct) =>
+            await replies.MarkReadAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound());
+
+        conversations.MapPost("/{id:objectId}/status", async Task<Results<NoContent, NotFound>> (string id, SetStatusRequest request, ReplyService replies, CancellationToken ct) =>
+            await replies.SetStatusAsync(id, request.Status, ct) ? TypedResults.NoContent() : TypedResults.NotFound());
+
+        conversations.MapPost("/{id:objectId}/drafts/regenerate", async Task<Results<Accepted, NotFound>> (string id, ReplyService replies, CancellationToken ct) =>
+            await replies.RequestDraftAsync(id, ct) ? TypedResults.Accepted((string?)null) : TypedResults.NotFound());
+
+        var drafts = app.MapGroup("/api/drafts").WithTags("Drafts");
+
+        drafts.MapPost("/{id:objectId}/approve", async (string id, ApproveDraftRequest request, ReplyService replies, CancellationToken ct) =>
+            (await replies.ApproveDraftAsync(id, request.FinalText, ct)).ToHttp());
+
+        drafts.MapPost("/{id:objectId}/reject", async (string id, RejectDraftRequest request, ReplyService replies, CancellationToken ct) =>
+            (await replies.RejectDraftAsync(id, request.Reason, ct)).ToHttp());
+
+        return app;
+    }
+
+    private static int PageSize(int? limit) => Math.Clamp(limit ?? 50, 1, MaxPageSize);
+}

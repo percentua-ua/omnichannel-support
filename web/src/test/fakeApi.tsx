@@ -1,0 +1,105 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+import { MemoryRouter } from "react-router";
+import { ApiProvider } from "@/api/ApiProvider";
+import { createApi, type ConversationDto, type Draft, type SystemStatus } from "@/api/client";
+
+type Reply = { status?: number; body?: unknown };
+type Handler = (request: { url: URL; params: Record<string, string>; body: unknown }) => Reply;
+export type Call = { method: string; path: string; search: URLSearchParams; body: unknown };
+
+/** In-memory backend: routes like `"GET /api/conversations/:id"` → handler. Unmatched routes return 404. */
+export function fakeBackend(routes: Record<string, Handler>) {
+  const calls: Call[] = [];
+  const compiled = Object.entries(routes).map(([key, handler]) => {
+    const [method, pattern] = key.split(" ") as [string, string];
+    const names: string[] = [];
+    const regex = new RegExp(`^${pattern.replace(/:(\w+)/g, (_, name: string) => (names.push(name), "([^/]+)"))}$`);
+    return { method, regex, names, handler };
+  });
+
+  const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(request.url);
+    const text = await request.text();
+    const body: unknown = text ? JSON.parse(text) : undefined;
+    calls.push({ method: request.method, path: url.pathname, search: url.searchParams, body });
+
+    for (const route of compiled) {
+      const match = route.method === request.method ? route.regex.exec(url.pathname) : null;
+      if (match) {
+        const params = Object.fromEntries(route.names.map((n, i) => [n, match[i + 1]!]));
+        const reply = route.handler({ url, params, body });
+        const status = reply.status ?? 200;
+        return status === 204 || reply.body === undefined
+          ? new Response(null, { status })
+          : new Response(JSON.stringify(reply.body), {
+              status,
+              headers: { "Content-Type": status >= 400 ? "application/problem+json" : "application/json" },
+            });
+      }
+    }
+    return new Response(null, { status: 404 });
+  };
+
+  return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+
+export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeBackend>, path = "/") {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const api = createApi(backend.fetch);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ApiProvider api={api}>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    </ApiProvider>
+  );
+  return render(ui, { wrapper });
+}
+
+export const systemStatus = (overrides: Partial<SystemStatus> = {}): SystemStatus => ({
+  channels: ["Telegram"],
+  telegramMode: "Polling",
+  ai: { enabled: true, model: "claude-sonnet-5-5", fastModel: "claude-haiku-4-5" },
+  embeddings: { enabled: true, model: "voyage-3.5" },
+  knowledgeSources: ["markdown"],
+  ...overrides,
+});
+
+export const conversation = (overrides: Partial<ConversationDto> = {}): ConversationDto => ({
+  id: "c1",
+  contactId: "p1",
+  channel: "Telegram",
+  title: "Olena",
+  status: "WaitingAgent",
+  lastMessageAt: "2026-11-19T10:00:00Z",
+  lastMessagePreview: "Where is my order?",
+  unreadCount: 0,
+  isDrafting: false,
+  lastDraftError: null,
+  replyWindow: { state: "Open", endsAt: null },
+  ...overrides,
+});
+
+export const draft = (overrides: Partial<Draft> = {}): Draft => ({
+  id: "d1",
+  conversationId: "c1",
+  triggerMessageIds: [],
+  text: "Your order ships tomorrow.",
+  confidence: 0.82,
+  needsHuman: false,
+  reason: "",
+  language: "en",
+  searchQuery: "shipping time",
+  citations: [],
+  status: "Pending",
+  finalText: null,
+  rejectReason: null,
+  reviewedAt: null,
+  model: "claude-sonnet-5-5",
+  usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+  createdAt: "2026-11-19T10:00:00Z",
+  ...overrides,
+});

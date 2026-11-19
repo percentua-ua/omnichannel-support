@@ -1,0 +1,98 @@
+---
+title: Admin UI
+prefix: UI
+status: implemented
+version: 3
+---
+
+# Admin UI
+
+## Purpose
+
+A web app where agents work the unified inbox: read conversations, review AI drafts, reply, and check knowledge and jobs.
+
+## Scope
+
+- In: inbox, conversation view with draft review, knowledge page, jobs page, system status banner, simulator panel (development).
+- Out: login (no auth yet, NFR open question), mobile layout, dark mode.
+
+## Technical constraints
+
+- React 19 + TypeScript + Vite in `web/`; TanStack Query for server state; `@microsoft/signalr` for live updates.
+- Styling: Tailwind CSS v4 with shadcn/ui components (Radix primitives, copied into `web/src/components/ui`).
+- Tests: Vitest + Testing Library, one test per acceptance criterion, named with the criterion id (e.g. `UI-020.a …`).
+- Dev server proxies `/api` and `/hubs` to `http://localhost:5080`; production build goes to `src/SupportHub.Api/wwwroot` (API-012).
+- API types are generated from [`../api/openapi.json`](../api/openapi.json) (e.g. `openapi-typescript`), never hand-written; no business logic in the UI.
+
+## Requirements
+
+### Layout and status
+
+- **UI-001** The app shall have three pages: Inbox (default), Knowledge, Jobs, reachable from a top navigation bar.
+- **UI-002** The app shall show a warning banner when AI drafts or embeddings are disabled, or no channel / knowledge source is configured (`/api/system/status`).
+- **UI-003** The app shall connect to `/hubs/inbox`, refetch affected data on `inboxChanged`, refetch everything after a reconnect, and show a "live / reconnecting" indicator.
+
+### Inbox
+
+- **UI-010** The inbox shall list conversations newest first with title, channel, preview, relative time, unread badge and status; filterable by status (All, Waiting agent, Waiting customer, Closed).
+- **UI-011** Selecting a conversation shall show its messages oldest-to-newest, customer on the left, support on the right, with delivery status (Pending / Sent / Failed + error) for outbound messages, and mark it read.
+- **UI-012** The agent shall be able to type and send a manual reply; the input is disabled while sending and cleared on success.
+- **UI-013** The agent shall be able to change the status or close the conversation.
+- **UI-014** The conversation view shall show the reply window (`replyWindow`, CHN-061) above the reply box: for `Open` with an `endsAt`, when the window closes; for `HumanAgent`, that replies are sent with the human agent tag and until when; for `TemplateOnly`, that only approved templates can be sent; for `Closed`, that replies can't be sent until the customer writes again. In `TemplateOnly` and `Closed`, the reply box and Approve & send are disabled.
+- **UI-015** In `TemplateOnly`, the view shall offer a template picker: the approved templates (`/api/channels/whatsapp/templates`) with their body, one input per parameter and a Send button (enabled when every parameter is filled) that calls `POST /api/conversations/{id}/messages/template`. An error shows the problem detail.
+
+### Draft review
+
+- **UI-020** When a pending draft exists, the conversation view shall show a draft card above the reply box with the text (editable), confidence, a "Needs human" badge and reason when flagged, and citations as links (title → url).
+- **UI-021** The draft card shall offer Approve & send (sends edited text if changed), Reject (optional reason) and Regenerate.
+- **UI-022** While a draft is being generated (`isDrafting`), the view shall show "Drafting…"; if `lastDraftError` is set, it shall show the error with a Regenerate button.
+- **UI-023** A 409 on approve/reject shall show "This draft was already handled" and refresh.
+
+### Knowledge
+
+- **UI-030** The knowledge page shall show chunk count and per-source sync state (last run, last success, counts, last error), with "Sync now" and "Full re-index" buttons.
+- **UI-031** It shall have a test search box showing results with title, heading path, score, text and link.
+
+### Jobs
+
+- **UI-040** The jobs page shall list jobs filterable by status with type, attempts, run time and last error; dead jobs have a Retry button.
+
+### Simulator (development)
+
+- **UI-050** When the Simulator channel is enabled, the inbox shall show a "Simulate customer" form (name, message) that posts to `/api/simulator/messages`.
+
+## Acceptance criteria
+
+- **UI-003.a** Given the inbox is open, when a simulated customer message is sent, then the conversation appears at the top within 2 s without reload.
+- **UI-014.a** Given a conversation in `Closed`, then the closed notice is shown and the reply box is disabled.
+- **UI-014.b** Given a conversation in `HumanAgent`, then the human agent note is shown and the reply box is enabled.
+- **UI-014.c** Given a conversation in `TemplateOnly` with a pending draft, then Approve & send is disabled.
+- **UI-015.a** Given `TemplateOnly` and approved template `order_update` with 2 parameters, when the agent picks it, fills `Olena` and `#1042` and clicks Send template, then `POST /api/conversations/{id}/messages/template` is called with `{ name: "order_update", language: "uk", parameters: ["Olena", "#1042"] }`.
+- **UI-020.a** Given a pending draft with 2 citations and `needsHuman: true`, then the card shows the badge, the reason and 2 links.
+- **UI-021.a** Given the agent edits the draft text and clicks Approve & send, then `POST /api/drafts/{id}/approve` is called with `finalText` = edited text.
+- **UI-023.a** Given another agent already approved the draft, when this agent clicks Approve, then the message "This draft was already handled" is shown.
+- **UI-040.a** Given a dead job, when Retry is clicked, then it disappears from the Dead filter.
+- **UI-050.a** Given the simulator is disabled, then the form is not shown.
+
+## Traceability
+
+| Req | Code | Tests |
+| --- | --- | --- |
+| UI-001 | `web/src/App.tsx`, `web/src/components/Layout.tsx` | `App.test.tsx` |
+| UI-002 | `web/src/components/StatusBanner.tsx` | `StatusBanner.test.ts`, `App.test.tsx` |
+| UI-003 | `web/src/realtime/useInboxEvents.ts`, `web/src/components/Layout.tsx` | `useInboxEvents.test.ts`; UI-003.a manual (TC-UI-002) |
+| UI-010 | `web/src/features/inbox/ConversationList.tsx` | `InboxPage.test.tsx` |
+| UI-011 | `web/src/features/inbox/ConversationView.tsx`, `MessageBubble.tsx` | `InboxPage.test.tsx` |
+| UI-012 | `web/src/features/inbox/ReplyBox.tsx` | `ConversationView.test.tsx` |
+| UI-013 | `web/src/features/inbox/ConversationView.tsx` | `ConversationView.test.tsx` |
+| UI-014 | `web/src/features/inbox/ReplyWindowNotice.tsx`, `ReplyBox.tsx`, `DraftCard.tsx` | `ReplyWindow.test.tsx` |
+| UI-015 | `web/src/features/inbox/TemplatePicker.tsx` | `ReplyWindow.test.tsx` |
+| UI-020..023 | `web/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
+| UI-030, UI-031 | `web/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
+| UI-040 | `web/src/features/jobs/JobsPage.tsx` | `JobsPage.test.tsx` |
+| UI-050 | `web/src/features/inbox/SimulatorForm.tsx` | `InboxPage.test.tsx` |
+| (all) | API types: `web/src/api/schema.ts` (`npm run gen:api`), client: `web/src/api/client.ts` | |
+
+## Open questions
+
+- Template header media and buttons are not supported by the picker (same as [reply-window](../channels/reply-window.md)).
