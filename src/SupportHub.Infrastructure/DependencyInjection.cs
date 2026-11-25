@@ -129,9 +129,9 @@ public static class DependencyInjection
         services.AddSingleton<InstagramProfiles>();
         services.AddHttpClient<InstagramClient>((sp, http) =>
             {
-                http.BaseAddress = new Uri(GraphUrl(sp, "graph.instagram.com"));
-                http.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Bearer", sp.GetRequiredService<IOptions<InstagramOptions>>().Value.AccessToken);
+                var settings = sp.GetRequiredService<IOptions<InstagramOptions>>().Value;
+                http.BaseAddress = new Uri(GraphUrl(sp, settings.ResolvedGraphHost));
+                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.AccessToken);
             })
             .ForSingletonConsumers();
 
@@ -188,6 +188,23 @@ public static class DependencyInjection
 
     private static void AddKnowledge(IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<EmbeddingsOptions>(configuration.GetSection(EmbeddingsOptions.SectionName));
+        services.Configure<OllamaOptions>(configuration.GetSection(OllamaOptions.SectionName));
+        services.AddHttpClient<OllamaClient>((sp, http) =>
+            {
+                var settings = sp.GetRequiredService<IOptions<OllamaOptions>>().Value;
+                if (settings.IsEnabled)
+                {
+                    http.BaseAddress = new Uri(EnsureTrailingSlash(settings.BaseUrl));
+                }
+            })
+            .ForSingletonConsumers()
+            .AddStandardResilienceHandler(ConfigureSlowApi);
+        services.AddSingleton<IEmbeddingClient>(sp =>
+            sp.GetRequiredService<IOptions<EmbeddingsOptions>>().Value.Provider == EmbeddingProvider.Ollama
+                ? sp.GetRequiredService<OllamaClient>()
+                : sp.GetRequiredService<VoyageClient>());
+
         services.Configure<VoyageOptions>(configuration.GetSection(VoyageOptions.SectionName));
         services.AddHttpClient<VoyageClient>((sp, http) =>
             {

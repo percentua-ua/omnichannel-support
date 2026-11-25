@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using SupportHub.Core.Knowledge;
 using SupportHub.Infrastructure.Knowledge;
@@ -24,13 +23,13 @@ internal static class KnowledgeEndpoints
             KnowledgeSyncRequest request,
             KnowledgeSyncTrigger trigger,
             IEnumerable<IKnowledgeSource> sources,
-            IOptions<VoyageOptions> voyage,
+            IEmbeddingClient embedder,
             CancellationToken ct) =>
         {
-            if (!sources.Any() || !voyage.Value.IsEnabled)
+            if (!sources.Any() || !embedder.IsEnabled)
             {
                 return TypedResults.Problem(
-                    "Configure a knowledge source (MarkdownKnowledge or Confluence) and Voyage:ApiKey before syncing.",
+                    "Configure a knowledge source (MarkdownKnowledge or Confluence) and an embeddings provider (Voyage:ApiKey, or Embeddings:Provider = Ollama) before syncing.",
                     statusCode: StatusCodes.Status409Conflict);
             }
             return await trigger.TriggerAsync(request.Full, ct)

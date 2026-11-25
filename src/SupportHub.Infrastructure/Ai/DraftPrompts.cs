@@ -35,31 +35,30 @@ internal static class DraftPrompts
         - confidence is your estimate (0-1) that the reply is correct and complete based on the sources.
         - source_ids lists the ids of the sources you actually used.
 
-        Always answer by calling the submit_draft tool.
+        Answer with the JSON object described by the output schema.
         """;
 
-    public static readonly ToolDefinition SubmitDraftTool = new(
-        "submit_draft",
-        "Submit the reply draft for the human agent to review.",
-        new JsonObject
+    /// <summary>Structured-output schema of the draft (DRF-005): all fields required, no numeric constraints.</summary>
+    public static JsonObject DraftSchema => new()
+    {
+        ["type"] = "object",
+        ["additionalProperties"] = false,
+        ["properties"] = new JsonObject
         {
-            ["type"] = "object",
-            ["properties"] = new JsonObject
+            ["answer"] = new JsonObject { ["type"] = "string", ["description"] = "Reply text for the customer." },
+            ["source_ids"] = new JsonObject
             {
-                ["answer"] = new JsonObject { ["type"] = "string", ["description"] = "Reply text for the customer." },
-                ["source_ids"] = new JsonObject
-                {
-                    ["type"] = "array",
-                    ["items"] = new JsonObject { ["type"] = "integer" },
-                    ["description"] = "Ids of the sources used."
-                },
-                ["confidence"] = new JsonObject { ["type"] = "number", ["minimum"] = 0, ["maximum"] = 1 },
-                ["needs_human"] = new JsonObject { ["type"] = "boolean" },
-                ["reason"] = new JsonObject { ["type"] = "string", ["description"] = "Why a human is needed, or a short note for the agent." },
-                ["language"] = new JsonObject { ["type"] = "string", ["description"] = "ISO 639-1 code of the reply language." }
+                ["type"] = "array",
+                ["items"] = new JsonObject { ["type"] = "integer" },
+                ["description"] = "Ids of the sources used."
             },
-            ["required"] = new JsonArray("answer", "source_ids", "confidence", "needs_human", "reason", "language")
-        });
+            ["confidence"] = new JsonObject { ["type"] = "number", ["description"] = "0 to 1." },
+            ["needs_human"] = new JsonObject { ["type"] = "boolean" },
+            ["reason"] = new JsonObject { ["type"] = "string", ["description"] = "Why a human is needed, or a short note for the agent." },
+            ["language"] = new JsonObject { ["type"] = "string", ["description"] = "ISO 639-1 code of the reply language." }
+        },
+        ["required"] = new JsonArray("answer", "source_ids", "confidence", "needs_human", "reason", "language")
+    };
 
     public static string Transcript(IEnumerable<Message> chronological)
     {

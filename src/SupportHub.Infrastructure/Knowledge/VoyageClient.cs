@@ -4,16 +4,17 @@ using Microsoft.Extensions.Options;
 
 namespace SupportHub.Infrastructure.Knowledge;
 
-public enum VoyageInputType
-{
-    Document,
-    Query
-}
-
 /// <summary>Voyage AI embeddings (<c>POST /embeddings</c>) and reranking (<c>POST /rerank</c>).</summary>
-public sealed class VoyageClient(HttpClient http, IOptions<VoyageOptions> options)
+public sealed class VoyageClient(HttpClient http, IOptions<VoyageOptions> options) : IEmbeddingClient
 {
-    public async Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> inputs, VoyageInputType inputType, CancellationToken cancellationToken)
+    public bool IsEnabled => options.Value.IsEnabled;
+    public string Model => options.Value.EmbeddingModel;
+    public int Dimensions => options.Value.Dimensions;
+
+    /// <summary>Reranking needs a Voyage key and model, whichever provider embeds (KNW-031).</summary>
+    public bool CanRerank => options.Value.IsEnabled && !string.IsNullOrWhiteSpace(options.Value.RerankModel);
+
+    public async Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> inputs, EmbeddingInputType inputType, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var vectors = new List<float[]>(inputs.Count);
@@ -23,10 +24,12 @@ public sealed class VoyageClient(HttpClient http, IOptions<VoyageOptions> option
             var request = new EmbeddingRequest(
                 batch,
                 settings.EmbeddingModel,
-                inputType == VoyageInputType.Query ? "query" : "document",
+                inputType == EmbeddingInputType.Query ? "query" : "document",
                 settings.Dimensions);
             var response = await PostAsync<EmbeddingRequest, EmbeddingResponse>("embeddings", request, cancellationToken);
-            vectors.AddRange(response.Data.OrderBy(d => d.Index).Select(d => d.Embedding));
+            var embeddings = response.Data.OrderBy(d => d.Index).Select(d => d.Embedding).ToList();
+            EmbeddingVectors.EnsureDimensions("Voyage", settings.EmbeddingModel, settings.Dimensions, embeddings);
+            vectors.AddRange(embeddings);
         }
 
         return vectors;

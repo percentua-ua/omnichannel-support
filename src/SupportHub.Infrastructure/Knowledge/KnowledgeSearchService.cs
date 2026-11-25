@@ -13,6 +13,7 @@ public sealed record KnowledgeHit(KnowledgeChunk Chunk, double Score);
 public sealed class KnowledgeSearchService(
     MongoContext context,
     QueryEmbeddingCache embeddings,
+    IEmbeddingClient embedder,
     VoyageClient voyage,
     IOptions<VoyageOptions> options)
 {
@@ -22,7 +23,7 @@ public sealed class KnowledgeSearchService(
     public async Task<IReadOnlyList<KnowledgeHit>> SearchAsync(string query, int topK, CancellationToken cancellationToken)
     {
         var settings = options.Value;
-        if (!settings.IsEnabled || string.IsNullOrWhiteSpace(query))
+        if (!embedder.IsEnabled || string.IsNullOrWhiteSpace(query))
         {
             return [];
         }
@@ -46,7 +47,7 @@ public sealed class KnowledgeSearchService(
             .Select(f => new KnowledgeHit(chunks[f.Id], f.Score))
             .ToList();
 
-        if (string.IsNullOrWhiteSpace(settings.RerankModel))
+        if (!voyage.CanRerank)
         {
             return candidates.Take(topK).ToList();
         }

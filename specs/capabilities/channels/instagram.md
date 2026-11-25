@@ -2,12 +2,12 @@
 title: Instagram channel
 prefix: CHN
 status: implemented
-version: 1
+version: 2
 ---
 
 # Instagram channel
 
-Instagram Direct messages of a professional (business or creator) account via the Instagram API with Instagram Login.
+Instagram Direct messages of a professional (business or creator) account via the Instagram API (Unified login or Facebook login; Instagram login also works with `Instagram:GraphHost = graph.instagram.com`, CHN-028).
 Webhooks follow [Meta webhooks](meta.md); the 24-hour rule and the human agent tag follow [Reply window](reply-window.md).
 Ids continue the `CHN` range (040–049).
 
@@ -31,7 +31,9 @@ Ids continue the `CHN` range (040–049).
 
 ## Interfaces
 
-- Config: `Instagram:AccessToken` (long-lived Instagram user token with `instagram_business_basic` and `instagram_business_manage_messages`), `Instagram:AccountId`. The channel is enabled when both are set.
+- Config: `Instagram:AccessToken`, `Instagram:AccountId`, `Instagram:GraphHost` (default `graph.facebook.com`). The channel is enabled when token and account id are set.
+  - Unified login (newer apps): a system-user token from the app's *API setup with Unified login* with `instagram_basic` and `instagram_manage_messages`; the account must allow *Connected tools → Allow access to messages*.
+  - Instagram login (older apps): a long-lived Instagram user token with `instagram_business_basic` and `instagram_business_manage_messages`, with `GraphHost = graph.instagram.com`.
 - Webhook fields to subscribe in the Meta app: `messages`, `messaging_postbacks`.
 
 ## Traceability
@@ -46,5 +48,5 @@ Ids continue the `CHN` range (040–049).
 ## Open questions
 
 - The `HUMAN_AGENT` tag needs Meta's *Human Agent* permission (app review). Until granted, replies after 24 hours fail.
-- Long-lived Instagram tokens expire after 60 days; refreshing them (`GET /refresh_access_token`) is manual for now.
+- Long-lived Instagram-login tokens expire after 60 days; refreshing them (`GET /refresh_access_token`) is manual for now. System-user tokens don't expire.
 - Attachment URLs from Instagram's CDN expire, so old attachments can't be opened.
