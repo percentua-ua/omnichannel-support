@@ -10,4 +10,6 @@ Decisions are never edited after acceptance — a new record supersedes an old o
 | [0003](0003-draft-first.md) | Draft-first: a human approves every AI reply | accepted |
 | [0004](0004-claude-and-voyage.md) | Claude for generation, Voyage for embeddings | accepted |
 | [0005](0005-markdown-knowledge-source.md) | Markdown folder as a free knowledge source | accepted |
-| [0006](0006-opentelemetry-logs.md) | OpenTelemetry logs via OTLP gRPC → Collector → Seq | accepted |
+| [0006](0006-ollama-local-embeddings.md) | Ollama as a local embeddings provider | accepted |
+| [0007](0007-structured-output-for-drafts.md) | Structured outputs instead of a forced tool call for drafts | accepted |
+| [0008](0008-opentelemetry-logs.md) | OpenTelemetry logs via OTLP gRPC → Collector → Seq | accepted |

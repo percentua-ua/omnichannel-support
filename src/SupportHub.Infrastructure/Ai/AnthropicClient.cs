@@ -5,9 +5,8 @@ using SupportHub.Core.Domain;
 
 namespace SupportHub.Infrastructure.Ai;
 
-public sealed record ToolDefinition(string Name, string Description, JsonObject InputSchema);
-
-public sealed record ToolCallResult(JsonElement Input, TokenUsage Usage);
+/// <summary>The parsed JSON object of a structured-output response.</summary>
+public sealed record StructuredResult(JsonElement Output, TokenUsage Usage);
 
 /// <summary>Minimal client for the Anthropic Messages API (<c>POST /v1/messages</c>).</summary>
 public sealed class AnthropicClient(HttpClient http)
@@ -29,10 +28,14 @@ public sealed class AnthropicClient(HttpClient http)
         return string.Concat(texts).Trim();
     }
 
-    /// <summary>Forces the model to answer through <paramref name="tool"/> and returns the tool input (structured output).</summary>
+    /// <summary>
+    /// Asks for a JSON object matching <paramref name="schema"/> via structured outputs (<c>output_config.format</c>)
+    /// and returns it parsed. Fails when the response was cut off or declined.
+    /// </summary>
     /// <param name="cachedSystem">Static system prompt, marked for prompt caching.</param>
-    public async Task<ToolCallResult> CallToolAsync(
-        string model, string cachedSystem, string user, ToolDefinition tool, int maxTokens, CancellationToken cancellationToken)
+    /// <param name="schema">JSON schema within the structured-output limits (<c>additionalProperties: false</c>, no numeric constraints).</param>
+    public async Task<StructuredResult> CompleteJsonAsync(
+        string model, string cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
@@ -45,27 +48,32 @@ public sealed class AnthropicClient(HttpClient http)
                 ["cache_control"] = new JsonObject { ["type"] = "ephemeral" }
             }),
             ["messages"] = new JsonArray(UserMessage(user)),
-            ["tools"] = new JsonArray(new JsonObject
+            ["output_config"] = new JsonObject
             {
-                ["name"] = tool.Name,
-                ["description"] = tool.Description,
-                ["input_schema"] = tool.InputSchema.DeepClone()
-            }),
-            ["tool_choice"] = new JsonObject { ["type"] = "tool", ["name"] = tool.Name }
+                ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = schema.DeepClone() }
+            }
         };
 
         using var response = await SendAsync(request, cancellationToken);
         var root = response.RootElement;
-        var toolUse = root.GetProperty("content").EnumerateArray()
-            .FirstOrDefault(block => block.GetProperty("type").GetString() == "tool_use"
-                                     && block.GetProperty("name").GetString() == tool.Name);
-        if (toolUse.ValueKind == JsonValueKind.Undefined)
+        var stopReason = root.TryGetProperty("stop_reason", out var reason) ? reason.GetString() : null;
+        if (stopReason is "max_tokens" or "refusal")
         {
-            var stopReason = root.TryGetProperty("stop_reason", out var reason) ? reason.GetString() : "unknown";
-            throw new InvalidOperationException($"Model did not call {tool.Name} (stop_reason: {stopReason})");
+            throw new InvalidOperationException(stopReason == "max_tokens"
+                ? $"The model's answer was cut off at max_tokens ({maxTokens}); raise Anthropic:MaxTokens"
+                : "The model declined the request (stop_reason: refusal)");
         }
 
-        return new ToolCallResult(toolUse.GetProperty("input").Clone(), ReadUsage(root));
+        var text = string.Concat(root.GetProperty("content").EnumerateArray()
+            .Where(block => block.GetProperty("type").GetString() == "text")
+            .Select(block => block.GetProperty("text").GetString()));
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new InvalidOperationException($"The model returned no JSON output (stop_reason: {stopReason ?? "unknown"})");
+        }
+
+        using var output = JsonDocument.Parse(text);
+        return new StructuredResult(output.RootElement.Clone(), ReadUsage(root));
     }
 
     private async Task<JsonDocument> SendAsync(JsonObject body, CancellationToken cancellationToken)

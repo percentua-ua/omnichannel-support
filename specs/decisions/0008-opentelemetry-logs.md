@@ -1,4 +1,4 @@
-# 0006 — OpenTelemetry logs via OTLP gRPC
+# 0008 — OpenTelemetry logs via OTLP gRPC
 
 - Status: accepted
 - Date: 2026-11

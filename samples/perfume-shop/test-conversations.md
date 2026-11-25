@@ -21,6 +21,7 @@ For each case check:
 | 6 | Taras | Can I use a promo code and my points together? | Yes, but total discount max 40%; only one promo code per order | loyalty-and-promotions.md |
 | 7 | Sofia | Do you ship to Poland? | EU via Ukrposhta, 7–14 days, from 650 UAH; customs fees paid by recipient | shipping.md |
 | 8 | Dmytro | I want to change the delivery address for AL-104233 | Possible while status is "Accepted"; once "Packed" not possible (Nova Poshta redirect) | orders.md |
+| 17 | Yulia | Порадьте щось свіже на літо з ваших бестселерів | Acqua di Giò, Light Blue (and/or Sauvage) with short notes; suggests samples; no prices or stock invented; replies in Ukrainian | bestsellers.md |
 
 ## Multi-message burst (debounce)
 

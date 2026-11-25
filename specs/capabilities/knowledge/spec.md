@@ -2,7 +2,7 @@
 title: Knowledge sync and search
 prefix: KNW
 status: implemented
-version: 1
+version: 2
 ---
 
 # Knowledge sync and search
@@ -26,16 +26,23 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 - **KNW-011** Chunks of deleted documents shall be removed.
 - **KNW-012** Re-indexing shall upsert chunks by deterministic id (`source:sourceId:chunkIndex`) and then delete leftover higher indexes, so a document is never missing from search.
 - **KNW-013** Sections shall be packed into chunks of at most 2,400 characters; small sections are merged, larger ones split by paragraph, sentence, then word, with ~300 characters overlap between pieces of one section. Empty sections are skipped.
-- **KNW-014** Each chunk shall be embedded as `"<title> > <heading path>\n\n<text>"` with Voyage (`input_type: document`, `Voyage:Dimensions`).
+- **KNW-014** Each chunk shall be embedded as `"<title> > <heading path>\n\n<text>"` with the selected embeddings provider (KNW-017); Voyage gets `input_type: document` and `Voyage:Dimensions`.
 - **KNW-015** The sync shall run on startup and every `Knowledge:SyncInterval` (default 15 min) as a `knowledge_sync` job; only one sync may be queued or running at a time.
 - **KNW-016** Each sync shall record per source: last run, last success, documents seen/changed/deleted, chunks written, last error.
+
+### Embeddings provider
+
+- **KNW-017** `Embeddings:Provider` shall select the provider for chunk and query embeddings: `Voyage` (default) or `Ollama`. The chunk's `embeddingModel`, the query cache key and the vector index size come from the selected provider.
+- **KNW-018** The Ollama provider shall call `POST <Ollama:BaseUrl>/api/embed` (default `http://localhost:11434/`) with `Ollama:EmbeddingModel` (default `bge-m3`) in batches of `Ollama:BatchSize` (default 32), without an API key; it is configured whenever `Ollama:BaseUrl` and `Ollama:EmbeddingModel` are set.
+- **KNW-019** If a provider returns a vector whose length differs from its configured dimensions (`Voyage:Dimensions`, `Ollama:Dimensions`, default 1024), the embedding call shall fail with an error naming the model and both sizes.
+- **KNW-020** When the `knowledge_vector` index exists with a vector size different from the selected provider's dimensions, the system shall update the index definition at startup.
 
 ### Search
 
 - **KNW-030** Search shall run vector search (20 results from 200 candidates) and full-text search on title + text (20 results), merge them with reciprocal rank fusion (k = 60), rerank the top 20 with `Voyage:RerankModel` and drop results below `Voyage:MinRelevance` (default 0.3).
-- **KNW-031** Without a rerank model, results shall be returned in fusion order.
+- **KNW-031** Without a rerank model or without `Voyage:ApiKey`, results shall be returned in fusion order (this includes Ollama embeddings without a Voyage key).
 - **KNW-032** Query embeddings shall be cached for 30 days.
-- **KNW-033** Without `Voyage:ApiKey`, search shall return no results (drafts then go to a human, DRF-007).
+- **KNW-033** When the selected embeddings provider is not configured (Voyage without `Voyage:ApiKey`), search shall return no results and sync shall be disabled (drafts then go to a human, DRF-007).
 
 ## Acceptance criteria
 
@@ -44,11 +51,15 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 - **KNW-010.a** Given an unchanged file, when syncing again, then `documentsChanged` is 0.
 - **KNW-011.a** Given a file is deleted, when syncing, then its chunks are gone.
 - **KNW-013.a** Given a 30-sentence section and max 100 characters, then every chunk is ≤ 100 characters.
+- **KNW-017.a** Given `Embeddings:Provider = Ollama`, then embeddings use the Ollama model `bge-m3`; given no provider, they use Voyage.
+- **KNW-018.a** Given `Ollama:BatchSize = 2` and 3 inputs, then two requests go to `http://localhost:11434/api/embed` with `model: bge-m3`, and the vectors come back in input order.
+- **KNW-019.a** Given `Ollama:Dimensions = 4` and Ollama returns 3 numbers, then the call fails and the error names `bge-m3`, 3 and 4.
+- **KNW-020.a** Given an existing `knowledge_vector` index with 1024 dimensions and a provider with 768, then the index needs an update; with 1024, it doesn't.
 - **KNW-030.a** Given rankings `[a, b, c]` and `[c, d]`, then fusion order is `c, a, b, d`.
 
 ## Interfaces
 
-- Config: `MarkdownKnowledge:Path`, `MarkdownKnowledge:BaseUrl`, `Confluence:BaseUrl|Email|ApiToken|SpaceKeys`, `Knowledge:SyncInterval`, `Voyage:*`.
+- Config: `MarkdownKnowledge:Path`, `MarkdownKnowledge:BaseUrl`, `Confluence:BaseUrl|Email|ApiToken|SpaceKeys`, `Knowledge:SyncInterval`, `Embeddings:Provider`, `Voyage:*`, `Ollama:BaseUrl|EmbeddingModel|Dimensions|BatchSize`.
 - Collections: `knowledge_chunks` (search indexes `knowledge_vector`, `knowledge_text`), `sync_state`, `embedding_cache`.
 
 ## Traceability
@@ -59,8 +70,10 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 | KNW-002, KNW-003 | `Knowledge/Markdown/*` | `MarkdownSectionParserTests` |
 | KNW-004 | `Knowledge/Confluence/*` | `ConfluenceStorageConverterTests` |
 | KNW-010..016 | `Knowledge/KnowledgeSyncService.cs`, `KnowledgeSyncScheduler.cs`, `Core/Knowledge/TextChunker.cs` | `TextChunkerTests` |
+| KNW-017..019 | `Knowledge/IEmbeddingClient.cs`, `OllamaClient.cs`, `VoyageClient.cs`, `DependencyInjection.cs` | `EmbeddingProviderTests` |
+| KNW-020 | `Mongo/MongoIndexInitializer.cs`, `Mongo/SearchIndexes.cs` | `EmbeddingProviderTests` |
 | KNW-030..033 | `Knowledge/KnowledgeSearchService.cs`, `QueryEmbeddingCache.cs`, `Core/Knowledge/RankFusion.cs` | `RankFusionTests` |
 
 ## Open questions
 
-- Changing `Voyage:Dimensions` needs a new vector index; today the index is created only if missing.
+- None. (Changing the vector size is handled by KNW-020.)

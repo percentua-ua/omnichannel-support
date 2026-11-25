@@ -13,7 +13,7 @@ services:
       - configdb:/data/configdb
       - mongot:/data/mongot
 
-  # Log UI + store. Collector forwards OTLP logs here (see ADR 0006).
+  # Log UI + store. Collector forwards OTLP logs here (see ADR 0008).
   seq:
     image: datalust/seq:2026.1
     environment:
@@ -52,6 +52,12 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       # Optional — set in a .env file next to this compose file:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
+      Voyage__ApiKey: ${Voyage__ApiKey:-}
+      # Voyage (default) or Ollama; Ollama runs on the host, outside this stack.
+      Embeddings__Provider: ${Embeddings__Provider:-Voyage}
+      Ollama__BaseUrl: ${Ollama__BaseUrl:-http://host.docker.internal:11434/}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./samples/perfume-shop/knowledge:/knowledge:ro
     depends_on:
