@@ -12,6 +12,29 @@ services:
       - db:/data/db
       - configdb:/data/configdb
       - mongot:/data/mongot
+
+  # Log UI + store. Collector forwards OTLP logs here (see ADR 0006).
+  seq:
+    image: datalust/seq:2026.1
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "True"
+    ports:
+      - "5341:80"
+    volumes:
+      - seq:/data
+
+  # Receives OTLP/gRPC from the API (:4317) and exports logs to Seq.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.128.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./docker/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+    depends_on:
+      - seq
+
   api:
     build:
       context: .
@@ -24,12 +47,16 @@ services:
       Mongo__Database: supporthub
       MarkdownKnowledge__Path: /knowledge
       Simulator__Enabled: "true"
+      OTEL_SERVICE_NAME: SupportHub
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
       # Optional — set in a .env file next to this compose file:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
     volumes:
       - ./samples/perfume-shop/knowledge:/knowledge:ro
     depends_on:
       - mongodb
+      - otel-collector
 
   ui:
     build:
@@ -44,3 +71,4 @@ volumes:
   db:
   configdb:
   mongot:
+  seq:

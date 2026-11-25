@@ -14,7 +14,7 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 - [How a message flows](#how-a-message-flows)
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
-- [Docker Compose (MongoDB + API + UI)](#docker-compose-mongodb--api--ui)
+- [Docker Compose (MongoDB + API + UI + logs)](#docker-compose-mongodb--api--ui--logs)
 - [Local Ollama setup](#local-ollama-setup)
 - [Configuration](#configuration)
 - [Knowledge base (RAG)](#knowledge-base-rag)
@@ -156,10 +156,10 @@ Try the demo shop (Aroma Lane perfume store):
 Then read conversations and drafts via `GET /api/conversations` and `GET /api/conversations/{id}/draft`.
 Without API keys the app still runs: drafts and search are disabled and logged as such.
 
-## Docker Compose (MongoDB + API + UI)
+## Docker Compose (MongoDB + API + UI + logs)
 
-Starts MongoDB (with search), the API, and the admin UI. If MongoDB is already up from a previous
-`docker compose up`, Compose reuses it.
+Starts MongoDB (with search), the API, the admin UI, the OpenTelemetry Collector, and Seq.
+If MongoDB is already up from a previous `docker compose up`, Compose reuses it.
 
 ```powershell
 # Optional secrets for the API container
@@ -173,21 +173,28 @@ docker compose up -d --build
 | --- | --- |
 | UI | http://localhost:5173 |
 | API | http://localhost:5080 (`GET /health`) |
+| Seq (logs) | http://localhost:5341 |
+| OTLP gRPC | `localhost:4317` (Collector; API exports here) |
 | MongoDB | `localhost:27017` (user `admin` / password `supporthub-dev`) |
 
 Sample knowledge is mounted from `samples/perfume-shop/knowledge`. Simulator is enabled.
+The API sends structured logs over **OTLP/gRPC** to the Collector, which forwards them to Seq
+([ADR 0006](specs/decisions/0006-opentelemetry-logs.md)).
 
 ```powershell
 docker compose logs -f api
 docker compose down          # stop stack (volumes kept)
-docker compose down -v       # stop and wipe Mongo data
+docker compose down -v       # stop and wipe Mongo + Seq data
 ```
 
-MongoDB only (host-run API/UI):
+Infrastructure only (host-run API/UI):
 
 ```powershell
-docker compose up -d mongodb
+docker compose up -d mongodb otel-collector seq
 ```
+
+When the API runs on the host, `appsettings.Development.json` sets
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`. Leave the variable unset to keep console-only logs.
 
 ## Local Ollama setup
 
@@ -371,5 +378,5 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - WhatsApp, Instagram and Viber haven't been tried against live accounts yet (smoke cases TC-CHN-028, -036, -041).
   Media isn't downloaded, delivery/read receipts aren't shown, and templates support body parameters only.
 - Many requirements are marked `planned` in `test-cases/` (integration tests for drafts, jobs, sync).
-- No OpenTelemetry metrics/tracing or health checks for dependencies yet.
+- OpenTelemetry **logs** ship to Seq via the Collector (OTLP/gRPC); metrics/tracing and dependency health checks are not wired yet.
 - Model names in configuration should be checked against the Anthropic model list before production.
