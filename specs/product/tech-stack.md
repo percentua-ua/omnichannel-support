@@ -14,6 +14,7 @@ Changing anything here needs a new decision record in `../decisions/`.
 | Frontend | React 19, TypeScript, Vite, TanStack Query, `@microsoft/signalr` (planned) |
 | API contract | OpenAPI 3.1 generated on build → `capabilities/api/openapi.json` |
 | Tests | xunit v3 on Microsoft.Testing.Platform |
+| Observability | OpenTelemetry logs → OTLP/gRPC → Collector → Seq (see [ADR 0006](../decisions/0006-opentelemetry-logs.md)) |
 
 ## Solution layout
 

@@ -3,11 +3,13 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using SupportHub.Api.Endpoints;
+using SupportHub.Api.Observability;
 using SupportHub.Api.Realtime;
 using SupportHub.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddSupportHubTelemetry();
 builder.Services.AddSupportHub(builder.Configuration);
 builder.Services.AddHostedService<InboxChangeNotifier>();
 

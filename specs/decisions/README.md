@@ -10,3 +10,4 @@ Decisions are never edited after acceptance — a new record supersedes an old o
 | [0003](0003-draft-first.md) | Draft-first: a human approves every AI reply | accepted |
 | [0004](0004-claude-and-voyage.md) | Claude for generation, Voyage for embeddings | accepted |
 | [0005](0005-markdown-knowledge-source.md) | Markdown folder as a free knowledge source | accepted |
+| [0006](0006-opentelemetry-logs.md) | OpenTelemetry logs via OTLP gRPC → Collector → Seq | accepted |
