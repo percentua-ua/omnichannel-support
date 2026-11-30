@@ -1,4 +1,4 @@
-# Receives OTLP/gRPC from SupportHub.Api and forwards logs to Seq (OTLP/HTTP).
+# Receives OTLP/gRPC from SupportHub.Api and forwards logs and traces to Seq (OTLP/HTTP).
 receivers:
   otlp:
     protocols:
@@ -11,7 +11,7 @@ processors:
     timeout: 5s
 
 exporters:
-  # Seq accepts OTLP/HTTP at /ingest/otlp; the exporter appends /v1/logs.
+  # Seq accepts OTLP/HTTP at /ingest/otlp; the exporter appends /v1/logs or /v1/traces.
   otlphttp/seq:
     endpoint: http://seq:80/ingest/otlp
     tls:
@@ -25,3 +25,7 @@ service:
       receivers: [otlp]
       processors: [batch]
       exporters: [otlphttp/seq, debug]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/seq]

@@ -1,0 +1,8 @@
+{
+  "$entity": "sqlquery",
+  "Title": "SupportHub · AI cost per day by model",
+  "Description": "Daily Claude usage split by model and purpose. Estimated with list prices per 1M tokens: Sonnet 5.5 $2 input / $10 output / $0.10 cache read / $2.50 cache write; Haiku 4.5 $1 / $5. Edit docker/seq/templates when prices or models change. Pick a long enough time range (e.g. 90d).",
+  "Sql": "select count(*) as calls, sum(InputTokens) as input_tokens, sum(OutputTokens) as output_tokens, sum(CacheReadTokens) as cache_read_tokens, sum(CacheWriteTokens) as cache_write_tokens, round(sum(if Model = 'claude-sonnet-5-5' then (InputTokens * 2 + OutputTokens * 10 + CacheReadTokens * 0.1 + CacheWriteTokens * 2.5) / 1000000 else if Model = 'claude-haiku-4-5' then (InputTokens * 1 + OutputTokens * 5) / 1000000 else 0), 4) as est_usd from stream where AiOperation is not null and InputTokens is not null group by Substring(ToIsoString(@Timestamp), 0, 10) as day, Model, AiOperation order by day desc limit 1000",
+  "IsProtected": false,
+  "OwnerId": null
+}

@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SupportHub.Core.Channels;
 using SupportHub.Core.Domain;
+using SupportHub.Infrastructure.Observability;
 
 namespace SupportHub.Infrastructure.Jobs;
 
@@ -54,6 +56,17 @@ internal sealed class JobWorker(
 
     private async Task RunAsync(Job job, CancellationToken stoppingToken)
     {
+        // Every attempt is its own span inside the trace of the operation that queued the job.
+        using var activity = Telemetry.StartFrom($"job {job.Type}", ActivityKind.Consumer, job.TraceParent);
+        activity?.SetTag("supporthub.job_id", job.Id);
+        activity?.SetTag("supporthub.job_type", job.Type);
+        activity?.SetTag("supporthub.job.attempt", job.Attempts);
+        using var scope = logger.BeginScope(new Dictionary<string, object>
+        {
+            ["JobId"] = job.Id,
+            ["JobType"] = job.Type
+        });
+
         if (!_handlers.TryGetValue(job.Type, out var handler))
         {
             await FailAsync(job, null, $"No handler registered for job type '{job.Type}'", stoppingToken);
@@ -80,12 +93,14 @@ internal sealed class JobWorker(
         }
         catch (PermanentDeliveryException ex)
         {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             logger.LogWarning("Job {JobId} ({JobType}) failed permanently: {Error}", job.Id, job.Type, ex.Message);
             await FailAsync(job, handler, ex.Message, stoppingToken, permanent: true);
         }
         catch (Exception ex)
         {
             var error = timeout.IsCancellationRequested ? $"Timed out after {handler.Timeout}" : ex.Message;
+            activity?.SetStatus(ActivityStatusCode.Error, error);
             logger.LogWarning(ex, "Job {JobId} ({JobType}) attempt {Attempt} failed", job.Id, job.Type, job.Attempts);
             await FailAsync(job, handler, error, stoppingToken);
         }

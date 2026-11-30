@@ -1,0 +1,33 @@
+{
+  "$entity": "alert",
+  "Title": "SupportHub · Error spike",
+  "Description": "More than 20 errors in 5 minutes.",
+  "OwnerId": null,
+  "IsProtected": false,
+  "IsDisabled": false,
+  "DataSource": "Stream",
+  "Joins": [],
+  "SignalExpression": null,
+  "Where": "@Level in ['ERROR', 'FATAL', 'Error', 'Fatal']",
+  "GroupBy": [],
+  "TimeGrouping": "00:05:00",
+  "Select": [
+    {
+      "Value": "count(*)",
+      "Label": "count"
+    }
+  ],
+  "Having": "count > 20",
+  "NotificationLevel": "Error",
+  "NotificationProperties": [],
+  "NotificationChannels": [
+    {
+      "NotificationMessage": null,
+      "IncludeContributingEvents": true,
+      "IncludedContributingEventLimit": 10,
+      "NotificationAppInstanceId": arg("notificationAppInstanceId"),
+      "NotificationAppSettingOverrides": {}
+    }
+  ],
+  "SuppressionTime": "00:15:00"
+}

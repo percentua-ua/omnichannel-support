@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
 using SupportHub.Core.Channels;
 using SupportHub.Core.Domain;
@@ -26,7 +28,12 @@ public sealed record ReplyResult(ReplyOutcome Outcome, Message? Message = null, 
 public sealed record SendReplyPayload(string MessageId);
 
 /// <summary>Agent actions on a conversation. Every reply becomes an outbound message plus a <c>send_reply</c> job, atomically.</summary>
-public sealed class ReplyService(MongoContext context, JobQueue jobs, WhatsAppTemplateCatalog templates, TimeProvider clock)
+public sealed class ReplyService(
+    MongoContext context,
+    JobQueue jobs,
+    WhatsAppTemplateCatalog templates,
+    TimeProvider clock,
+    ILogger<ReplyService> logger)
 {
     private const int PreviewLength = 200;
 
@@ -215,7 +222,12 @@ public sealed class ReplyService(MongoContext context, JobQueue jobs, WhatsAppTe
             Template = template
         };
         await context.Messages.InsertOneAsync(session, message, cancellationToken: ct);
-        await jobs.EnqueueAsync(JobTypes.SendReply, new SendReplyPayload(message.Id), session, ct);
+        // The job stores the current trace context, so its sending shows up inside this request's trace.
+        var job = await jobs.EnqueueAsync(JobTypes.SendReply, new SendReplyPayload(message.Id), session, ct);
+        Activity.Current?.SetTag("supporthub.conversation_id", conversation.Id);
+        Activity.Current?.SetTag("supporthub.message_id", message.Id);
+        logger.LogInformation("Reply {MessageId} by {AuthorType} queued for conversation {ConversationId} as job {JobId}",
+            message.Id, author, conversation.Id, job.Id);
 
         await context.Conversations.UpdateOneAsync(
             session,

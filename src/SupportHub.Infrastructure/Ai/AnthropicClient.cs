@@ -1,17 +1,25 @@
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using SupportHub.Core.Domain;
+using SupportHub.Infrastructure.Observability;
 
 namespace SupportHub.Infrastructure.Ai;
 
 /// <summary>The parsed JSON object of a structured-output response.</summary>
 public sealed record StructuredResult(JsonElement Output, TokenUsage Usage);
 
-/// <summary>Minimal client for the Anthropic Messages API (<c>POST /v1/messages</c>).</summary>
-public sealed class AnthropicClient(HttpClient http)
+/// <summary>
+/// Minimal client for the Anthropic Messages API (<c>POST /v1/messages</c>). Every call is a <c>chat</c> span with the
+/// OpenTelemetry GenAI attributes and logs its token usage, so spend can be charted per model and purpose.
+/// </summary>
+public sealed class AnthropicClient(HttpClient http, ILogger<AnthropicClient> logger)
 {
-    public async Task<string> CompleteTextAsync(string model, string system, string user, int maxTokens, CancellationToken cancellationToken)
+    /// <param name="operation">What the call is for (e.g. <c>query_rewrite</c>); recorded with its token usage.</param>
+    public async Task<string> CompleteTextAsync(
+        string operation, string model, string system, string user, int maxTokens, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
@@ -21,7 +29,7 @@ public sealed class AnthropicClient(HttpClient http)
             ["messages"] = new JsonArray(UserMessage(user))
         };
 
-        using var response = await SendAsync(request, cancellationToken);
+        using var response = await SendAsync(operation, model, request, cancellationToken);
         var texts = response.RootElement.GetProperty("content").EnumerateArray()
             .Where(block => block.GetProperty("type").GetString() == "text")
             .Select(block => block.GetProperty("text").GetString());
@@ -32,10 +40,11 @@ public sealed class AnthropicClient(HttpClient http)
     /// Asks for a JSON object matching <paramref name="schema"/> via structured outputs (<c>output_config.format</c>)
     /// and returns it parsed. Fails when the response was cut off or declined.
     /// </summary>
+    /// <param name="operation">What the call is for (e.g. <c>draft</c>); recorded with its token usage.</param>
     /// <param name="cachedSystem">Static system prompt, marked for prompt caching.</param>
     /// <param name="schema">JSON schema within the structured-output limits (<c>additionalProperties: false</c>, no numeric constraints).</param>
     public async Task<StructuredResult> CompleteJsonAsync(
-        string model, string cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken)
+        string operation, string model, string cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
@@ -54,7 +63,7 @@ public sealed class AnthropicClient(HttpClient http)
             }
         };
 
-        using var response = await SendAsync(request, cancellationToken);
+        using var response = await SendAsync(operation, model, request, cancellationToken);
         var root = response.RootElement;
         var stopReason = root.TryGetProperty("stop_reason", out var reason) ? reason.GetString() : null;
         if (stopReason is "max_tokens" or "refusal")
@@ -76,16 +85,34 @@ public sealed class AnthropicClient(HttpClient http)
         return new StructuredResult(output.RootElement.Clone(), ReadUsage(root));
     }
 
-    private async Task<JsonDocument> SendAsync(JsonObject body, CancellationToken cancellationToken)
+    private async Task<JsonDocument> SendAsync(string operation, string model, JsonObject body, CancellationToken cancellationToken)
     {
+        // OpenTelemetry GenAI semantic conventions: span "chat {model}" with gen_ai.* attributes.
+        using var activity = Telemetry.Source.StartActivity($"chat {model}", ActivityKind.Client);
+        activity?.SetTag("gen_ai.operation.name", "chat");
+        activity?.SetTag("gen_ai.provider.name", "anthropic");
+        activity?.SetTag("gen_ai.request.model", model);
+        activity?.SetTag("supporthub.ai.operation", operation);
+
         using var response = await http.PostAsJsonAsync("v1/messages", body, cancellationToken);
         var payload = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
+            activity?.SetStatus(ActivityStatusCode.Error, $"HTTP {(int)response.StatusCode}");
             throw new HttpRequestException(
                 $"Anthropic API returned {(int)response.StatusCode}: {Truncate(payload, 500)}", null, response.StatusCode);
         }
-        return JsonDocument.Parse(payload);
+
+        var document = JsonDocument.Parse(payload);
+        var usage = ReadUsage(document.RootElement);
+        activity?.SetTag("gen_ai.usage.input_tokens", usage.InputTokens);
+        activity?.SetTag("gen_ai.usage.output_tokens", usage.OutputTokens);
+        activity?.SetTag("gen_ai.usage.cache_read.input_tokens", usage.CacheReadTokens);
+        activity?.SetTag("gen_ai.usage.cache_creation.input_tokens", usage.CacheWriteTokens);
+        logger.LogInformation(
+            "Claude {AiOperation} call to {Model} used {InputTokens} input, {OutputTokens} output, {CacheReadTokens} cache read and {CacheWriteTokens} cache write tokens",
+            operation, model, usage.InputTokens, usage.OutputTokens, usage.CacheReadTokens, usage.CacheWriteTokens);
+        return document;
     }
 
     private static JsonObject UserMessage(string text) => new() { ["role"] = "user", ["content"] = text };

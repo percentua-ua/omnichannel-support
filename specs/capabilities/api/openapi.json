@@ -1094,7 +1094,8 @@
           "lockedUntil",
           "lastError",
           "createdAt",
-          "completedAt"
+          "completedAt",
+          "traceParent"
         ],
         "type": "object",
         "properties": {
@@ -1152,6 +1153,13 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "traceParent": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "W3C `traceparent` of the operation that queued the job; every attempt continues that trace."
           }
         }
       },

@@ -35,12 +35,13 @@ public sealed class DraftService(
 
         var settings = options.Value;
         var transcript = DraftPrompts.Transcript(history);
-        var query = await claude.CompleteTextAsync(settings.FastModel, DraftPrompts.QueryRewriteSystem, transcript, QueryMaxTokens, cancellationToken);
+        var query = await claude.CompleteTextAsync("query_rewrite", settings.FastModel, DraftPrompts.QueryRewriteSystem, transcript, QueryMaxTokens, cancellationToken);
         var hits = string.IsNullOrWhiteSpace(query)
             ? []
             : await search.SearchAsync(query, SourceCount, cancellationToken);
 
         var result = await claude.CompleteJsonAsync(
+            "draft",
             settings.Model,
             DraftPrompts.DraftSystem,
             DraftPrompts.DraftUser(transcript, hits),

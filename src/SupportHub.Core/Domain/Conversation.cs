@@ -16,6 +16,12 @@ public sealed class Conversation
     /// <summary>When set, a draft should be generated once this moment passes (debounces bursts of messages).</summary>
     public DateTime? DraftDueAt { get; set; }
 
+    /// <summary>
+    /// W3C <c>traceparent</c> of the inbound message that last scheduled a draft, so draft generation joins the
+    /// trace of the message that caused it.
+    /// </summary>
+    public string? DraftTraceParent { get; set; }
+
     /// <summary>Lease held by the worker that is currently generating a draft.</summary>
     public DateTime? DraftLockedUntil { get; set; }
 

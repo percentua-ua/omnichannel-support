@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using SupportHub.Core.Domain;
 using SupportHub.Infrastructure.Mongo;
+using SupportHub.Infrastructure.Observability;
 
 namespace SupportHub.Infrastructure.Ai;
 
@@ -60,6 +62,8 @@ internal sealed class DraftWorker(
                      & Builders<Conversation>.Filter.Or(
                          Builders<Conversation>.Filter.Eq(x => x.DraftLockedUntil, null),
                          Builders<Conversation>.Filter.Lt(x => x.DraftLockedUntil, now));
+        // DraftTraceParent is kept: the returned document carries it to GenerateAsync, and the next inbound
+        // message overwrites it.
         var update = Builders<Conversation>.Update
             .Set(x => x.DraftDueAt, null)
             .Set(x => x.DraftLockedUntil, now.Add(Lease));
@@ -73,12 +77,24 @@ internal sealed class DraftWorker(
 
     private async Task GenerateAsync(Conversation conversation, CancellationToken stoppingToken)
     {
+        using var activity = Telemetry.StartFrom("draft.generate", ActivityKind.Consumer, conversation.DraftTraceParent);
+        activity?.SetTag("supporthub.conversation_id", conversation.Id);
+        activity?.SetTag("supporthub.channel", conversation.Channel.ToString());
+        using var scope = logger.BeginScope(new Dictionary<string, object>
+        {
+            ["ConversationId"] = conversation.Id,
+            ["Channel"] = conversation.Channel.ToString()
+        });
+
         string? error = null;
         try
         {
             var draft = await drafts.GenerateAsync(conversation.Id, stoppingToken);
             if (draft is not null)
             {
+                activity?.SetTag("supporthub.draft_id", draft.Id);
+                activity?.SetTag("supporthub.draft.confidence", draft.Confidence);
+                activity?.SetTag("supporthub.draft.needs_human", draft.NeedsHuman);
                 logger.LogInformation("Draft {DraftId} for conversation {ConversationId} (confidence {Confidence:0.00}, needs human: {NeedsHuman})",
                     draft.Id, conversation.Id, draft.Confidence, draft.NeedsHuman);
             }
@@ -86,6 +102,7 @@ internal sealed class DraftWorker(
         catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {
             logger.LogError(ex, "Draft generation failed for conversation {ConversationId}", conversation.Id);
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             error = ex.Message;
         }
         finally

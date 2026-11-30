@@ -1076,6 +1076,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: null | string;
+            /** @description W3C `traceparent` of the operation that queued the job; every attempt continues that trace. */
+            traceParent: null | string;
         };
         /** @enum {unknown} */
         JobStatus: "Pending" | "Running" | "Done" | "Dead";
