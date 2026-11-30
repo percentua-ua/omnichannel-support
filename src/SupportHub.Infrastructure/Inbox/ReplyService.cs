@@ -227,7 +227,7 @@ public sealed class ReplyService(
         Activity.Current?.SetTag("supporthub.conversation_id", conversation.Id);
         Activity.Current?.SetTag("supporthub.message_id", message.Id);
         logger.LogInformation("Reply {MessageId} by {AuthorType} queued for conversation {ConversationId} as job {JobId}",
-            message.Id, author, conversation.Id, job.Id);
+            message.Id, author.ToString(), conversation.Id, job.Id);
 
         await context.Conversations.UpdateOneAsync(
             session,

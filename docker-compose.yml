@@ -13,53 +13,68 @@ services:
       - configdb:/data/configdb
       - mongot:/data/mongot
 
-  # Log UI + store. Collector forwards OTLP logs here (see ADR 0008).
-  seq:
-    image: datalust/seq:2026.1
+  # Log and trace store. Local development: one node, no TLS/login, small heap, localhost only.
+  elasticsearch:
+    image: elasticsearch:9.5.5
     environment:
-      ACCEPT_EULA: "Y"
-      SEQ_FIRSTRUN_NOAUTHENTICATION: "True"
-      # Address used in links inside alert emails.
-      SEQ_API_CANONICALURI: ${SEQ_PUBLIC_URL:-http://localhost:5341}
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      # A laptop disk is often >90% full; don't let that make indices read-only.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
     ports:
-      - "5341:80"
+      - "127.0.0.1:9200:9200"
     volumes:
-      - seq:/data
+      - elasticsearch:/usr/share/elasticsearch/data
+      # File-based settings: the log retention policy and the logs template (docker/elasticsearch/operator).
+      - ./docker/elasticsearch/operator/settings.json:/usr/share/elasticsearch/config/operator/settings.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      interval: 10s
+      retries: 30
 
-  # One-shot: creates the email alert channel (when SEQ_SMTP_* is set in .env) and imports the dashboards, signals
-  # and alerts in docker/seq/templates into Seq, then exits (docker/seq/setup.sh). The import state lives in Seq's own
-  # volume, so re-runs update the same items instead of duplicating them (and `down -v` resets both together).
-  # Re-run after editing a template or the email settings: docker compose up seq-setup
-  seq-setup:
-    image: datalust/seqcli:2026.1
-    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+  # Dashboards and email alerts, provisioned from docker/grafana (datasources, dashboards, alert rules).
+  grafana:
+    image: grafana/grafana:13.2.7
     environment:
-      SEQ_ALERT_EMAIL_TO: ${SEQ_ALERT_EMAIL_TO:-}
-      SEQ_SMTP_HOST: ${SEQ_SMTP_HOST:-}
-      SEQ_SMTP_PORT: ${SEQ_SMTP_PORT:-587}
-      SEQ_SMTP_SECURITY: ${SEQ_SMTP_SECURITY:-RequireTls}
-      SEQ_SMTP_USERNAME: ${SEQ_SMTP_USERNAME:-}
-      SEQ_SMTP_PASSWORD: ${SEQ_SMTP_PASSWORD:-}
-      SEQ_SMTP_FROM: ${SEQ_SMTP_FROM:-}
-    volumes:
-      - ./docker/seq/setup.sh:/setup/setup.sh:ro
-      - ./docker/seq/templates:/templates:ro
-      - seq:/seqdata
-    depends_on:
-      - seq
-    # Seq needs a few seconds before it accepts API calls.
-    restart: on-failure:10
-
-  # Receives OTLP/gRPC from the API (:4317) and exports logs and traces to Seq.
-  otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.128.0
-    command: ["--config=/etc/otelcol/config.yaml"]
-    volumes:
-      - ./docker/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      # Local only (bound to 127.0.0.1): no login. Turn this off and set an admin password before sharing it.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-alerts@example.invalid}
+      GF_SMTP_ENABLED: ${ALERT_SMTP_ENABLED:-false}
+      GF_SMTP_HOST: ${ALERT_SMTP_HOST:-smtp.gmail.com:587}
+      GF_SMTP_USER: ${ALERT_SMTP_USERNAME:-}
+      GF_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${ALERT_SMTP_FROM:-${ALERT_SMTP_USERNAME:-grafana@supporthub.local}}
+      GF_SMTP_FROM_NAME: SupportHub alerts
+      GF_SMTP_STARTTLS_POLICY: MandatoryStartTLS
     ports:
-      - "4317:4317"
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
     depends_on:
-      - seq
+      elasticsearch:
+        condition: service_healthy
+
+  # Trace store (Grafana Tempo, single binary). The API sends traces here over OTLP; Grafana reads them on :3200.
+  # Config and 5-day retention: docker/tempo/tempo.yaml. Local development: no auth, localhost only.
+  tempo:
+    image: grafana/tempo:2.10.10
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    # The image runs as an unprivileged user; root lets it write to the named volume on first start.
+    user: root
+    volumes:
+      - ./docker/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200"
+      - "127.0.0.1:4317:4317"
+    restart: unless-stopped
 
   api:
     build:
@@ -73,9 +88,9 @@ services:
       Mongo__Database: supporthub
       MarkdownKnowledge__Path: /knowledge
       Simulator__Enabled: "true"
-      OTEL_SERVICE_NAME: SupportHub
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      # Logs: Serilog writes them to Elasticsearch; traces: OpenTelemetry sends them to Tempo over OTLP.
+      Serilog__WriteTo__Elasticsearch__Args__nodes__0: http://elasticsearch:9200
+      Tracing__OtlpEndpoint: http://tempo:4317
       # Optional — set in a .env file next to this compose file:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
       Voyage__ApiKey: ${Voyage__ApiKey:-}
@@ -93,20 +108,17 @@ services:
     volumes:
       - ./samples/perfume-shop/knowledge:/knowledge:ro
     depends_on:
-      - mongodb
-      - otel-collector
-
-  ui:
-    build:
-      context: .
-      dockerfile: web/Dockerfile
-    ports:
-      - "5173:80"
-    depends_on:
-      - api
+      mongodb:
+        condition: service_started
+      tempo:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
 
 volumes:
   db:
   configdb:
   mongot:
-  seq:
+  elasticsearch:
+  tempo:
+  grafana:

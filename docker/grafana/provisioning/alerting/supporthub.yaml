@@ -1,0 +1,372 @@
+# Alert rules, the email contact point and the notification policy for SupportHub (Grafana file provisioning).
+# The recipients come from ALERT_EMAIL_TO; SMTP is configured through GF_SMTP_* in docker-compose.yml.
+# JSON is valid YAML, so this file is written as JSON for exactness.
+{
+  "apiVersion": 1,
+  "contactPoints": [
+    {
+      "orgId": 1,
+      "name": "SupportHub email",
+      "receivers": [
+        {
+          "uid": "supporthub-email",
+          "type": "email",
+          "settings": {
+            "addresses": "$ALERT_EMAIL_TO",
+            "singleEmail": true
+          }
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "orgId": 1,
+      "receiver": "SupportHub email",
+      "group_by": [
+        "alertname"
+      ],
+      "group_wait": "30s",
+      "group_interval": "5m",
+      "repeat_interval": "15m"
+    }
+  ],
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "SupportHub",
+      "folder": "SupportHub",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "supporthub-dead-job",
+          "title": "SupportHub · Dead job",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "error",
+            "service": "supporthub"
+          },
+          "annotations": {
+            "summary": "A job ran out of attempts or failed permanently; a reply may not have reached the customer.",
+            "description": "{{ $values.B }} matching log events in the last 5 minutes. Query: message:\"is dead\" OR message:\"could not be delivered\"",
+            "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "es-logs",
+              "model": {
+                "refId": "A",
+                "query": "message:\"is dead\" OR message:\"could not be delivered\"",
+                "timeField": "@timestamp",
+                "metrics": [
+                  {
+                    "id": "1",
+                    "type": "count"
+                  }
+                ],
+                "bucketAggs": [
+                  {
+                    "id": "2",
+                    "type": "date_histogram",
+                    "field": "@timestamp",
+                    "settings": {
+                      "interval": "1m",
+                      "min_doc_count": "0"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "sum",
+                "settings": {
+                  "mode": "replaceNN",
+                  "replaceWithValue": 0
+                }
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "supporthub-draft-failing",
+          "title": "SupportHub · Draft generation failing",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "error",
+            "service": "supporthub"
+          },
+          "annotations": {
+            "summary": "AI drafts are failing; agents will see no suggestions.",
+            "description": "{{ $values.B }} matching log events in the last 10 minutes. Query: message:\"Draft generation failed\" OR message:\"Draft loop failed\"",
+            "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "es-logs",
+              "model": {
+                "refId": "A",
+                "query": "message:\"Draft generation failed\" OR message:\"Draft loop failed\"",
+                "timeField": "@timestamp",
+                "metrics": [
+                  {
+                    "id": "1",
+                    "type": "count"
+                  }
+                ],
+                "bucketAggs": [
+                  {
+                    "id": "2",
+                    "type": "date_histogram",
+                    "field": "@timestamp",
+                    "settings": {
+                      "interval": "1m",
+                      "min_doc_count": "0"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "sum",
+                "settings": {
+                  "mode": "replaceNN",
+                  "replaceWithValue": 0
+                }
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        2
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "supporthub-inbox-realtime",
+          "title": "SupportHub · Inbox realtime broken",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "warning",
+            "service": "supporthub"
+          },
+          "annotations": {
+            "summary": "The inbox change stream keeps failing; the admin UI stops updating live.",
+            "description": "{{ $values.B }} matching log events in the last 5 minutes. Query: message:\"Inbox change stream failed\"",
+            "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "es-logs",
+              "model": {
+                "refId": "A",
+                "query": "message:\"Inbox change stream failed\"",
+                "timeField": "@timestamp",
+                "metrics": [
+                  {
+                    "id": "1",
+                    "type": "count"
+                  }
+                ],
+                "bucketAggs": [
+                  {
+                    "id": "2",
+                    "type": "date_histogram",
+                    "field": "@timestamp",
+                    "settings": {
+                      "interval": "1m",
+                      "min_doc_count": "0"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "sum",
+                "settings": {
+                  "mode": "replaceNN",
+                  "replaceWithValue": 0
+                }
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        2
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "supporthub-error-spike",
+          "title": "SupportHub · Error spike",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "severity": "error",
+            "service": "supporthub"
+          },
+          "annotations": {
+            "summary": "More than 20 errors in 5 minutes.",
+            "description": "{{ $values.B }} matching log events in the last 5 minutes. Query: log.level:(Error OR Fatal OR Critical)",
+            "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "es-logs",
+              "model": {
+                "refId": "A",
+                "query": "log.level:(Error OR Fatal OR Critical)",
+                "timeField": "@timestamp",
+                "metrics": [
+                  {
+                    "id": "1",
+                    "type": "count"
+                  }
+                ],
+                "bucketAggs": [
+                  {
+                    "id": "2",
+                    "type": "date_histogram",
+                    "field": "@timestamp",
+                    "settings": {
+                      "interval": "1m",
+                      "min_doc_count": "0"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "sum",
+                "settings": {
+                  "mode": "replaceNN",
+                  "replaceWithValue": 0
+                }
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        20
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

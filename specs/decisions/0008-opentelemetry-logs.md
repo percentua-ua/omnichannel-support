@@ -1,6 +1,6 @@
 # 0008 — OpenTelemetry logs via OTLP gRPC
 
-- Status: accepted
+- Status: superseded by [0010](0010-elastic-stack-and-grafana.md)
 - Date: 2026-11
 
 ## Context

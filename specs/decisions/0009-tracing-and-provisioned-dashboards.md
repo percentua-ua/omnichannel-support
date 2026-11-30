@@ -1,6 +1,6 @@
 # 0009 — Traces carried through MongoDB, dashboards provisioned from files
 
-- Status: accepted
+- Status: superseded by [0010](0010-elastic-stack-and-grafana.md) (the trace context stored in MongoDB stays)
 - Date: 2026-11
 
 ## Context

@@ -67,7 +67,7 @@ internal sealed class SendReplyJobHandler(
             cancellationToken: cancellationToken);
 
         logger.LogInformation("Reply {MessageId} sent on {Channel} to conversation {ConversationId} (attempt {Attempt})",
-            message.Id, message.Channel, message.ConversationId, job.Attempts);
+            message.Id, message.Channel.ToString(), message.ConversationId, job.Attempts);
     }
 
     public async Task OnDeadAsync(Job job, string error, CancellationToken cancellationToken)

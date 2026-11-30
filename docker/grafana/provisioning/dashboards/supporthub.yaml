@@ -1,0 +1,12 @@
+# Loads every dashboard JSON in docker/grafana/dashboards (mounted at /var/lib/grafana/dashboards).
+# Edit the JSON files, not the dashboards in the UI: Grafana reloads the files and UI edits are not saved back.
+apiVersion: 1
+
+providers:
+  - name: SupportHub
+    folder: SupportHub
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

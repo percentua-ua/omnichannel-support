@@ -1,0 +1,150 @@
+{
+  "metadata": {
+    "version": "2",
+    "compatibility": "9.5.0"
+  },
+  "state": {
+    "ilm": {
+      "supporthub-logs": {
+        "phases": {
+          "hot": {
+            "actions": {
+              "rollover": {
+                "max_age": "1d",
+                "max_primary_shard_size": "10gb"
+              }
+            }
+          },
+          "delete": {
+            "min_age": "15d",
+            "actions": {
+              "delete": {}
+            }
+          }
+        },
+        "_meta": {
+          "description": "SupportHub logs: a new index daily, deleted 15 days after rollover (docker/elasticsearch/operator/settings.json)"
+        }
+      }
+    },
+    "index_templates": {
+      "composable_index_templates": {
+        "logs-supporthub": {
+          "index_patterns": [
+            "logs-supporthub-*"
+          ],
+          "priority": 590824,
+          "data_stream": {},
+          "composed_of": [
+            "ecs_9.0.0_base",
+            "ecs_9.0.0_agent",
+            "ecs_9.0.0_client",
+            "ecs_9.0.0_cloud",
+            "ecs_9.0.0_container",
+            "ecs_9.0.0_data_stream",
+            "ecs_9.0.0_destination",
+            "ecs_9.0.0_device",
+            "ecs_9.0.0_dll",
+            "ecs_9.0.0_dns",
+            "ecs_9.0.0_ecs",
+            "ecs_9.0.0_email",
+            "ecs_9.0.0_error",
+            "ecs_9.0.0_event",
+            "ecs_9.0.0_faas",
+            "ecs_9.0.0_file",
+            "ecs_9.0.0_group",
+            "ecs_9.0.0_host",
+            "ecs_9.0.0_http",
+            "ecs_9.0.0_log",
+            "ecs_9.0.0_network",
+            "ecs_9.0.0_observer",
+            "ecs_9.0.0_orchestrator",
+            "ecs_9.0.0_organization",
+            "ecs_9.0.0_package",
+            "ecs_9.0.0_process",
+            "ecs_9.0.0_registry",
+            "ecs_9.0.0_related",
+            "ecs_9.0.0_rule",
+            "ecs_9.0.0_server",
+            "ecs_9.0.0_service",
+            "ecs_9.0.0_source",
+            "ecs_9.0.0_threat",
+            "ecs_9.0.0_tls",
+            "ecs_9.0.0_tracing",
+            "ecs_9.0.0_url",
+            "ecs_9.0.0_user_agent",
+            "ecs_9.0.0_user",
+            "ecs_9.0.0_volume",
+            "ecs_9.0.0_vulnerability",
+            "data-streams-mappings",
+            "logs-settings",
+            "logs-mappings"
+          ],
+          "ignore_missing_component_templates": [
+            "ecs_9.0.0_base",
+            "ecs_9.0.0_agent",
+            "ecs_9.0.0_client",
+            "ecs_9.0.0_cloud",
+            "ecs_9.0.0_container",
+            "ecs_9.0.0_data_stream",
+            "ecs_9.0.0_destination",
+            "ecs_9.0.0_device",
+            "ecs_9.0.0_dll",
+            "ecs_9.0.0_dns",
+            "ecs_9.0.0_ecs",
+            "ecs_9.0.0_email",
+            "ecs_9.0.0_error",
+            "ecs_9.0.0_event",
+            "ecs_9.0.0_faas",
+            "ecs_9.0.0_file",
+            "ecs_9.0.0_group",
+            "ecs_9.0.0_host",
+            "ecs_9.0.0_http",
+            "ecs_9.0.0_log",
+            "ecs_9.0.0_network",
+            "ecs_9.0.0_observer",
+            "ecs_9.0.0_orchestrator",
+            "ecs_9.0.0_organization",
+            "ecs_9.0.0_package",
+            "ecs_9.0.0_process",
+            "ecs_9.0.0_registry",
+            "ecs_9.0.0_related",
+            "ecs_9.0.0_rule",
+            "ecs_9.0.0_server",
+            "ecs_9.0.0_service",
+            "ecs_9.0.0_source",
+            "ecs_9.0.0_threat",
+            "ecs_9.0.0_tls",
+            "ecs_9.0.0_tracing",
+            "ecs_9.0.0_url",
+            "ecs_9.0.0_user_agent",
+            "ecs_9.0.0_user",
+            "ecs_9.0.0_volume",
+            "ecs_9.0.0_vulnerability",
+            "data-streams-mappings",
+            "logs-settings",
+            "logs-mappings"
+          ],
+          "template": {
+            "settings": {
+              "index": {
+                "lifecycle": {
+                  "name": "supporthub-logs"
+                },
+                "codec": "best_compression",
+                "mapping": {
+                  "total_fields": {
+                    "limit": 2500
+                  }
+                }
+              }
+            }
+          },
+          "_meta": {
+            "description": "SupportHub logs: the Serilog sink's ECS mappings plus the supporthub-logs retention policy"
+          }
+        }
+      }
+    }
+  }
+}
