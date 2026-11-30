@@ -7,6 +7,9 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 > **Spec-driven.** Behaviour is defined in [`specs/`](specs/README.md) first; code and tests implement it.
 > Test cases live in [`test-cases/`](test-cases/README.md). Read those before changing behaviour.
 
+> **In-depth docs with diagrams:** [docs/](docs/README.md): architecture and business rules, RAG and reranking,
+> LLM usage and cost, the observability guide, and a future Prometheus plan.
+
 ## Contents
 
 - [Status](#status)

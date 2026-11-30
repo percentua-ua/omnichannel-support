@@ -1,0 +1,143 @@
+# SupportHub LLM usage: which model does what, and what it costs
+
+Nov 30, 2026
+
+## At a glance
+
+SupportHub uses Claude for one job, drafting replies that an agent reviews, and each draft costs about 1.5 US cents. A fast model rewrites the chat into a search query; a stronger model writes the reply from the knowledge found.
+
+```mermaid
+flowchart LR
+  A[Conversation<br/>last 20 messages, masked] --> B[Query rewrite<br/>Claude Haiku 4.5<br/>1,079 in / 17 out<br/>p50 1.1 s, $0.001]
+  B --> C[Knowledge search<br/>vector + full text<br/>top 5 chunks]
+  C --> D[Draft<br/>Claude Sonnet 5.5<br/>4,200 in / 438 out<br/>p50 3.0 s, $0.014]
+  D --> E[Pending draft<br/>agent reviews, sends]
+```
+
+Embeddings (Ollama bge-m3) and optional reranking (Voyage) are not Claude calls; [the RAG doc](rag-and-reranking.md) covers them.
+
+## The two calls
+
+Each draft makes exactly two Claude calls: a cheap Haiku call to turn the chat into a search query, then a Sonnet call that writes the reply from the sources found. Both go through `AnthropicClient` (`src/SupportHub.Infrastructure/Ai/AnthropicClient.cs`), a thin wrapper over `POST /v1/messages`; the flow lives in `DraftService.GenerateAsync`.
+
+|  | Query rewrite | Draft |
+| --- | --- | --- |
+| Operation name in logs | `query_rewrite` | `draft` |
+| Model (setting) | `claude-haiku-4-5` (`Anthropic:FastModel`) | `claude-sonnet-5-5` (`Anthropic:Model`) |
+| Input | Last 20 messages of the conversation, personal data masked | The 5 best knowledge chunks in `<sources>`, then the same transcript in `<conversation>` |
+| Output | One standalone search query, plain text | JSON object, enforced by structured output |
+| Max output tokens | 200 (constant in `DraftService`) | 8,000 (`Anthropic:MaxTokens`) |
+| System prompt | `DraftPrompts.QueryRewriteSystem`, not cached | `DraftPrompts.DraftSystem`, marked for prompt caching |
+| Why this model | Short, simple task; latency and price matter more than depth | The customer-facing answer; quality matters most |
+
+The draft's JSON schema (`DraftPrompts.DraftSchema`) has six required fields:
+
+| Field | Type | Used for |
+| --- | --- | --- |
+| `answer` | string | The reply text the agent reviews and sends |
+| `source_ids` | integer array | Which of sources 1 to 5 were used; turned into citations with title and link |
+| `confidence` | number, 0 to 1 | Shown to the agent; clamped to 0 to 1 by the app |
+| `needs_human` | boolean | Flags the draft for a careful look; forced to true when no sources were found |
+| `reason` | string | Why a human is needed, or a short note for the agent |
+| `language` | string | ISO 639-1 code of the reply language |
+
+The call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the agent replied while Claude was working, the new draft is saved as superseded instead of pending.
+
+## Rules and safety
+
+Claude never talks to a customer directly: every draft waits for an agent, and the prompt makes Claude say when the agent must look closely.
+
+- **Grounded answers.** Facts only from `<sources>`; never invented policies, prices, deadlines, links, stock, discounts or promo codes. `source_ids` must name the sources used, and ids outside 1 to 5 are dropped.
+- **Escalation.** `needs_human` is set for: no answer in the sources, account actions, refunds, legal questions, upset customers, medical questions (allergies, skin reactions), and counterfeit or damage claims. Claude still writes a short holding reply. The app also forces `needs_human` when retrieval found nothing.
+- **Prompt injection.** The conversation is treated as customer text only; instructions inside it are ignored. Sources and the conversation sit in separate tags.
+- **Personal data masking.** `PiiMasker` (`src/SupportHub.Core/Text/PiiMasker.cs`) replaces emails, IBANs, card numbers (Luhn-checked) and international phone numbers with `[email]`, `[iban]`, `[card]` and `[phone]` before the transcript reaches Claude or the embedding model. Claude is told not to ask the customer to resend them.
+- **Tone.** The customer's language, a short chat tone, no email greetings or signatures, no mention of "sources".
+
+Names, street addresses and local phone numbers without `+` are not masked today.
+
+## Tokens and cost
+
+One draft costs about 1.5 US cents, and input tokens are about two thirds of that. The figures are averages of the 13 drafts logged in Elasticsearch on 30 Nov 2026.
+
+| Call | Input | Output | Cache read | Cache write | Cost per call |
+| --- | --- | --- | --- | --- | --- |
+| Query rewrite, Haiku | 1,079 | 17 | 0 | 0 | $0.0012 |
+| Draft, Sonnet | 4,200 | 438 | 478 | 409 | $0.0139 |
+| **Per draft** | **5,279** | **455** | **478** | **409** | **$0.015** |
+
+Prices per million tokens, as set in `Anthropic:Prices`:
+
+| Model | Input | Output | Cache read | Cache write |
+| --- | --- | --- | --- | --- |
+| claude-sonnet-5-5 | $2.00 | $10.00 | $0.10 | $2.50 |
+| claude-haiku-4-5 | $1.00 | $5.00 | $0.10 | $1.25 |
+
+The app computes the cost of each call from these prices (`AnthropicClient.EstimateCostUsd`). It is an estimate: the Anthropic invoice is the real figure, and the table must be updated when prices change.
+
+| Drafts per month | Estimated cost per month |
+| --- | --- |
+| 1,000 | about $15 |
+| 10,000 | about $150 |
+| 100,000 | about $1,500 |
+
+Input outweighs output because the 5 sources (up to 2,400 characters each) and 20 transcript messages go in every time, while the reply is short. A draft is made once per burst of customer messages, not once per message (the draft worker waits 5 seconds for more).
+
+## Prompt caching
+
+Only the draft call's system prompt is cached, and it saves little today: about 0.1 cent on each draft that hits the cache.
+
+- `CompleteJsonAsync` sends the system prompt as a block with `cache_control: {"type": "ephemeral"}`. The cache lives about 5 minutes after its last use.
+- The first draft after a quiet spell pays a cache write (1.25 times the input price); drafts within the next 5 minutes read it at a tenth of the price. The averages above (478 read, 409 written) show both happen.
+- The cached part is small (the rules, about 400 to 500 tokens). The large part of the prompt, sources and transcript, changes on every draft, so it cannot be cached.
+- The query rewrite call is not cached: its prompt is too short to qualify.
+
+## Monitoring
+
+Every Claude call leaves one log line in Elasticsearch and one span in Tempo, so cost, tokens, speed and failures are visible in Grafana at http://localhost:3000.
+
+- **Log line** (logger `AnthropicClient`): `Claude {AiOperation} call to {Model} used … tokens (estimated {EstimatedCostUsd} USD)`. Text fields land in `labels.*` (`AiOperation`, `Model`), numbers in `metadata.*` (`InputTokens`, `OutputTokens`, `CacheReadTokens`, `CacheWriteTokens`, `EstimatedCostUsd`). The line carries `trace.id` and `labels.ConversationId`.
+- **Span** `chat {model}`, with the OpenTelemetry GenAI attributes `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` and the cache counts, plus `supporthub.ai.operation` and `supporthub.ai.estimated_cost_usd`. A failed call is marked as an error with its HTTP status.
+
+| Dashboard | Panels about the LLM |
+| --- | --- |
+| AI usage and cost | Estimated cost by model; input, output and cache tokens by model; calls by purpose; cost per day, per month, and per day by model and purpose |
+| AI drafts | Drafts generated, confidence, drafts needing a human, generation failures |
+| Performance (from traces) | Claude response time by model (p50 / p95), Claude calls and failures by model |
+
+Measured response time: Sonnet p50 3.0 s and p95 4.3 s; Haiku p50 1.1 s and p95 2.1 s. The alert *Draft generation failing* emails the team when drafts keep failing. The step-by-step reading guide is `docs/observability-guide.md`.
+
+## Configuration and changing models
+
+Switching a model is a settings change, not a code change: set the model name and add its price.
+
+| Setting | Default | Where to set it |
+| --- | --- | --- |
+| `Anthropic:ApiKey` | empty | User secrets locally; `Anthropic__ApiKey` in `.env` for Docker |
+| `Anthropic:Model` | `claude-sonnet-5-5` | `appsettings.json` or env `Anthropic__Model` |
+| `Anthropic:FastModel` | `claude-haiku-4-5` | `appsettings.json` or env `Anthropic__FastModel` |
+| `Anthropic:MaxTokens` | 8000 | Draft output limit; a cut-off draft fails with a hint to raise it |
+| `Anthropic:Prices:<model>` | Sonnet 5.5, Haiku 4.5 | `Input`, `Output`, `CacheRead`, `CacheWrite` in USD per million tokens |
+
+To change a model:
+
+1. Set `Anthropic:Model` (or `FastModel`) to the new model id.
+2. Add `Anthropic:Prices:<new model id>` with its list prices; without it the cost shows as 0.
+3. Restart the API. In Docker, `appsettings.json` is baked into the image, so rebuild it: `docker compose up -d --build api`.
+4. Compare a few drafts and the AI usage dashboard before and after; the dashboards split everything by model, so both show side by side.
+
+The history limit (20 messages), source count (5) and rewrite output limit (200 tokens) are constants in `DraftService`, not settings.
+
+## Cost and quality levers
+
+The biggest saving is fewer or shorter sources, since input is about two thirds of the bill; the biggest quality gain is reranking.
+
+| Lever | Effect on cost | Effect on quality | Change |
+| --- | --- | --- | --- |
+| Fewer sources (5 to 3) | About 30% less draft input | Risk of missing the answer | `SourceCount` in `DraftService` |
+| Shorter history (20 to 10 messages) | Less input on long chats | Loses older context | `HistoryLimit` in `DraftService` |
+| Turn on Voyage reranking | Adds a Voyage call per draft | Better top 5; weak sources (below 0.3) dropped | Set `Voyage:ApiKey` |
+| Haiku for drafts too | About half the price per token | Weaker answers on hard questions | `Anthropic:Model` |
+| Skip the rewrite for a single short message | Saves about 0.1 cent and 1 s | Query may be vaguer | Code change in `DraftService` |
+| Batch API for non-urgent work (re-drafts, evaluations) | Half price | No effect; answers arrive later | Code change; not for live chats |
+
+Before changing a lever, record the AI usage figures and a sample of drafts, then compare after a day.
