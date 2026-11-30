@@ -19,12 +19,38 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       SEQ_FIRSTRUN_NOAUTHENTICATION: "True"
+      # Address used in links inside alert emails.
+      SEQ_API_CANONICALURI: ${SEQ_PUBLIC_URL:-http://localhost:5341}
     ports:
       - "5341:80"
     volumes:
       - seq:/data
 
-  # Receives OTLP/gRPC from the API (:4317) and exports logs to Seq.
+  # One-shot: creates the email alert channel (when SEQ_SMTP_* is set in .env) and imports the dashboards, signals
+  # and alerts in docker/seq/templates into Seq, then exits (docker/seq/setup.sh). The import state lives in Seq's own
+  # volume, so re-runs update the same items instead of duplicating them (and `down -v` resets both together).
+  # Re-run after editing a template or the email settings: docker compose up seq-setup
+  seq-setup:
+    image: datalust/seqcli:2026.1
+    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+    environment:
+      SEQ_ALERT_EMAIL_TO: ${SEQ_ALERT_EMAIL_TO:-}
+      SEQ_SMTP_HOST: ${SEQ_SMTP_HOST:-}
+      SEQ_SMTP_PORT: ${SEQ_SMTP_PORT:-587}
+      SEQ_SMTP_SECURITY: ${SEQ_SMTP_SECURITY:-RequireTls}
+      SEQ_SMTP_USERNAME: ${SEQ_SMTP_USERNAME:-}
+      SEQ_SMTP_PASSWORD: ${SEQ_SMTP_PASSWORD:-}
+      SEQ_SMTP_FROM: ${SEQ_SMTP_FROM:-}
+    volumes:
+      - ./docker/seq/setup.sh:/setup/setup.sh:ro
+      - ./docker/seq/templates:/templates:ro
+      - seq:/seqdata
+    depends_on:
+      - seq
+    # Seq needs a few seconds before it accepts API calls.
+    restart: on-failure:10
+
+  # Receives OTLP/gRPC from the API (:4317) and exports logs and traces to Seq.
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.128.0
     command: ["--config=/etc/otelcol/config.yaml"]
@@ -56,6 +82,12 @@ services:
       # Voyage (default) or Ollama; Ollama runs on the host, outside this stack.
       Embeddings__Provider: ${Embeddings__Provider:-Voyage}
       Ollama__BaseUrl: ${Ollama__BaseUrl:-http://host.docker.internal:11434/}
+      # Optional live channels (same keys as dotnet user-secrets, with __ instead of :).
+      Instagram__AccessToken: ${Instagram__AccessToken:-}
+      Instagram__AccountId: ${Instagram__AccountId:-}
+      Instagram__GraphHost: ${Instagram__GraphHost:-graph.facebook.com}
+      Meta__AppSecret: ${Meta__AppSecret:-}
+      Meta__VerifyToken: ${Meta__VerifyToken:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

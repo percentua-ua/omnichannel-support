@@ -1,13 +1,16 @@
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using SupportHub.Infrastructure.Observability;
 
 namespace SupportHub.Api.Observability;
 
 internal static class OpenTelemetryExtensions
 {
     /// <summary>
-    /// Exports <see cref="ILogger"/> records over OTLP/gRPC when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set.
+    /// Exports <see cref="ILogger"/> records and traces over OTLP/gRPC when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set.
+    /// Log records written inside a span carry its trace and span id, which is what correlates them in the backend.
     /// </summary>
     public static WebApplicationBuilder AddSupportHubTelemetry(this WebApplicationBuilder builder)
     {
@@ -29,13 +32,29 @@ internal static class OpenTelemetryExtensions
             options.ParseStateValues = true;
         });
 
+        void Otlp(OtlpExporterOptions options)
+        {
+            options.Endpoint = new Uri(endpoint);
+            options.Protocol = OtlpExportProtocol.Grpc;
+        }
+
         builder.Services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService(serviceName))
-            .WithLogging(logging => logging.AddOtlpExporter(options =>
-            {
-                options.Endpoint = new Uri(endpoint);
-                options.Protocol = OtlpExportProtocol.Grpc;
-            }));
+            .ConfigureResource(resource => resource
+                .AddService(serviceName)
+                .AddAttributes([new("deployment.environment.name", builder.Environment.EnvironmentName)]))
+            .WithLogging(logging => logging.AddOtlpExporter(Otlp))
+            .WithTracing(tracing => tracing
+                .AddSource(Telemetry.SourceName)
+                .AddAspNetCoreInstrumentation(options =>
+                {
+                    // Trace what changes state: every webhook and every non-GET API call. The admin UI's read
+                    // polling, health probes, static files and the SignalR connection would drown the real work.
+                    options.Filter = context =>
+                        context.Request.Path.StartsWithSegments("/webhooks")
+                        || (context.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(context.Request.Method));
+                })
+                .AddHttpClientInstrumentation()
+                .AddOtlpExporter(Otlp));
 
         return builder;
     }

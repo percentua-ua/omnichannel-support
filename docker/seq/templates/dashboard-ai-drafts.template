@@ -1,0 +1,159 @@
+{
+  "$entity": "dashboard",
+  "OwnerId": null,
+  "Title": "SupportHub · AI drafts",
+  "IsProtected": false,
+  "SignalExpression": null,
+  "Charts": [
+    {
+      "Title": "Drafts generated",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "drafts"
+            }
+          ],
+          "Where": "DraftId is not null and Confidence is not null",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Line",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Average confidence",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "mean(Confidence)",
+              "Label": "mean"
+            },
+            {
+              "Value": "min(Confidence)",
+              "Label": "min"
+            }
+          ],
+          "Where": "Confidence is not null",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Line",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Drafts needing a human",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "drafts"
+            }
+          ],
+          "Where": "Confidence is not null",
+          "SignalExpression": null,
+          "GroupBy": [
+            "NeedsHuman"
+          ],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Draft generation failures",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "failures"
+            }
+          ],
+          "Where": "@Message like 'Draft generation failed%' or @Message like 'Draft loop failed%'",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    }
+  ]
+}

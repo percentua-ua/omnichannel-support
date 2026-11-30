@@ -1,0 +1,33 @@
+{
+  "$entity": "alert",
+  "Title": "SupportHub · Draft generation failing",
+  "Description": "AI drafts are failing; agents will see no suggestions.",
+  "OwnerId": null,
+  "IsProtected": false,
+  "IsDisabled": false,
+  "DataSource": "Stream",
+  "Joins": [],
+  "SignalExpression": null,
+  "Where": "@Message like 'Draft generation failed%' or @Message like 'Draft loop failed%'",
+  "GroupBy": [],
+  "TimeGrouping": "00:10:00",
+  "Select": [
+    {
+      "Value": "count(*)",
+      "Label": "count"
+    }
+  ],
+  "Having": "count >= 3",
+  "NotificationLevel": "Error",
+  "NotificationProperties": [],
+  "NotificationChannels": [
+    {
+      "NotificationMessage": null,
+      "IncludeContributingEvents": true,
+      "IncludedContributingEventLimit": 10,
+      "NotificationAppInstanceId": arg("notificationAppInstanceId"),
+      "NotificationAppSettingOverrides": {}
+    }
+  ],
+  "SuppressionTime": "00:15:00"
+}

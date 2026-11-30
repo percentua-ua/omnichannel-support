@@ -13,3 +13,4 @@ Decisions are never edited after acceptance — a new record supersedes an old o
 | [0006](0006-ollama-local-embeddings.md) | Ollama as a local embeddings provider | accepted |
 | [0007](0007-structured-output-for-drafts.md) | Structured outputs instead of a forced tool call for drafts | accepted |
 | [0008](0008-opentelemetry-logs.md) | OpenTelemetry logs via OTLP gRPC → Collector → Seq | accepted |
+| [0009](0009-tracing-and-provisioned-dashboards.md) | Traces carried through MongoDB, Seq dashboards provisioned from files | accepted |

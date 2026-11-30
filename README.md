@@ -15,7 +15,8 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
 - [Run everything locally (step by step)](#run-everything-locally-step-by-step)
-- [Docker Compose (MongoDB + API + UI + logs)](#docker-compose-mongodb--api--ui--logs)
+- [Docker Compose (full stack)](#docker-compose-full-stack)
+- [Observability (logs, traces, dashboards, alerts)](#observability-logs-traces-dashboards-alerts)
 - [Local Ollama setup](#local-ollama-setup)
 - [Configuration](#configuration)
 - [Knowledge base (RAG)](#knowledge-base-rag)
@@ -39,7 +40,8 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 | AI drafts (Claude) with citations and `needs_human` | done |
 | Knowledge: Markdown folder, Confluence Cloud, hybrid search | done |
 | Admin UI (React) | done — [`web/`](web), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
-| WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram receives live DMs, the others are not yet tried against live accounts |
+| WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram works live (DMs in, replies out), the others are not yet tried against live accounts |
+| Observability: logs, traces, Seq dashboards, email alerts | done — [ADR 0008](specs/decisions/0008-opentelemetry-logs.md), [ADR 0009](specs/decisions/0009-tracing-and-provisioned-dashboards.md), see [Observability](#observability-logs-traces-dashboards-alerts) |
 | Authentication | not yet — don't expose publicly |
 
 ## Architecture
@@ -63,6 +65,9 @@ infrastructure: data, vectors, full-text search, job queue, locks and change eve
                                                     ▼
                                MongoDB 8.3+ (mongod + mongot, replica set)
 ```
+
+Logs and traces leave the API over OTLP/gRPC to an OpenTelemetry Collector, which forwards them to Seq; Seq's
+dashboards and alerts are provisioned from files ([Observability](#observability-logs-traces-dashboards-alerts)).
 
 | Project | Responsibility | Depends on |
 | --- | --- | --- |
@@ -90,6 +95,9 @@ Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stac
 5. **Delivery.** `JobWorker` runs `send_reply` through the channel adapter (Telegram splits > 4096 characters),
    retries with exponential backoff, and marks the message `Sent` or finally `Failed`.
 6. **Realtime.** A MongoDB change stream on conversations, messages and drafts pushes `inboxChanged` to UI clients.
+7. **Telemetry.** Every step logs with `ConversationId`. Steps 1–3 form one trace and steps 4–5 another: the trace
+   context is stored with the conversation and the job, so the background workers continue it
+   ([Observability](#observability-logs-traces-dashboards-alerts)).
 
 The AI's behaviour rules (grounding, escalation, tone, safety) are specified in
 [`specs/capabilities/assistant-rules`](specs/capabilities/assistant-rules/spec.md) and implemented in `Ai/DraftPrompts.cs`.
@@ -99,8 +107,8 @@ The AI's behaviour rules (grounding, escalation, tone, safety) are specified in
 ```
 src/
   SupportHub.Core/              domain, contracts, pure logic
-  SupportHub.Infrastructure/    Mongo/ Inbox/ Ai/ Knowledge/ Channels/ Jobs/ Coordination/
-  SupportHub.Api/               Endpoints/ Realtime/ Program.cs
+  SupportHub.Infrastructure/    Mongo/ Inbox/ Ai/ Knowledge/ Channels/ Jobs/ Coordination/ Observability/
+  SupportHub.Api/               Endpoints/ Realtime/ Observability/ Program.cs
 tests/
   SupportHub.UnitTests/         pure logic + spec coverage check
   SupportHub.IntegrationTests/  real MongoDB (Testcontainers)
@@ -110,12 +118,15 @@ specs/                          product context, capability specs, decisions (AD
 test-cases/                     TestRail-style cases + suites (smoke, regression, evals)
 samples/perfume-shop/           demo knowledge base, test conversations, simulate.ps1
 .cursor/rules, .cursor/commands agent rules and /new-spec, /implement-spec, /verify-spec
-docker-compose.yml              MongoDB + API + UI for local stack
+docker/otel-collector/          Collector config: OTLP in, logs + traces out to Seq
+docker/seq/                     setup.sh (email channel + import) and templates/ (dashboards, signals, alerts)
+docker-compose.yml              full local stack: MongoDB, API, UI, Collector, Seq, seq-setup
+.env.example                    settings for the Docker stack (copy to .env, never commit it)
 ```
 
 ## Getting started
 
-**Fast path (all in Docker):** see [Docker Compose](#docker-compose-mongodb--api--ui).
+**Fast path (all in Docker):** see [Docker Compose](#docker-compose-full-stack).
 
 **Everything incl. Ollama, admin UI and live Instagram:** see [Run everything locally](#run-everything-locally-step-by-step).
 
@@ -267,35 +278,55 @@ sends the reply to the real customer.
 
 > While the tunnel runs, anyone with its URL can reach the API, which has no login yet. Stop the tunnel when done.
 
+**No DMs arriving?** Almost always the callback, not the token:
+
+- The quick-tunnel address changes on every `cloudflared` start; update the callback in the Meta app each time
+  (a named Cloudflare tunnel with a fixed hostname avoids this). Meta stops retrying, and may disable the
+  subscription, after the callback fails for a while; DMs sent meanwhile are not delivered later.
+- Check what Meta has saved: `GET https://graph.facebook.com/v24.0/<app-id>/subscriptions?access_token=<app-id>|<app-secret>`
+  shows the callback URL and fields; `GET /<instagram-account-id>/subscribed_apps` (with the page/system-user token)
+  shows the account subscription.
+- `curl https://<tunnel>/health` must answer `{"status":"ok"}`.
+- A single `The SSL connection could not be established` on sending is a network blip: the job retries after 5 s
+  (visible as attempt 2 in the *Delivery* dashboard).
+
 ### 8. Stop
 
 `Ctrl+C` in the API and tunnel terminals, then `docker compose stop mongodb` (data is kept; `docker compose down -v`
 wipes it).
 
-## Docker Compose (MongoDB + API + UI + logs)
+## Docker Compose (full stack)
 
-Starts MongoDB (with search), the API, the admin UI, the OpenTelemetry Collector, and Seq.
+Starts MongoDB (with search), the API, the admin UI, the OpenTelemetry Collector, Seq, and a one-shot `seq-setup`
+that loads the Seq dashboards and alerts (and the email channel, when configured).
 If MongoDB is already up from a previous `docker compose up`, Compose reuses it.
 
 ```powershell
 # Optional secrets for the API container
 copy .env.example .env
-# edit .env → Anthropic__ApiKey, Voyage__ApiKey or Embeddings__Provider=Ollama
+# edit .env → Anthropic__ApiKey, Voyage__ApiKey or Embeddings__Provider=Ollama;
+# optionally Instagram__*/Meta__* (live Instagram) and SEQ_* (alert emails)
 
 docker compose up -d --build
 ```
 
 | Service | URL |
 | --- | --- |
-| UI | http://localhost:5173 |
-| API | http://localhost:5080 (`GET /health`) |
-| Seq (logs) | http://localhost:5341 |
+| Admin UI + API | http://localhost:5080 (`GET /health`); the API image includes the built UI; the Instagram tunnel points here too |
+| UI (standalone nginx) | http://localhost:5173, same UI, proxies `/api` and `/hubs` to the API |
+| Seq (logs, traces, dashboards) | http://localhost:5341 |
 | OTLP gRPC | `localhost:4317` (Collector; API exports here) |
 | MongoDB | `localhost:27017` (user `admin` / password `supporthub-dev`) |
+| `seq-setup` | runs once and exits (`docker compose logs seq-setup`) |
+
+The containers don't read `dotnet user-secrets`; everything comes from `.env` with `__` instead of `:` in key names
+(`Instagram:AccessToken` → `Instagram__AccessToken`). After changing `.env`, recreate what uses it:
+`docker compose up -d api` or `docker compose up seq-setup`.
 
 Sample knowledge is mounted from `samples/perfume-shop/knowledge`. Simulator is enabled.
-The API sends structured logs over **OTLP/gRPC** to the Collector, which forwards them to Seq
-([ADR 0008](specs/decisions/0008-opentelemetry-logs.md)).
+The API sends structured logs and traces over **OTLP/gRPC** to the Collector, which forwards them to Seq
+([ADR 0008](specs/decisions/0008-opentelemetry-logs.md), [ADR 0009](specs/decisions/0009-tracing-and-provisioned-dashboards.md)).
+See [Observability](#observability-logs-traces-dashboards-alerts) for how to follow one conversation.
 
 ```powershell
 docker compose logs -f api
@@ -306,11 +337,72 @@ docker compose down -v       # stop and wipe Mongo + Seq data
 Infrastructure only (host-run API/UI):
 
 ```powershell
-docker compose up -d mongodb otel-collector seq
+docker compose up -d mongodb otel-collector seq seq-setup
 ```
 
 When the API runs on the host, `appsettings.Development.json` sets
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`. Leave the variable unset to keep console-only logs.
+
+## Observability (logs, traces, dashboards, alerts)
+
+Why: failures in this system are quiet. A webhook that stops receiving, a reply that never leaves or drafts that keep
+failing look like "no customers wrote" until someone complains. The alerts catch those, the dashboards show trends
+(retries, draft confidence, needs-human rate) before they turn into outages, and traces turn "what happened to this
+message?" into one search.
+
+```
+SupportHub.Api ──OTLP/gRPC :4317──► OpenTelemetry Collector ──OTLP/HTTP──► Seq :5341 ──SMTP──► alert emails
+  logs (ILogger) + traces                (batching; docker/otel-collector)      ▲
+                                                                     seq-setup ─┘ dashboards, signals, alerts, email channel
+```
+
+Export is on whenever `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Traced: webhooks, non-GET `/api` calls, outgoing HTTP
+calls (Meta, Telegram, Viber, Anthropic, Voyage, Ollama) and the app's own spans (`inbox.ingest`, `draft.generate`,
+`job <type>`). Logs written inside a span carry its trace id.
+
+**Following one conversation.** Every draft, reply and job log carries `ConversationId`; in Seq search
+`ConversationId = '<id>'`. Each conversation produces two kinds of trace, both visible from those log lines
+(*Trace* link on an event):
+
+| Trace | Spans |
+| --- | --- |
+| Customer message → draft | `POST /webhooks/<channel>` → `inbox.ingest` → `draft.generate` → embeddings call, `chat claude-haiku-4-5` (query rewrite), `chat claude-sonnet-5-5` (draft) |
+| Agent approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one span per attempt) → call to the channel API |
+
+The background steps join the right trace because the trace context is stored with the work in MongoDB
+(`conversations.draftTraceParent`, `jobs.traceParent`; `/api/jobs` shows it). GET calls and health checks are not traced.
+
+**Claude token usage and cost.** Every Claude call logs `Claude {AiOperation} call to {Model} used … tokens`
+(`AiOperation` = `query_rewrite` or `draft`, plus `InputTokens`, `OutputTokens`, `CacheReadTokens`,
+`CacheWriteTokens`, and the conversation's `ConversationId`) and is a `chat <model>` span with the OpenTelemetry GenAI
+attributes (`gen_ai.usage.input_tokens`, …). The *AI usage* dashboard charts tokens by model and purpose and an
+estimated USD cost. The prices are written into its queries (Sonnet 5.5: $2 input / $10 output / $0.10 cache read /
+$2.50 cache write per 1M tokens; Haiku 4.5: $1 / $5), so update the template when prices or models change. Measured on
+the sample shop: about 3.3K input and 300 output tokens per draft, roughly 1.2 cents; input is most of the bill, the
+query rewrite about 1%. `drafts.usage` in MongoDB still holds the draft call's usage only.
+
+Daily and monthly cost tables are saved queries: in Seq open **Events**, then the **Queries** tab on the right
+(under *+ more*), and pick *SupportHub · AI cost per day*, *… per month* or *… per day by model*. Set the time range
+(e.g. *Last 90d*) before running them. They cover calls logged since this tracking was added.
+
+**Dashboards and alerts are files.** `docker/seq/templates` holds the Seq signals, dashboards (*Overview*,
+*Delivery*, *AI drafts*, *AI usage*, *Knowledge sync*) and alerts (*Dead job*, *Draft generation failing*, *Inbox realtime broken*,
+*Error spike*). `seq-setup` imports them on `docker compose up` and updates the same items on every run. To change one,
+edit it in Seq, export it and commit the file, then re-run the import:
+
+```powershell
+docker run --rm --network omnichannel-support_default -v "${PWD}/docker/seq/templates:/out" datalust/seqcli:2026.1 template export -o /out -s http://seq
+docker compose up seq-setup
+```
+
+The export also writes Seq's built-in items; keep only the `SupportHub ·` files.
+
+**Alert emails.** With `SEQ_ALERT_EMAIL_TO` and `SEQ_SMTP_*` set in `.env` (see `.env.example`), `seq-setup` installs
+Seq's SMTP app, creates the *SupportHub email alerts* channel and connects every alert to it; each alert then emails at
+most once per 15 minutes, with the matching events and links back to Seq (`SEQ_PUBLIC_URL`, default
+`http://localhost:5341`). For Gmail use `smtp.gmail.com`, port 587, `RequireTls` (STARTTLS), and an
+[app password](https://myaccount.google.com/apppasswords), not the account password. Without these settings the
+alerts only show their state in Seq. Apply changes with `docker compose up seq-setup`.
 
 ## Local Ollama setup
 
@@ -375,6 +467,11 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | `MarkdownKnowledge` | `Path`, `BaseUrl` | enabled when `Path` is set |
 | `Confluence` | `BaseUrl`, `Email`, `ApiToken`, `SpaceKeys` | enabled when configured |
 | `Simulator` | `Enabled` | Development only |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` | e.g. `http://localhost:4317`, `SupportHub` | logs + traces export; unset = console only |
+
+Docker-only settings in `.env` (read by Compose, not by the API): `SEQ_ALERT_EMAIL_TO`, `SEQ_SMTP_HOST`,
+`SEQ_SMTP_PORT` (587), `SEQ_SMTP_SECURITY` (`RequireTls`), `SEQ_SMTP_USERNAME`, `SEQ_SMTP_PASSWORD`, `SEQ_SMTP_FROM`
+and `SEQ_PUBLIC_URL` — see [Alert emails](#observability-logs-traces-dashboards-alerts) and `.env.example`.
 
 Every integration is optional (NFR-005): missing configuration disables the feature instead of failing startup.
 
@@ -409,14 +506,14 @@ Vector search needs MongoDB 8.3+ Community with `mongot` (free) or Atlas; the de
 | Collection | Contents | Notable indexes |
 | --- | --- | --- |
 | `contacts` | customer identities per channel | unique `identities.channel + externalId` |
-| `conversations` | one per channel chat; status, unread, preview, draft scheduling | unique `channel + externalChatId`; `status + lastMessageAt` |
+| `conversations` | one per channel chat; status, unread, preview, draft scheduling, `draftTraceParent` | unique `channel + externalChatId`; `status + lastMessageAt` |
 | `messages` | inbound/outbound messages, delivery status | unique `channel + externalId` (dedupe) |
 | `raw_events` | original payloads | TTL 90 days |
 | `drafts` | AI drafts, citations, token usage, review outcome | |
 | `knowledge_chunks` | chunk text, metadata, embedding | search indexes `knowledge_vector`, `knowledge_text` |
 | `sync_state` | per-source sync results | |
 | `embedding_cache` | query embeddings | TTL 30 days |
-| `jobs` | durable job queue | TTL 7 days on completed |
+| `jobs` | durable job queue; `traceParent` links every attempt to the request that queued it | TTL 7 days on completed |
 | `leases` | named locks | |
 
 Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are stored as strings, fields in camelCase.
@@ -489,6 +586,11 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - **Meta and Viber:** webhooks need a public HTTPS URL; subscribe the `messages` field in the Meta app and use a
   random `Meta:VerifyToken`.
 - **Secrets:** environment variables or a secret store; nothing in config files.
+- **Observability:** point `OTEL_EXPORTER_OTLP_ENDPOINT` at your Collector; only the Collector config changes to swap
+  Seq for another backend. Turn Seq authentication on (the Compose file disables it for local use) and give
+  `seq-setup` an API key before running it against a shared Seq.
+- **Docker image:** `src/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
+  `.editorconfig` because the analyzer severities live there.
 - **Backups:** regular MongoDB backups; knowledge chunks can always be rebuilt with a full re-index
   (`POST /api/knowledge/sync { "full": true }`).
 
@@ -497,14 +599,19 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - Personal data (emails, phone numbers, card numbers, IBANs) is masked before text is sent to Claude.
 - Webhook secrets are compared in constant time.
 - Raw payloads expire after 90 days.
+- Logs carry ids, not message text (except the simulator's own reply log). Outgoing HTTP calls send a W3C
+  `traceparent` header to third parties; it carries no business data.
+- Local Seq runs without authentication; `.env` holds API keys and the SMTP app password and is git-ignored.
 - No authentication yet: the API and hub must stay on a private network until it is added.
 
 ## Known gaps
 
 - No authentication or agent assignment.
-- WhatsApp and Viber haven't been tried against live accounts yet (smoke cases TC-CHN-028, -036). Instagram (Unified-login
-  token) has received live DMs with sender profile lookup; sending a reply live is not yet confirmed (TC-CHN-041).
+- WhatsApp and Viber haven't been tried against live accounts yet (smoke case TC-CHN-028; Viber webhook registration
+  TC-CHN-041). Instagram (Unified-login token) passed live end to end on 2026-11-30: DMs arrive with the sender's
+  profile and approved replies are delivered (TC-CHN-036).
   Media isn't downloaded, delivery/read receipts aren't shown, and templates support body parameters only.
 - Many requirements are marked `planned` in `test-cases/` (integration tests for drafts, jobs, sync).
-- OpenTelemetry **logs** ship to Seq via the Collector (OTLP/gRPC); metrics/tracing and dependency health checks are not wired yet.
+- OpenTelemetry logs and traces ship to Seq via the Collector (OTLP/gRPC); metrics and dependency health checks are
+  not wired yet.
 - Model names in configuration should be checked against the Anthropic model list before production.

@@ -298,6 +298,8 @@
 - **Refs:** CHN-040, CHN-042, CHN-044
 - **Level:** manual · **Type:** smoke · **Priority:** high
 - **Automation:** manual
+- **Last run:** 2026-11-30 — passed (Unified-login system-user token; DM received through the webhook, approved
+  reply delivered and marked `Sent` after one transient TLS retry)
 
 **Steps:** Configure `Meta:*` and `Instagram:*`, subscribe the `messages` field, send a DM from another account, reply from the inbox.
 **Expected:** The conversation shows the sender's name; the reply arrives; message status `Sent`.

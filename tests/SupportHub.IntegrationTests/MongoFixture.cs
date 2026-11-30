@@ -72,7 +72,9 @@ public sealed class MongoFixture : IAsyncLifetime
         var services = new ServiceCollection()
             .AddLogging()
             .AddSupportHub(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
-            .AddSingleton<TimeProvider>(clock);
+            .AddSingleton<TimeProvider>(clock)
+            // Provided by the generic host in the app; hosted services such as the Viber webhook registrar need it.
+            .AddSingleton<IHostApplicationLifetime, Microsoft.Extensions.Hosting.Internal.ApplicationLifetime>();
         configureServices?.Invoke(services);
         var provider = services.BuildServiceProvider();
 

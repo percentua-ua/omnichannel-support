@@ -2,6 +2,7 @@ using System.Text.Json;
 using MongoDB.Driver;
 using SupportHub.Core.Domain;
 using SupportHub.Infrastructure.Mongo;
+using SupportHub.Infrastructure.Observability;
 
 namespace SupportHub.Infrastructure.Jobs;
 
@@ -32,7 +33,8 @@ public sealed class JobQueue(MongoContext context, TimeProvider clock)
             Status = JobStatus.Pending,
             RunAt = now,
             MaxAttempts = maxAttempts,
-            CreatedAt = now
+            CreatedAt = now,
+            TraceParent = Telemetry.CurrentTraceParent()
         };
 
         if (session is null)

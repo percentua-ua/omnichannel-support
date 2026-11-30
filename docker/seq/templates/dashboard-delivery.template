@@ -1,0 +1,161 @@
+{
+  "$entity": "dashboard",
+  "OwnerId": null,
+  "Title": "SupportHub · Delivery",
+  "IsProtected": false,
+  "SignalExpression": null,
+  "Charts": [
+    {
+      "Title": "Failed attempts by job type",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "failed_attempts"
+            }
+          ],
+          "Where": "JobType is not null and @Message like 'Job % attempt % failed'",
+          "SignalExpression": null,
+          "GroupBy": [
+            "JobType"
+          ],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Dead jobs and undelivered replies",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "dead"
+            }
+          ],
+          "Where": "@Message like 'Job % is dead%' or @Message like 'Reply % could not be delivered%'",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Send attempts needed",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "mean(Attempt)",
+              "Label": "mean_attempts"
+            },
+            {
+              "Value": "max(Attempt)",
+              "Label": "max_attempts"
+            }
+          ],
+          "Where": "@Message like 'Reply % sent on %'",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Line",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Replies queued by author",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "queued"
+            }
+          ],
+          "Where": "@Message like 'Reply % queued for conversation %'",
+          "SignalExpression": null,
+          "GroupBy": [
+            "AuthorType"
+          ],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    }
+  ]
+}

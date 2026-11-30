@@ -1,0 +1,33 @@
+{
+  "$entity": "alert",
+  "Title": "SupportHub · Inbox realtime broken",
+  "Description": "The inbox change stream keeps failing; the admin UI stops updating live.",
+  "OwnerId": null,
+  "IsProtected": false,
+  "IsDisabled": false,
+  "DataSource": "Stream",
+  "Joins": [],
+  "SignalExpression": null,
+  "Where": "@Message like 'Inbox change stream failed%'",
+  "GroupBy": [],
+  "TimeGrouping": "00:05:00",
+  "Select": [
+    {
+      "Value": "count(*)",
+      "Label": "count"
+    }
+  ],
+  "Having": "count >= 3",
+  "NotificationLevel": "Warning",
+  "NotificationProperties": [],
+  "NotificationChannels": [
+    {
+      "NotificationMessage": null,
+      "IncludeContributingEvents": true,
+      "IncludedContributingEventLimit": 10,
+      "NotificationAppInstanceId": arg("notificationAppInstanceId"),
+      "NotificationAppSettingOverrides": {}
+    }
+  ],
+  "SuppressionTime": "00:15:00"
+}

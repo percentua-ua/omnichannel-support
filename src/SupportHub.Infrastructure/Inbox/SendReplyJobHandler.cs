@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
 using SupportHub.Core.Channels;
 using SupportHub.Core.Domain;
@@ -9,7 +11,8 @@ namespace SupportHub.Infrastructure.Inbox;
 internal sealed class SendReplyJobHandler(
     MongoContext context,
     IEnumerable<IChannelAdapter> adapters,
-    TimeProvider clock) : IJobHandler
+    TimeProvider clock,
+    ILogger<SendReplyJobHandler> logger) : IJobHandler
 {
     internal const string WindowClosedError = "The messaging window closed before the message was sent.";
 
@@ -24,6 +27,15 @@ internal sealed class SendReplyJobHandler(
         var payload = JobQueue.ReadPayload<SendReplyPayload>(job);
         var message = await context.Messages.Find(x => x.Id == payload.MessageId).FirstOrDefaultAsync(cancellationToken)
                       ?? throw new InvalidOperationException($"Message {payload.MessageId} not found");
+        Activity.Current?.SetTag("supporthub.conversation_id", message.ConversationId);
+        Activity.Current?.SetTag("supporthub.message_id", message.Id);
+        Activity.Current?.SetTag("supporthub.channel", message.Channel.ToString());
+        using var scope = logger.BeginScope(new Dictionary<string, object>
+        {
+            ["ConversationId"] = message.ConversationId,
+            ["MessageId"] = message.Id,
+            ["Channel"] = message.Channel.ToString()
+        });
         if (message.DeliveryStatus == DeliveryStatus.Sent)
         {
             return;
@@ -53,11 +65,15 @@ internal sealed class SendReplyJobHandler(
                 .Set(x => x.DeliveryStatus, DeliveryStatus.Sent)
                 .Set(x => x.DeliveryError, null),
             cancellationToken: cancellationToken);
+
+        logger.LogInformation("Reply {MessageId} sent on {Channel} to conversation {ConversationId} (attempt {Attempt})",
+            message.Id, message.Channel, message.ConversationId, job.Attempts);
     }
 
     public async Task OnDeadAsync(Job job, string error, CancellationToken cancellationToken)
     {
         var payload = JobQueue.ReadPayload<SendReplyPayload>(job);
+        logger.LogError("Reply {MessageId} could not be delivered: {Error}", payload.MessageId, error);
         await context.Messages.UpdateOneAsync(
             x => x.Id == payload.MessageId,
             Builders<Message>.Update

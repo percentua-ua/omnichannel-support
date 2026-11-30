@@ -1,0 +1,33 @@
+{
+  "$entity": "alert",
+  "Title": "SupportHub · Dead job",
+  "Description": "A job ran out of attempts or failed permanently; a reply may not have reached the customer.",
+  "OwnerId": null,
+  "IsProtected": false,
+  "IsDisabled": false,
+  "DataSource": "Stream",
+  "Joins": [],
+  "SignalExpression": null,
+  "Where": "@Message like 'Job % is dead%' or @Message like 'Reply % could not be delivered%'",
+  "GroupBy": [],
+  "TimeGrouping": "00:01:00",
+  "Select": [
+    {
+      "Value": "count(*)",
+      "Label": "count"
+    }
+  ],
+  "Having": "count > 0",
+  "NotificationLevel": "Error",
+  "NotificationProperties": [],
+  "NotificationChannels": [
+    {
+      "NotificationMessage": null,
+      "IncludeContributingEvents": true,
+      "IncludedContributingEventLimit": 10,
+      "NotificationAppInstanceId": arg("notificationAppInstanceId"),
+      "NotificationAppSettingOverrides": {}
+    }
+  ],
+  "SuppressionTime": "00:15:00"
+}

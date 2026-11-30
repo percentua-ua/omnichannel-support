@@ -1,0 +1,271 @@
+{
+  "$entity": "dashboard",
+  "OwnerId": null,
+  "Title": "SupportHub · AI usage",
+  "IsProtected": false,
+  "SignalExpression": null,
+  "Charts": [
+    {
+      "Title": "Est. cost USD - all models",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "sum(if Model = 'claude-sonnet-5-5' then (InputTokens * 2 + OutputTokens * 10 + CacheReadTokens * 0.1 + CacheWriteTokens * 2.5) / 1000000 else if Model = 'claude-haiku-4-5' then (InputTokens * 1 + OutputTokens * 5) / 1000000 else 0)",
+              "Label": "USD"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 12,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Input tokens by model",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "sum(InputTokens)",
+              "Label": "input"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null",
+          "SignalExpression": null,
+          "GroupBy": [
+            "Model"
+          ],
+          "DisplayStyle": {
+            "Type": "Line",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Output tokens by model",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "sum(OutputTokens)",
+              "Label": "output"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null",
+          "SignalExpression": null,
+          "GroupBy": [
+            "Model"
+          ],
+          "DisplayStyle": {
+            "Type": "Line",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Prompt cache (reads are cheap, writes cost 1.25x)",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "sum(CacheReadTokens)",
+              "Label": "cache_read"
+            },
+            {
+              "Value": "sum(CacheWriteTokens)",
+              "Label": "cache_write"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Line",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Claude calls by purpose",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "count(*)",
+              "Label": "calls"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null",
+          "SignalExpression": null,
+          "GroupBy": [
+            "AiOperation"
+          ],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Est. cost USD - Sonnet 5.5 ($2 in / $10 out / $0.10 cache read / $2.50 cache write per 1M)",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "sum(InputTokens) * 2 / 1000000 + sum(OutputTokens) * 10 / 1000000 + sum(CacheReadTokens) * 0.1 / 1000000 + sum(CacheWriteTokens) * 2.5 / 1000000",
+              "Label": "USD"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null and Model = 'claude-sonnet-5-5'",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    },
+    {
+      "Title": "Est. cost USD - Haiku 4.5 ($1 in / $5 out per 1M)",
+      "SignalExpression": null,
+      "Queries": [
+        {
+          "DataSource": "Stream",
+          "Joins": [],
+          "Measurements": [
+            {
+              "Value": "sum(InputTokens) * 1 / 1000000 + sum(OutputTokens) * 5 / 1000000",
+              "Label": "USD"
+            }
+          ],
+          "Where": "AiOperation is not null and InputTokens is not null and Model = 'claude-haiku-4-5'",
+          "SignalExpression": null,
+          "GroupBy": [],
+          "DisplayStyle": {
+            "Type": "Bar",
+            "LineFillToZeroY": false,
+            "LineShowMarkers": true,
+            "BarOverlaySum": false,
+            "UseLogarithmicScale": false,
+            "SuppressLegend": false,
+            "Palette": "Default"
+          },
+          "Having": null,
+          "OrderBy": [],
+          "Limit": null
+        }
+      ],
+      "DisplayStyle": {
+        "WidthColumns": 6,
+        "HeightRows": 1
+      },
+      "Description": null
+    }
+  ]
+}
