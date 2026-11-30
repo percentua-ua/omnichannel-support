@@ -1,0 +1,336 @@
+{
+  "uid": "supporthub-performance",
+  "title": "SupportHub · Performance (from traces)",
+  "description": "Response times and failures computed from traces in Tempo (TraceQL metrics). Covers spans received since trace metrics were enabled.",
+  "tags": [
+    "supporthub"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Claude response time by model (p50 / p95)",
+      "description": "How long each Claude call takes, from the chat <model> spans. p95 = 95% of calls are faster than this.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span.gen_ai.request.model != nil } | quantile_over_time(duration, .5, .95) by (span.gen_ai.request.model)",
+          "metricsQueryType": "range",
+          "limit": 20
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*p=0\\.5, span\\.gen_ai\\.request\\.model=\"(.*)\".*",
+            "renamePattern": "$1 · p50"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*p=0\\.95, span\\.gen_ai\\.request\\.model=\"(.*)\".*",
+            "renamePattern": "$1 · p95"
+          }
+        }
+      ],
+      "id": 1
+    },
+    {
+      "type": "timeseries",
+      "title": "Claude calls and failures by model",
+      "description": "Calls per interval by model, and failed calls (HTTP error or exception from the Anthropic API).",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span.gen_ai.request.model != nil } | count_over_time() by (span.gen_ai.request.model)",
+          "metricsQueryType": "range",
+          "limit": 20
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span.gen_ai.request.model != nil && status = error } | count_over_time() by (status)",
+          "metricsQueryType": "range",
+          "limit": 20
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*span\\.gen_ai\\.request\\.model=\"(.*)\".*",
+            "renamePattern": "$1"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*status.*",
+            "renamePattern": "failed calls"
+          }
+        }
+      ],
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Ollama embedding time (p50 / p95)",
+      "description": "Time of the embedding call to Ollama during knowledge search and sync. Spikes after idle periods are model cold starts.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span.url.full =~ \".*/api/embed\" } | quantile_over_time(duration, .5, .95)",
+          "metricsQueryType": "range",
+          "limit": 20
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^\\{?p=?0\\.5\\}?$",
+            "renamePattern": "p50"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^\\{?p=?0\\.95\\}?$",
+            "renamePattern": "p95"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^0\\.5$",
+            "renamePattern": "p50"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^0\\.95$",
+            "renamePattern": "p95"
+          }
+        }
+      ],
+      "id": 3
+    },
+    {
+      "type": "timeseries",
+      "title": "Ollama embedding calls",
+      "description": "Embedding calls per interval, and failed ones.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span.url.full =~ \".*/api/embed\" } | count_over_time()",
+          "metricsQueryType": "range",
+          "limit": 20
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ span.url.full =~ \".*/api/embed\" && status = error } | count_over_time() by (status)",
+          "metricsQueryType": "range",
+          "limit": 20
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^count_over_time$",
+            "renamePattern": "calls"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": ".*status.*",
+            "renamePattern": "failed calls"
+          }
+        }
+      ],
+      "id": 4
+    }
+  ]
+}

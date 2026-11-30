@@ -12,5 +12,7 @@ Decisions are never edited after acceptance — a new record supersedes an old o
 | [0005](0005-markdown-knowledge-source.md) | Markdown folder as a free knowledge source | accepted |
 | [0006](0006-ollama-local-embeddings.md) | Ollama as a local embeddings provider | accepted |
 | [0007](0007-structured-output-for-drafts.md) | Structured outputs instead of a forced tool call for drafts | accepted |
-| [0008](0008-opentelemetry-logs.md) | OpenTelemetry logs via OTLP gRPC → Collector → Seq | accepted |
-| [0009](0009-tracing-and-provisioned-dashboards.md) | Traces carried through MongoDB, Seq dashboards provisioned from files | accepted |
+| [0008](0008-opentelemetry-logs.md) | OpenTelemetry logs via OTLP gRPC → Collector → Seq | superseded by 0010 |
+| [0009](0009-tracing-and-provisioned-dashboards.md) | Traces carried through MongoDB, Seq dashboards provisioned from files | superseded by 0010 |
+| [0010](0010-elastic-stack-and-grafana.md) | Logs and traces in the Elastic Stack (Elastic packages), dashboards and alerts in Grafana | accepted; tracing superseded by 0011 |
+| [0011](0011-tempo-for-traces.md) | Traces in Grafana Tempo with OpenTelemetry; logs stay in Elasticsearch | accepted |

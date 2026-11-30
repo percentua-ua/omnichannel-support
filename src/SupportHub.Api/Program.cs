@@ -9,7 +9,7 @@ using SupportHub.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddSupportHubTelemetry();
+builder.AddSupportHubObservability();
 builder.Services.AddSupportHub(builder.Configuration);
 builder.Services.AddHostedService<InboxChangeNotifier>();
 

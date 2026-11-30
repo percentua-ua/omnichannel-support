@@ -17,5 +17,20 @@ public sealed class AnthropicOptions
     /// <summary>Includes the model's thinking tokens (ADR 0007).</summary>
     public int MaxTokens { get; set; } = 8000;
 
+    /// <summary>
+    /// USD per million tokens by model id, used only to estimate spend in logs and dashboards. A model without an
+    /// entry is logged with an estimated cost of 0.
+    /// </summary>
+    public Dictionary<string, ModelPrice> Prices { get; set; } = [];
+
     public bool IsEnabled => !string.IsNullOrWhiteSpace(ApiKey);
+}
+
+/// <summary>List prices in USD per million tokens.</summary>
+public sealed class ModelPrice
+{
+    public decimal Input { get; set; }
+    public decimal Output { get; set; }
+    public decimal CacheRead { get; set; }
+    public decimal CacheWrite { get; set; }
 }

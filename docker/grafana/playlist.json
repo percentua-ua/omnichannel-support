@@ -1,0 +1,10 @@
+{
+  "uid": "supporthub-wall",
+  "name": "SupportHub · Team screen",
+  "interval": "30s",
+  "items": [
+    { "type": "dashboard_by_uid", "value": "supporthub-overview" },
+    { "type": "dashboard_by_uid", "value": "supporthub-delivery" },
+    { "type": "dashboard_by_uid", "value": "supporthub-ai-drafts" }
+  ]
+}

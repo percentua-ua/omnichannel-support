@@ -1,0 +1,44 @@
+# Grafana's data sources (ADR 0011): SupportHub's logs in Elasticsearch (written by Serilog's Elastic sink, ECS format)
+# and its traces in Grafana Tempo (sent by OpenTelemetry). Each side links to the other through the trace id.
+apiVersion: 1
+
+deleteDatasources:
+  - name: SupportHub traces
+    orgId: 1
+
+datasources:
+  - name: SupportHub logs
+    uid: es-logs
+    type: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    isDefault: true
+    jsonData:
+      index: logs-supporthub-*
+      timeField: "@timestamp"
+      logMessageField: message
+      logLevelField: log.level
+      maxConcurrentShardRequests: 5
+      # Log line → its trace: the trace.id value opens the trace view of the Tempo data source.
+      dataLinks:
+        - field: trace.id
+          datasourceUid: tempo
+          url: "$${__value.raw}"
+
+  - name: SupportHub traces (Tempo)
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      # Span → its log lines in Elasticsearch.
+      tracesToLogsV2:
+        datasourceUid: es-logs
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        customQuery: true
+        query: 'trace.id:"$${__trace.traceId}"'
+      nodeGraph:
+        enabled: true
+      search:
+        hide: false

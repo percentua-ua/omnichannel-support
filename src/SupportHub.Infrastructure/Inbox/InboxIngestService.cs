@@ -91,7 +91,7 @@ public sealed class InboxIngestService(
         activity?.SetTag("supporthub.conversation_id", conversationId);
         activity?.SetTag("supporthub.message_id", messageId);
         logger.LogInformation("Inbound {Channel} message {MessageId} stored in conversation {ConversationId}",
-            inbound.Channel, messageId, conversationId);
+            inbound.Channel.ToString(), messageId, conversationId);
         return IngestResult.Stored;
     }
 

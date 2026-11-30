@@ -41,7 +41,7 @@ reply with citations. A human agent approves, edits or rejects every draft befor
 | Knowledge: Markdown folder, Confluence Cloud, hybrid search | done |
 | Admin UI (React) | done — [`web/`](web), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
 | WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram works live (DMs in, replies out), the others are not yet tried against live accounts |
-| Observability: logs, traces, Seq dashboards, email alerts | done — [ADR 0008](specs/decisions/0008-opentelemetry-logs.md), [ADR 0009](specs/decisions/0009-tracing-and-provisioned-dashboards.md), see [Observability](#observability-logs-traces-dashboards-alerts) |
+| Observability: logs in Elasticsearch, traces in Grafana Tempo, Grafana dashboards, cost tables and email alerts | done — [ADR 0011](specs/decisions/0011-tempo-for-traces.md), see [Observability](#observability-logs-traces-dashboards-alerts) |
 | Authentication | not yet — don't expose publicly |
 
 ## Architecture
@@ -66,8 +66,9 @@ infrastructure: data, vectors, full-text search, job queue, locks and change eve
                                MongoDB 8.3+ (mongod + mongot, replica set)
 ```
 
-Logs and traces leave the API over OTLP/gRPC to an OpenTelemetry Collector, which forwards them to Seq; Seq's
-dashboards and alerts are provisioned from files ([Observability](#observability-logs-traces-dashboards-alerts)).
+Logs go from the API straight to Elasticsearch (Serilog's Elastic sink) and traces over OTLP to Grafana Tempo;
+Grafana reads both, and its dashboards and alerts are provisioned from files
+([Observability](#observability-logs-traces-dashboards-alerts)).
 
 | Project | Responsibility | Depends on |
 | --- | --- | --- |
@@ -118,9 +119,10 @@ specs/                          product context, capability specs, decisions (AD
 test-cases/                     TestRail-style cases + suites (smoke, regression, evals)
 samples/perfume-shop/           demo knowledge base, test conversations, simulate.ps1
 .cursor/rules, .cursor/commands agent rules and /new-spec, /implement-spec, /verify-spec
-docker/otel-collector/          Collector config: OTLP in, logs + traces out to Seq
-docker/seq/                     setup.sh (email channel + import) and templates/ (dashboards, signals, alerts)
-docker-compose.yml              full local stack: MongoDB, API, UI, Collector, Seq, seq-setup
+docker/grafana/                 Grafana data sources, dashboards (JSON) and alert rules, loaded at startup
+docker/elasticsearch/operator/  settings.json: Elasticsearch file-based settings (log retention policy + logs template)
+docker/tempo/                   tempo.yaml: trace store settings (OTLP receiver, local storage, retention)
+docker-compose.yml              full local stack: MongoDB, API (+ built UI), Elasticsearch, Tempo, Grafana
 .env.example                    settings for the Docker stack (copy to .env, never commit it)
 ```
 
@@ -276,6 +278,32 @@ It prints a `https://<random>.trycloudflare.com` address; the address changes on
 DM the business account; the conversation shows up in the inbox, the draft a few seconds later. Approving a draft
 sends the reply to the real customer.
 
+**Updating the webhook without the Meta website.** After a tunnel restart you can point Meta at the new address with
+the Graph API instead of the *Configure webhooks* form (which makes you retype the verify token). It uses the app's own
+credentials from **`.env` in the repository root** (`Meta__AppSecret`, `Meta__VerifyToken`; for a host-run API the
+same values live in the user secrets, `%APPDATA%\Microsoft\UserSecrets\supporthub-api\secrets.json`). From the
+repository root in PowerShell:
+
+```powershell
+$cfg    = Get-Content .env | Where-Object { $_ -match '^[A-Za-z_]+=' } | Out-String | ConvertFrom-StringData
+$appId  = "1790706962009897"                              # Meta app id (App settings → Basic)
+$tunnel = "https://<random>.trycloudflare.com"            # the address cloudflared printed
+
+# Meta calls GET $tunnel/webhooks/instagram with the verify token first and only saves the URL if the API answers.
+Invoke-RestMethod -Method Post "https://graph.facebook.com/v23.0/$appId/subscriptions" -Body @{
+    object       = "instagram"
+    callback_url = "$tunnel/webhooks/instagram"
+    fields       = "messages,messaging_postbacks"
+    verify_token = $cfg.Meta__VerifyToken
+    access_token = "$appId|$($cfg.Meta__AppSecret)"       # app access token: proves the request comes from the app
+}                                                         # → success: True
+
+# Check what Meta has saved:
+(Invoke-RestMethod "https://graph.facebook.com/v23.0/$appId/subscriptions?access_token=$appId|$($cfg.Meta__AppSecret)").data
+```
+
+The app must be running and reachable through the tunnel while you run it, because Meta verifies the URL on the spot.
+
 > While the tunnel runs, anyone with its URL can reach the API, which has no login yet. Stop the tunnel when done.
 
 **No DMs arriving?** Almost always the callback, not the token:
@@ -297,15 +325,15 @@ wipes it).
 
 ## Docker Compose (full stack)
 
-Starts MongoDB (with search), the API, the admin UI, the OpenTelemetry Collector, Seq, and a one-shot `seq-setup`
-that loads the Seq dashboards and alerts (and the email channel, when configured).
-If MongoDB is already up from a previous `docker compose up`, Compose reuses it.
+Starts MongoDB (with search), the API with the admin UI, Elasticsearch (logs), Grafana Tempo (traces) and Grafana. If
+MongoDB is already up from a previous `docker compose up`, Compose reuses it. The stack needs about 2 GB of memory (Elasticsearch ~0.7 GB, MongoDB ~0.4 GB, Grafana ~0.3–0.8 GB, Tempo
+~70 MB).
 
 ```powershell
-# Optional secrets for the API container
+# Settings for the containers
 copy .env.example .env
 # edit .env → Anthropic__ApiKey, Voyage__ApiKey or Embeddings__Provider=Ollama;
-# optionally Instagram__*/Meta__* (live Instagram) and SEQ_* (alert emails)
+# optionally Instagram__*/Meta__* (live Instagram) and ALERT_* (alert emails)
 
 docker compose up -d --build
 ```
@@ -313,56 +341,77 @@ docker compose up -d --build
 | Service | URL |
 | --- | --- |
 | Admin UI + API | http://localhost:5080 (`GET /health`); the API image includes the built UI; the Instagram tunnel points here too |
-| UI (standalone nginx) | http://localhost:5173, same UI, proxies `/api` and `/hubs` to the API |
-| Seq (logs, traces, dashboards) | http://localhost:5341 |
-| OTLP gRPC | `localhost:4317` (Collector; API exports here) |
+| Grafana (dashboards, cost tables, logs, traces, alerts) | http://localhost:3000 → folder *SupportHub*; *Explore* for log search and traces |
+| Elasticsearch | http://localhost:9200 (logs) |
+| Tempo | http://localhost:3200 (Grafana queries it); OTLP `localhost:4317` (the API sends traces here) |
 | MongoDB | `localhost:27017` (user `admin` / password `supporthub-dev`) |
-| `seq-setup` | runs once and exits (`docker compose logs seq-setup`) |
+
+Elasticsearch, Tempo and Grafana listen on `127.0.0.1` only and run without login (local development).
 
 The containers don't read `dotnet user-secrets`; everything comes from `.env` with `__` instead of `:` in key names
 (`Instagram:AccessToken` → `Instagram__AccessToken`). After changing `.env`, recreate what uses it:
-`docker compose up -d api` or `docker compose up seq-setup`.
+`docker compose up -d api` or `docker compose up -d grafana`.
 
 Sample knowledge is mounted from `samples/perfume-shop/knowledge`. Simulator is enabled.
-The API sends structured logs and traces over **OTLP/gRPC** to the Collector, which forwards them to Seq
-([ADR 0008](specs/decisions/0008-opentelemetry-logs.md), [ADR 0009](specs/decisions/0009-tracing-and-provisioned-dashboards.md)).
-See [Observability](#observability-logs-traces-dashboards-alerts) for how to follow one conversation.
 
 ```powershell
 docker compose logs -f api
 docker compose down          # stop stack (volumes kept)
-docker compose down -v       # stop and wipe Mongo + Seq data
+docker compose down -v       # stop and wipe MongoDB, Elasticsearch, Tempo and Grafana data
 ```
 
 Infrastructure only (host-run API/UI):
 
 ```powershell
-docker compose up -d mongodb otel-collector seq seq-setup
+docker compose up -d mongodb elasticsearch tempo grafana
 ```
 
-When the API runs on the host, `appsettings.Development.json` sets
-`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`. Leave the variable unset to keep console-only logs.
+When the API runs on the host, `appsettings.Development.json` points Serilog at `http://localhost:9200` and tracing at
+`http://localhost:4317`. Without them running the API still works and logs to the console.
 
 ## Observability (logs, traces, dashboards, alerts)
 
+> **Day-to-day guide:** [docs/observability-guide.md](docs/observability-guide.md): what to check in Grafana every
+> day, every dashboard panel, following one conversation, cost tables, ready-made log and trace queries, alerts and a
+> troubleshooting playbook.
+
 Why: failures in this system are quiet. A webhook that stops receiving, a reply that never leaves or drafts that keep
 failing look like "no customers wrote" until someone complains. The alerts catch those, the dashboards show trends
-(retries, draft confidence, needs-human rate) before they turn into outages, and traces turn "what happened to this
-message?" into one search.
+(retries, draft confidence, needs-human rate, AI spend) before they turn into outages, and traces turn "what happened
+to this message?" into one search ([ADR 0011](specs/decisions/0011-tempo-for-traces.md)).
 
 ```
-SupportHub.Api ──OTLP/gRPC :4317──► OpenTelemetry Collector ──OTLP/HTTP──► Seq :5341 ──SMTP──► alert emails
-  logs (ILogger) + traces                (batching; docker/otel-collector)      ▲
-                                                                     seq-setup ─┘ dashboards, signals, alerts, email channel
+                 Serilog + Elastic.Serilog.Sinks (ECS)
+SupportHub.Api ─────────────────────────────────► Elasticsearch ──┐   logs, dashboards, cost tables, alerts
+       │                                                          ├──► Grafana ──SMTP──► alert emails
+       └── OpenTelemetry ──OTLP──────────────────► Tempo ─────────┘   traces (timeline view, TraceQL)
+                                                                        log line ⇄ trace links both ways
 ```
 
-Export is on whenever `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Traced: webhooks, non-GET `/api` calls, outgoing HTTP
-calls (Meta, Telegram, Viber, Anthropic, Voyage, Ollama) and the app's own spans (`inbox.ingest`, `draft.generate`,
-`job <type>`). Logs written inside a span carry its trace id.
+Only standard packages, configured in `appsettings*.json`; there is no custom export code:
 
-**Following one conversation.** Every draft, reply and job log carries `ConversationId`; in Seq search
-`ConversationId = '<id>'`. Each conversation produces two kinds of trace, both visible from those log lines
-(*Trace* link on an event):
+| What | Package | Settings section | Stored in |
+| --- | --- | --- | --- |
+| Logs (every `ILogger` line, ECS format) | `Serilog.AspNetCore`, `Elastic.Serilog.Sinks` | `Serilog` | Elasticsearch, data stream `logs-supporthub-default` |
+| Trace id on every log line | Serilog (reads the current trace) | — | fields `trace.id`, `span.id` |
+| Traces (requests, outgoing HTTP, the app's own spans) | `OpenTelemetry.*` (hosting, ASP.NET Core, HTTP, OTLP exporter) | `Tracing` | Grafana Tempo |
+
+**Where a log field ends up.** Serilog's ECS formatter puts the message template's arguments and the log scope's values
+next to the standard fields: text under `labels.*` (`labels.ConversationId`, `labels.Model`, `labels.Channel`),
+numbers under `metadata.*` (`metadata.InputTokens`, `metadata.EstimatedCostUsd`, `metadata.Confidence`), the rendered
+text in `message`, the level in `log.level` and the logger (class) in `log.logger`. Log enums as text
+(`channel.ToString()`): Serilog writes enum values as numbers.
+
+**What is traced.** Webhooks (including Meta's GET verification) and every non-GET API call, the outgoing HTTP calls they
+make (Meta, Telegram, Viber, Anthropic, Voyage, Ollama), and SupportHub's own spans (`inbox.ingest`, `draft.generate`,
+`job <type>`, `chat <model>`). GET polling from the admin UI, health checks and Serilog's calls to Elasticsearch
+(`Tracing:IgnoredHosts`) are not traced.
+
+**Following one conversation.** Every draft, reply and job log carries `labels.ConversationId`. In Grafana open
+*SupportHub · Overview* and paste the id into *Conversation id*: the *Conversation timeline* panel lists every log line,
+and each line's `trace.id` opens the trace in Grafana's trace view (a timeline of every step with its duration; click a
+span for its attributes, tokens and cost). From a span, *Logs for this span* goes back to the log lines. Each
+conversation produces two kinds of trace:
 
 | Trace | Spans |
 | --- | --- |
@@ -370,39 +419,70 @@ calls (Meta, Telegram, Viber, Anthropic, Voyage, Ollama) and the app's own spans
 | Agent approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one span per attempt) → call to the channel API |
 
 The background steps join the right trace because the trace context is stored with the work in MongoDB
-(`conversations.draftTraceParent`, `jobs.traceParent`; `/api/jobs` shows it). GET calls and health checks are not traced.
+(`conversations.draftTraceParent`, `jobs.traceParent`; `/api/jobs` shows it).
 
-**Claude token usage and cost.** Every Claude call logs `Claude {AiOperation} call to {Model} used … tokens`
-(`AiOperation` = `query_rewrite` or `draft`, plus `InputTokens`, `OutputTokens`, `CacheReadTokens`,
-`CacheWriteTokens`, and the conversation's `ConversationId`) and is a `chat <model>` span with the OpenTelemetry GenAI
-attributes (`gen_ai.usage.input_tokens`, …). The *AI usage* dashboard charts tokens by model and purpose and an
-estimated USD cost. The prices are written into its queries (Sonnet 5.5: $2 input / $10 output / $0.10 cache read /
-$2.50 cache write per 1M tokens; Haiku 4.5: $1 / $5), so update the template when prices or models change. Measured on
-the sample shop: about 3.3K input and 300 output tokens per draft, roughly 1.2 cents; input is most of the bill, the
-query rewrite about 1%. `drafts.usage` in MongoDB still holds the draft call's usage only.
+**Charts from traces.** Tempo computes numbers from spans (TraceQL metrics, `metrics_generator` with the local-blocks
+processor in `docker/tempo/tempo.yaml`, no Prometheus). The *Performance* dashboard uses it for Claude response time
+(p50/p95) and failures by model, and Ollama embedding time; e.g.
+`{ span.gen_ai.request.model != nil } | quantile_over_time(duration, .5, .95) by (span.gen_ai.request.model)`.
 
-Daily and monthly cost tables are saved queries: in Seq open **Events**, then the **Queries** tab on the right
-(under *+ more*), and pick *SupportHub · AI cost per day*, *… per month* or *… per day by model*. Set the time range
-(e.g. *Last 90d*) before running them. They cover calls logged since this tracking was added.
+**Searching traces (TraceQL).** In *Explore*, pick *SupportHub traces (Tempo)* → *TraceQL*, for example:
 
-**Dashboards and alerts are files.** `docker/seq/templates` holds the Seq signals, dashboards (*Overview*,
-*Delivery*, *AI drafts*, *AI usage*, *Knowledge sync*) and alerts (*Dead job*, *Draft generation failing*, *Inbox realtime broken*,
-*Error spike*). `seq-setup` imports them on `docker compose up` and updates the same items on every run. To change one,
-edit it in Seq, export it and commit the file, then re-run the import:
-
-```powershell
-docker run --rm --network omnichannel-support_default -v "${PWD}/docker/seq/templates:/out" datalust/seqcli:2026.1 template export -o /out -s http://seq
-docker compose up seq-setup
+```
+{ name = "draft.generate" && duration > 10s }                                   slow drafts
+{ span.gen_ai.request.model = "claude-sonnet-5-5" && span.gen_ai.usage.input_tokens > 4000 }   expensive prompts
+{ status = error }                                                               anything that failed
 ```
 
-The export also writes Seq's built-in items; keep only the `SupportHub ·` files.
+**Claude token usage and cost.** Every Claude call logs `Claude {AiOperation} call to {Model} used … tokens (estimated
+{EstimatedCostUsd} USD)` (`AiOperation` = `query_rewrite` or `draft`) and its span carries the same numbers
+(`gen_ai.usage.*`, `supporthub.ai.estimated_cost_usd`). The cost comes from `Anthropic:Prices` in `appsettings.json`
+(USD per 1M tokens per model), so a price change is a config change. Measured on the sample shop: about 3.3K input and
+300 output tokens per draft, roughly 1.2 cents; input is most of the bill, the query rewrite about 1%. `drafts.usage`
+in MongoDB holds the draft call's usage only.
 
-**Alert emails.** With `SEQ_ALERT_EMAIL_TO` and `SEQ_SMTP_*` set in `.env` (see `.env.example`), `seq-setup` installs
-Seq's SMTP app, creates the *SupportHub email alerts* channel and connects every alert to it; each alert then emails at
-most once per 15 minutes, with the matching events and links back to Seq (`SEQ_PUBLIC_URL`, default
-`http://localhost:5341`). For Gmail use `smtp.gmail.com`, port 587, `RequireTls` (STARTTLS), and an
-[app password](https://myaccount.google.com/apppasswords), not the account password. Without these settings the
-alerts only show their state in Seq. Apply changes with `docker compose up seq-setup`.
+**Dashboards, cost tables and alerts are files** under `docker/grafana`, loaded by Grafana at startup:
+
+| File | What it defines |
+| --- | --- |
+| `provisioning/datasources/elasticsearch.yaml` | the logs data source (Elasticsearch) and the traces data source (Tempo), with the links between them |
+| `provisioning/dashboards/supporthub.yaml` | "load every JSON in `dashboards/` into the folder *SupportHub*" |
+| `dashboards/*.json` | *Overview*, *Delivery*, *AI drafts*, *AI usage and cost* (incl. cost per day / per month tables), *Knowledge sync* (from logs); *Performance* (from traces: Claude response time and failures by model, Ollama embedding time) |
+| `provisioning/alerting/supporthub.yaml` | the email contact point, the notification policy (one email per alert per 15 min) and the 4 alert rules |
+
+**Team screen.** `docker/grafana/playlist.json` defines a playlist that rotates *Overview*, *Delivery* and *AI drafts*
+every 30 s for a wall screen: http://localhost:3000/playlists/play/supporthub-wall?kiosk. Grafana cannot load
+playlists from files, so create or update it with this command (also after `docker compose down -v`):
+
+```powershell
+$body = [Text.Encoding]::UTF8.GetBytes((Get-Content docker/grafana/playlist.json -Raw -Encoding UTF8))
+$ct = 'application/json; charset=utf-8'
+try   { Invoke-RestMethod -Method Put http://localhost:3000/api/playlists/supporthub-wall -ContentType $ct -Body $body }
+catch { Invoke-RestMethod -Method Post http://localhost:3000/api/playlists -ContentType $ct -Body $body }
+```
+
+Edit the files, not the dashboards in the UI: Grafana reloads dashboard files every 30 s (alert and data source changes
+need `docker compose up -d --force-recreate grafana`), and UI edits are not saved back. Tempo's settings are in
+`docker/tempo/tempo.yaml`.
+
+**Alerts** (*Dead job*, *Draft generation failing*, *Inbox realtime broken*, *Error spike*) are evaluated every minute
+over the logs. With `ALERT_EMAIL_TO` and `ALERT_SMTP_*` set in `.env` (see `.env.example`) Grafana emails them; for
+Gmail use `smtp.gmail.com:587` and an [app password](https://myaccount.google.com/apppasswords), not the account
+password. Without SMTP the alerts still fire and show under *Alerting* in Grafana.
+
+**Storage and retention.**
+
+| Data | Where | Kept | Set by |
+| --- | --- | --- | --- |
+| App logs | Elasticsearch data stream `logs-supporthub-default` (volume `omnichannel-support_elasticsearch`) | new index daily, deleted after **15 days** | Elasticsearch file-based settings, `docker/elasticsearch/operator/settings.json`: ILM policy `supporthub-logs` and the `logs-supporthub` index template that attaches it to every new index; both reserved, so nothing can overwrite them through the API. To change: edit `min_age`, raise `metadata.version`, `docker compose restart elasticsearch` |
+| Traces | Grafana Tempo (volume `omnichannel-support_tempo`) | **5 days** | `block_retention` in `docker/tempo/tempo.yaml` |
+
+Size, measured on the sample shop (upper bounds, small indices carry fixed overhead): about 2 KB per log line in
+Elasticsearch; Tempo stores spans as compressed blocks, much smaller than an index. One conversation is ~7 log lines and
+~8 spans. At 1,000 conversations a day that is ≈ 14 MB of logs a day, so at most ~210 MB of logs (15 days), and well
+under that for traces (5 days); the knowledge sync adds ~1.5 MB of logs a day. Check with
+`curl "localhost:9200/_cat/indices?v&s=store.size:desc"` and `docker system df -v`.
+`docker compose down -v` wipes everything.
 
 ## Local Ollama setup
 
@@ -467,11 +547,14 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | `MarkdownKnowledge` | `Path`, `BaseUrl` | enabled when `Path` is set |
 | `Confluence` | `BaseUrl`, `Email`, `ApiToken`, `SpaceKeys` | enabled when configured |
 | `Simulator` | `Enabled` | Development only |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` | e.g. `http://localhost:4317`, `SupportHub` | logs + traces export; unset = console only |
+| `Serilog` | `MinimumLevel`, `Enrich`, `WriteTo` (`Console`; `Elasticsearch` with `nodes`, `dataStream` `logs-supporthub-default`) | logging; the Elasticsearch sink is added in Development and Docker |
+| `Tracing` | `OtlpEndpoint` (empty = off; `http://localhost:4317` in Development), `ServiceName` (`SupportHub`), `IgnoredHosts` | traces over OTLP to Tempo |
+| `Anthropic:Prices` | USD per 1M tokens per model (`Input`, `Output`, `CacheRead`, `CacheWrite`) | estimated cost in the token-usage logs |
 
-Docker-only settings in `.env` (read by Compose, not by the API): `SEQ_ALERT_EMAIL_TO`, `SEQ_SMTP_HOST`,
-`SEQ_SMTP_PORT` (587), `SEQ_SMTP_SECURITY` (`RequireTls`), `SEQ_SMTP_USERNAME`, `SEQ_SMTP_PASSWORD`, `SEQ_SMTP_FROM`
-and `SEQ_PUBLIC_URL` — see [Alert emails](#observability-logs-traces-dashboards-alerts) and `.env.example`.
+Docker-only settings in `.env` (read by Compose, not by the API): `ALERT_EMAIL_TO`, `ALERT_SMTP_ENABLED`,
+`ALERT_SMTP_HOST` (`smtp.gmail.com:587`), `ALERT_SMTP_USERNAME`, `ALERT_SMTP_PASSWORD`, `ALERT_SMTP_FROM`, and
+`GRAFANA_PUBLIC_URL` for links in alert emails — see [Observability](#observability-logs-traces-dashboards-alerts)
+and `.env.example`.
 
 Every integration is optional (NFR-005): missing configuration disables the feature instead of failing startup.
 
@@ -586,9 +669,9 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - **Meta and Viber:** webhooks need a public HTTPS URL; subscribe the `messages` field in the Meta app and use a
   random `Meta:VerifyToken`.
 - **Secrets:** environment variables or a secret store; nothing in config files.
-- **Observability:** point `OTEL_EXPORTER_OTLP_ENDPOINT` at your Collector; only the Collector config changes to swap
-  Seq for another backend. Turn Seq authentication on (the Compose file disables it for local use) and give
-  `seq-setup` an API key before running it against a shared Seq.
+- **Observability:** point `Serilog:WriteTo:Elasticsearch:Args:nodes` (plus `apiKey` or `username`/`password`) at the
+  cluster and `Tracing:OtlpEndpoint` at Tempo (in production Tempo stores blocks in S3/Azure Blob/GCS). Turn on
+  Elasticsearch security and Grafana login (the Compose file disables both for local use).
 - **Docker image:** `src/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
   `.editorconfig` because the analyzer severities live there.
 - **Backups:** regular MongoDB backups; knowledge chunks can always be rebuilt with a full re-index
@@ -601,7 +684,8 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - Raw payloads expire after 90 days.
 - Logs carry ids, not message text (except the simulator's own reply log). Outgoing HTTP calls send a W3C
   `traceparent` header to third parties; it carries no business data.
-- Local Seq runs without authentication; `.env` holds API keys and the SMTP app password and is git-ignored.
+- Local Elasticsearch, Tempo and Grafana run without login on `127.0.0.1`; `.env` holds API keys and the
+  SMTP app password and is git-ignored.
 - No authentication yet: the API and hub must stay on a private network until it is added.
 
 ## Known gaps
@@ -612,6 +696,6 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
   profile and approved replies are delivered (TC-CHN-036).
   Media isn't downloaded, delivery/read receipts aren't shown, and templates support body parameters only.
 - Many requirements are marked `planned` in `test-cases/` (integration tests for drafts, jobs, sync).
-- OpenTelemetry logs and traces ship to Seq via the Collector (OTLP/gRPC); metrics and dependency health checks are
-  not wired yet.
+- Dependency health checks are not wired yet; MongoDB calls are not traced. Trace-based numbers (the *Performance*
+  dashboard) come from TraceQL metrics over the last 5 days of traces; there is no long-term metrics store.
 - Model names in configuration should be checked against the Anthropic model list before production.

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SupportHub.Core.Domain;
 using SupportHub.Infrastructure.Observability;
 
@@ -15,7 +16,7 @@ public sealed record StructuredResult(JsonElement Output, TokenUsage Usage);
 /// Minimal client for the Anthropic Messages API (<c>POST /v1/messages</c>). Every call is a <c>chat</c> span with the
 /// OpenTelemetry GenAI attributes and logs its token usage, so spend can be charted per model and purpose.
 /// </summary>
-public sealed class AnthropicClient(HttpClient http, ILogger<AnthropicClient> logger)
+public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> options, ILogger<AnthropicClient> logger)
 {
     /// <param name="operation">What the call is for (e.g. <c>query_rewrite</c>); recorded with its token usage.</param>
     public async Task<string> CompleteTextAsync(
@@ -109,10 +110,24 @@ public sealed class AnthropicClient(HttpClient http, ILogger<AnthropicClient> lo
         activity?.SetTag("gen_ai.usage.output_tokens", usage.OutputTokens);
         activity?.SetTag("gen_ai.usage.cache_read.input_tokens", usage.CacheReadTokens);
         activity?.SetTag("gen_ai.usage.cache_creation.input_tokens", usage.CacheWriteTokens);
+        var cost = EstimateCostUsd(usage, options.Value.Prices.GetValueOrDefault(model));
+        activity?.SetTag("supporthub.ai.estimated_cost_usd", cost);
         logger.LogInformation(
-            "Claude {AiOperation} call to {Model} used {InputTokens} input, {OutputTokens} output, {CacheReadTokens} cache read and {CacheWriteTokens} cache write tokens",
-            operation, model, usage.InputTokens, usage.OutputTokens, usage.CacheReadTokens, usage.CacheWriteTokens);
+            "Claude {AiOperation} call to {Model} used {InputTokens} input, {OutputTokens} output, {CacheReadTokens} cache read and {CacheWriteTokens} cache write tokens (estimated {EstimatedCostUsd} USD)",
+            operation, model, usage.InputTokens, usage.OutputTokens, usage.CacheReadTokens, usage.CacheWriteTokens, cost);
         return document;
+    }
+
+    /// <summary>Estimated cost in USD from list prices per million tokens; 0 when the model has no price.</summary>
+    internal static double EstimateCostUsd(TokenUsage usage, ModelPrice? price)
+    {
+        if (price is null)
+        {
+            return 0;
+        }
+        var micro = (usage.InputTokens * price.Input) + (usage.OutputTokens * price.Output)
+                    + (usage.CacheReadTokens * price.CacheRead) + (usage.CacheWriteTokens * price.CacheWrite);
+        return (double)Math.Round(micro / 1_000_000m, 8);
     }
 
     private static JsonObject UserMessage(string text) => new() { ["role"] = "user", ["content"] = text };
