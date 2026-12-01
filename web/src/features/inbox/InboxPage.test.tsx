@@ -72,7 +72,7 @@ describe("inbox", () => {
       "POST /api/conversations/:id/read": () => ({ status: 204 }),
       "GET /api/conversations/:id/messages": () => ({
         body: [
-          message({ id: "m2", direction: "Outbound", authorType: "Agent", text: "Tomorrow", deliveryStatus: "Failed", deliveryError: "Blocked by user" }),
+          message({ id: "m2", direction: "Outbound", authorType: "Operator", text: "Tomorrow", deliveryStatus: "Failed", deliveryError: "Blocked by user" }),
           message({ id: "m1", direction: "Inbound", authorType: "Customer", text: "Where is my order?" }),
         ],
       }),

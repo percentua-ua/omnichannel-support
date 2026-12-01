@@ -1,4 +1,4 @@
-using SupportHub.Core.Text;
+using SupportHub.Common.Helpers;
 
 namespace SupportHub.UnitTests;
 

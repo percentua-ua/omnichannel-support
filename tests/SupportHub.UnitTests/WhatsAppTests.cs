@@ -1,9 +1,10 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Channels.WhatsApp;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Integrations;
+using SupportHub.DataLayer.Entities;
+using SupportHub.Integrations.WhatsApp;
 
 namespace SupportHub.UnitTests;
 

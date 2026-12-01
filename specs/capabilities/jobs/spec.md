@@ -37,7 +37,7 @@ Durable background work and cross-instance coordination on MongoDB, without a me
 | Req | Code | Tests |
 | --- | --- | --- |
 | JOB-001..006 | `Jobs/JobQueue.cs`, `Jobs/JobWorker.cs`, `Jobs/IJobHandler.cs` | `JobQueueTests` (backoff) |
-| JOB-010 | `Coordination/LeaseStore.cs` | — |
+| JOB-010 | `DataLayer/Repositories/LeaseRepository.cs` (`ILeaseRepository`) | — |
 
 ## Open questions
 

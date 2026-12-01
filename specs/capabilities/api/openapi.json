@@ -95,7 +95,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Job"
+                    "$ref": "#/components/schemas/JobDto"
                   }
                 }
               }
@@ -244,7 +244,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Message"
+                    "$ref": "#/components/schemas/MessageDto"
                   }
                 }
               }
@@ -282,7 +282,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/MessageDto"
                 }
               }
             }
@@ -314,7 +314,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Draft"
+                  "$ref": "#/components/schemas/DraftDto"
                 }
               }
             }
@@ -356,7 +356,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/MessageDto"
                 }
               }
             }
@@ -483,7 +483,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/MessageDto"
                 }
               }
             }
@@ -736,11 +736,12 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Edited text; null or unchanged text approves the draft as is."
           }
         }
       },
-      "Attachment": {
+      "AttachmentDto": {
         "required": [
           "type",
           "externalFileId",
@@ -775,7 +776,7 @@
       "AuthorType": {
         "enum": [
           "Customer",
-          "Agent",
+          "Operator",
           "Ai"
         ]
       },
@@ -788,7 +789,7 @@
           "Simulator"
         ]
       },
-      "Citation": {
+      "CitationDto": {
         "required": [
           "chunkId",
           "title",
@@ -807,7 +808,7 @@
           }
         }
       },
-      "Contact": {
+      "ContactDto": {
         "required": [
           "id",
           "displayName",
@@ -826,7 +827,7 @@
           "identities": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ContactIdentity"
+              "$ref": "#/components/schemas/ContactIdentityDto"
             }
           },
           "createdAt": {
@@ -839,7 +840,7 @@
           }
         }
       },
-      "ContactIdentity": {
+      "ContactIdentityDto": {
         "required": [
           "channel",
           "externalId",
@@ -877,7 +878,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/Contact"
+                "$ref": "#/components/schemas/ContactDto"
               }
             ]
           }
@@ -941,10 +942,11 @@
       },
       "ConversationStatus": {
         "enum": [
-          "WaitingAgent",
+          "WaitingOperator",
           "WaitingCustomer",
           "Closed"
-        ]
+        ],
+        "description": "Who the conversation is waiting for. The operator is the person who reviews drafts and replies to customers."
       },
       "DeliveryStatus": {
         "enum": [
@@ -953,7 +955,7 @@
           "Failed"
         ]
       },
-      "Draft": {
+      "DraftDto": {
         "required": [
           "id",
           "conversationId",
@@ -1009,7 +1011,7 @@
           "citations": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Citation"
+              "$ref": "#/components/schemas/CitationDto"
             }
           },
           "status": {
@@ -1038,7 +1040,7 @@
             "type": "string"
           },
           "usage": {
-            "$ref": "#/components/schemas/TokenUsage"
+            "$ref": "#/components/schemas/TokenUsageDto"
           },
           "createdAt": {
             "type": "string",
@@ -1081,7 +1083,7 @@
           }
         }
       },
-      "Job": {
+      "JobDto": {
         "required": [
           "id",
           "type",
@@ -1220,7 +1222,7 @@
           "sources": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SyncState"
+              "$ref": "#/components/schemas/SyncStateDto"
             }
           }
         }
@@ -1236,7 +1238,13 @@
           }
         }
       },
-      "Message": {
+      "MessageDirection": {
+        "enum": [
+          "Inbound",
+          "Outbound"
+        ]
+      },
+      "MessageDto": {
         "required": [
           "id",
           "conversationId",
@@ -1291,7 +1299,7 @@
           "attachments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Attachment"
+              "$ref": "#/components/schemas/AttachmentDto"
             }
           },
           "sentAt": {
@@ -1329,20 +1337,14 @@
                 "type": "null"
               },
               {
-                "description": "Set for WhatsApp template messages (CHN-065); string Message.Text holds the rendered body.",
-                "$ref": "#/components/schemas/MessageTemplate"
+                "description": "Set for WhatsApp template messages (CHN-065); Text holds the rendered body.",
+                "$ref": "#/components/schemas/MessageTemplateDto"
               }
             ]
           }
         }
       },
-      "MessageDirection": {
-        "enum": [
-          "Inbound",
-          "Outbound"
-        ]
-      },
-      "MessageTemplate": {
+      "MessageTemplateDto": {
         "required": [
           "name",
           "language",
@@ -1393,6 +1395,7 @@
               "null",
               "string"
             ],
+            "description": "When the current state ends; null when it never does.",
             "format": "date-time"
           }
         },
@@ -1453,7 +1456,7 @@
           }
         }
       },
-      "SyncState": {
+      "SyncStateDto": {
         "required": [
           "id",
           "lastRunAt",
@@ -1544,7 +1547,7 @@
           }
         }
       },
-      "TokenUsage": {
+      "TokenUsageDto": {
         "required": [
           "inputTokens",
           "outputTokens",

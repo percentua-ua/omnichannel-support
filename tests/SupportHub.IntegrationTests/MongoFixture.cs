@@ -5,8 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using MongoDB.Driver;
-using SupportHub.Infrastructure;
-using SupportHub.Infrastructure.Mongo;
+using SupportHub.Core;
+using SupportHub.DataLayer;
+using SupportHub.DataLayer.Mongo;
+using SupportHub.Integrations;
 
 namespace SupportHub.IntegrationTests;
 
@@ -68,10 +70,13 @@ public sealed class MongoFixture : IAsyncLifetime
         };
         configure?.Invoke(settings);
 
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 19, 10, 0, 0, TimeSpan.Zero));
         var services = new ServiceCollection()
             .AddLogging()
-            .AddSupportHub(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
+            .AddDataLayer(configuration)
+            .AddCore(configuration)
+            .AddIntegrations(configuration)
             .AddSingleton<TimeProvider>(clock)
             // Provided by the generic host in the app; hosted services such as the Viber webhook registrar need it.
             .AddSingleton<IHostApplicationLifetime, Microsoft.Extensions.Hosting.Internal.ApplicationLifetime>();

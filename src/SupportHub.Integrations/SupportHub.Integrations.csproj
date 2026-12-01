@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- External systems: messaging channels (Telegram, WhatsApp, Instagram, Viber, simulator) and knowledge sources (Confluence, Markdown). -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SupportHub.Core\SupportHub.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Telegram.Bot" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SupportHub.UnitTests" />
+    <InternalsVisibleTo Include="SupportHub.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

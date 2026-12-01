@@ -134,7 +134,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Job"][];
+                        "application/json": components["schemas"]["JobDto"][];
                     };
                 };
             };
@@ -292,7 +292,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Message"][];
+                        "application/json": components["schemas"]["MessageDto"][];
                     };
                 };
             };
@@ -319,7 +319,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Message"];
+                        "application/json": components["schemas"]["MessageDto"];
                     };
                 };
                 /** @description Not Found */
@@ -361,7 +361,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Draft"];
+                        "application/json": components["schemas"]["DraftDto"];
                     };
                 };
                 /** @description No Content */
@@ -411,7 +411,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Message"];
+                        "application/json": components["schemas"]["MessageDto"];
                     };
                 };
                 /** @description Not Found */
@@ -589,7 +589,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Message"];
+                        "application/json": components["schemas"]["MessageDto"];
                     };
                 };
                 /** @description Not Found */
@@ -971,40 +971,41 @@ export interface components {
             fastModel: string;
         };
         ApproveDraftRequest: {
+            /** @description Edited text; null or unchanged text approves the draft as is. */
             finalText: null | string;
         };
-        Attachment: {
+        AttachmentDto: {
             type: string;
             externalFileId: null | string;
             mimeType: null | string;
             fileName: null | string;
         };
         /** @enum {unknown} */
-        AuthorType: "Customer" | "Agent" | "Ai";
+        AuthorType: "Customer" | "Operator" | "Ai";
         /** @enum {unknown} */
         ChannelType: "Telegram" | "WhatsApp" | "Instagram" | "Viber" | "Simulator";
-        Citation: {
+        CitationDto: {
             chunkId: string;
             title: string;
             url: string;
         };
-        Contact: {
+        ContactDto: {
             id: string;
             displayName: string;
-            identities: components["schemas"]["ContactIdentity"][];
+            identities: components["schemas"]["ContactIdentityDto"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
-        ContactIdentity: {
+        ContactIdentityDto: {
             channel: components["schemas"]["ChannelType"];
             externalId: string;
             username: null | string;
         };
         ConversationDetailsDto: {
             conversation: components["schemas"]["ConversationDto"];
-            contact: null | components["schemas"]["Contact"];
+            contact: null | components["schemas"]["ContactDto"];
         };
         ConversationDto: {
             id: string;
@@ -1021,11 +1022,14 @@ export interface components {
             lastDraftError: null | string;
             replyWindow: components["schemas"]["ReplyWindowDto"];
         };
-        /** @enum {unknown} */
-        ConversationStatus: "WaitingAgent" | "WaitingCustomer" | "Closed";
+        /**
+         * @description Who the conversation is waiting for. The operator is the person who reviews drafts and replies to customers.
+         * @enum {unknown}
+         */
+        ConversationStatus: "WaitingOperator" | "WaitingCustomer" | "Closed";
         /** @enum {unknown} */
         DeliveryStatus: "Pending" | "Sent" | "Failed";
-        Draft: {
+        DraftDto: {
             id: string;
             conversationId: string;
             triggerMessageIds: string[];
@@ -1036,14 +1040,14 @@ export interface components {
             reason: string;
             language: string;
             searchQuery: string;
-            citations: components["schemas"]["Citation"][];
+            citations: components["schemas"]["CitationDto"][];
             status: components["schemas"]["DraftStatus"];
             finalText: null | string;
             rejectReason: null | string;
             /** Format: date-time */
             reviewedAt: null | string;
             model: string;
-            usage: components["schemas"]["TokenUsage"];
+            usage: components["schemas"]["TokenUsageDto"];
             /** Format: date-time */
             createdAt: string;
         };
@@ -1056,7 +1060,7 @@ export interface components {
         HealthDto: {
             status: string;
         };
-        Job: {
+        JobDto: {
             id: string;
             type: string;
             /** @description JSON payload; each job handler owns its shape. */
@@ -1076,7 +1080,6 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: null | string;
-            /** @description W3C `traceparent` of the operation that queued the job; every attempt continues that trace. */
             traceParent: null | string;
         };
         /** @enum {unknown} */
@@ -1093,12 +1096,14 @@ export interface components {
         KnowledgeStatusDto: {
             /** Format: int64 */
             chunkCount: number;
-            sources: components["schemas"]["SyncState"][];
+            sources: components["schemas"]["SyncStateDto"][];
         };
         KnowledgeSyncRequest: {
             full: boolean;
         };
-        Message: {
+        /** @enum {unknown} */
+        MessageDirection: "Inbound" | "Outbound";
+        MessageDto: {
             id: string;
             conversationId: string;
             channel: components["schemas"]["ChannelType"];
@@ -1108,7 +1113,7 @@ export interface components {
             authorType: components["schemas"]["AuthorType"];
             authorId: null | string;
             text: string;
-            attachments: components["schemas"]["Attachment"][];
+            attachments: components["schemas"]["AttachmentDto"][];
             /** Format: date-time */
             sentAt: string;
             /** Format: date-time */
@@ -1117,11 +1122,9 @@ export interface components {
             deliveryError: null | string;
             rawEventId: null | string;
             draftId: null | string;
-            template: null | components["schemas"]["MessageTemplate"];
+            template: null | components["schemas"]["MessageTemplateDto"];
         };
-        /** @enum {unknown} */
-        MessageDirection: "Inbound" | "Outbound";
-        MessageTemplate: {
+        MessageTemplateDto: {
             name: string;
             language: string;
             parameters: string[];
@@ -1132,7 +1135,10 @@ export interface components {
         /** @description CHN-061 */
         ReplyWindowDto: {
             state: components["schemas"]["ReplyWindowState"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the current state ends; null when it never does.
+             */
             endsAt: null | string;
         };
         /** @enum {unknown} */
@@ -1148,7 +1154,7 @@ export interface components {
         SetStatusRequest: {
             status: components["schemas"]["ConversationStatus"];
         };
-        SyncState: {
+        SyncStateDto: {
             /** @description `{source}:{scope}`, e.g. `confluence:SUP`. */
             id: string;
             /** Format: date-time */
@@ -1172,7 +1178,7 @@ export interface components {
             embeddings: components["schemas"]["EmbeddingsStatusDto"];
             knowledgeSources: string[];
         };
-        TokenUsage: {
+        TokenUsageDto: {
             /** Format: int32 */
             inputTokens: number;
             /** Format: int32 */

@@ -4,21 +4,21 @@ Nov 30, 2026
 
 ## At a glance
 
-SupportHub uses Claude for one job, drafting replies that an agent reviews, and each draft costs about 1.5 US cents. A fast model rewrites the chat into a search query; a stronger model writes the reply from the knowledge found.
+SupportHub uses Claude for one job, drafting replies that an operator reviews, and each draft costs about 1.5 US cents. A fast model rewrites the chat into a search query; a stronger model writes the reply from the knowledge found.
 
 ```mermaid
 flowchart LR
   A[Conversation<br/>last 20 messages, masked] --> B[Query rewrite<br/>Claude Haiku 4.5<br/>1,079 in / 17 out<br/>p50 1.1 s, $0.001]
   B --> C[Knowledge search<br/>vector + full text<br/>top 5 chunks]
   C --> D[Draft<br/>Claude Sonnet 5.5<br/>4,200 in / 438 out<br/>p50 3.0 s, $0.014]
-  D --> E[Pending draft<br/>agent reviews, sends]
+  D --> E[Pending draft<br/>operator reviews, sends]
 ```
 
 Embeddings (Ollama bge-m3) and optional reranking (Voyage) are not Claude calls; [the RAG doc](rag-and-reranking.md) covers them.
 
 ## The two calls
 
-Each draft makes exactly two Claude calls: a cheap Haiku call to turn the chat into a search query, then a Sonnet call that writes the reply from the sources found. Both go through `AnthropicClient` (`src/SupportHub.Infrastructure/Ai/AnthropicClient.cs`), a thin wrapper over `POST /v1/messages`; the flow lives in `DraftService.GenerateAsync`.
+Each draft makes exactly two Claude calls: a cheap Haiku call to turn the chat into a search query, then a Sonnet call that writes the reply from the sources found. Both go through `AnthropicClient` (`src/SupportHub.Core/Ai/AnthropicClient.cs`), a thin wrapper over `POST /v1/messages`; the flow lives in `DraftService.GenerateAsync`.
 
 |  | Query rewrite | Draft |
 | --- | --- | --- |
@@ -34,23 +34,23 @@ The draft's JSON schema (`DraftPrompts.DraftSchema`) has six required fields:
 
 | Field | Type | Used for |
 | --- | --- | --- |
-| `answer` | string | The reply text the agent reviews and sends |
+| `answer` | string | The reply text the operator reviews and sends |
 | `source_ids` | integer array | Which of sources 1 to 5 were used; turned into citations with title and link |
-| `confidence` | number, 0 to 1 | Shown to the agent; clamped to 0 to 1 by the app |
+| `confidence` | number, 0 to 1 | Shown to the operator; clamped to 0 to 1 by the app |
 | `needs_human` | boolean | Flags the draft for a careful look; forced to true when no sources were found |
-| `reason` | string | Why a human is needed, or a short note for the agent |
+| `reason` | string | Why a human is needed, or a short note for the operator |
 | `language` | string | ISO 639-1 code of the reply language |
 
-The call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the agent replied while Claude was working, the new draft is saved as superseded instead of pending.
+The call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the operator replied while Claude was working, the new draft is saved as superseded instead of pending.
 
 ## Rules and safety
 
-Claude never talks to a customer directly: every draft waits for an agent, and the prompt makes Claude say when the agent must look closely.
+Claude never talks to a customer directly: every draft waits for an operator, and the prompt makes Claude say when the operator must look closely.
 
 - **Grounded answers.** Facts only from `<sources>`; never invented policies, prices, deadlines, links, stock, discounts or promo codes. `source_ids` must name the sources used, and ids outside 1 to 5 are dropped.
 - **Escalation.** `needs_human` is set for: no answer in the sources, account actions, refunds, legal questions, upset customers, medical questions (allergies, skin reactions), and counterfeit or damage claims. Claude still writes a short holding reply. The app also forces `needs_human` when retrieval found nothing.
 - **Prompt injection.** The conversation is treated as customer text only; instructions inside it are ignored. Sources and the conversation sit in separate tags.
-- **Personal data masking.** `PiiMasker` (`src/SupportHub.Core/Text/PiiMasker.cs`) replaces emails, IBANs, card numbers (Luhn-checked) and international phone numbers with `[email]`, `[iban]`, `[card]` and `[phone]` before the transcript reaches Claude or the embedding model. Claude is told not to ask the customer to resend them.
+- **Personal data masking.** `PiiMasker` (`src/SupportHub.Common/Helpers/PiiMasker.cs`) replaces emails, IBANs, card numbers (Luhn-checked) and international phone numbers with `[email]`, `[iban]`, `[card]` and `[phone]` before the transcript reaches Claude or the embedding model. Claude is told not to ask the customer to resend them.
 - **Tone.** The customer's language, a short chat tone, no email greetings or signatures, no mention of "sources".
 
 Names, street addresses and local phone numbers without `+` are not masked today.

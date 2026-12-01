@@ -1,6 +1,7 @@
-using SupportHub.Api.Endpoints;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
+using SupportHub.Api.Mapping;
+using SupportHub.Common.Dtos;
+using SupportHub.Common.Enums;
+using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.ApiTests;
 
@@ -19,7 +20,7 @@ public sealed class ConversationDtoTests
             LastInboundAt = now.AddDays(-2)
         };
 
-        var dto = ConversationDto.From(conversation, now);
+        var dto = conversation.ToDto(now);
 
         Assert.Equal(new ReplyWindowDto(ReplyWindowState.HumanAgent, now.AddDays(5)), dto.ReplyWindow);
     }

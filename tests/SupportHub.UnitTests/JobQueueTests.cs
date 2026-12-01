@@ -1,4 +1,4 @@
-using SupportHub.Infrastructure.Jobs;
+using SupportHub.Core.Jobs;
 
 namespace SupportHub.UnitTests;
 

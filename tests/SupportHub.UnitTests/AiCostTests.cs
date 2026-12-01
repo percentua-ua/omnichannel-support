@@ -1,5 +1,5 @@
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Ai;
+using SupportHub.Core.Ai;
+using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.UnitTests;
 

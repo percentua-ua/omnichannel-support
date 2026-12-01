@@ -1,0 +1,26 @@
+using SupportHub.Common.Enums;
+using SupportHub.DataLayer.Entities;
+using SupportHub.DataLayer.Transactions;
+
+namespace SupportHub.DataLayer.Repositories;
+
+public interface IMessageRepository
+{
+    Task<Message?> GetAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>True when the channel message was already stored (redelivered webhook).</summary>
+    Task<bool> ExistsAsync(ChannelType channel, string externalId, CancellationToken cancellationToken);
+
+    /// <summary>Newest messages first, paged by <paramref name="before"/>.</summary>
+    Task<List<Message>> ListAsync(string conversationId, DateTime? before, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Sets <see cref="Message.Id"/> on <paramref name="message"/>.</summary>
+    Task InsertAsync(Message message, IDbSession session, CancellationToken cancellationToken);
+
+    /// <summary>True when an outbound message was created in the conversation after <paramref name="createdAfter"/>.</summary>
+    Task<bool> HasOutboundAfterAsync(string conversationId, DateTime createdAfter, IDbSession session, CancellationToken cancellationToken);
+
+    Task MarkSentAsync(string id, string externalId, DateTime sentAt, CancellationToken cancellationToken);
+
+    Task MarkFailedAsync(string id, string error, CancellationToken cancellationToken);
+}

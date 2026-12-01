@@ -2,7 +2,7 @@
 
 Omnichannel customer support with AI drafts. Customer messages from messengers land in one inbox; for each
 question the system searches the company knowledge base (RAG over MongoDB Vector Search) and Claude drafts a
-reply with citations. A human agent approves, edits or rejects every draft before it is sent.
+reply with citations. A human operator approves, edits or rejects every draft before it is sent.
 
 > **Spec-driven.** Behaviour is defined in [`specs/`](specs/README.md) first; code and tests implement it.
 > Test cases live in [`test-cases/`](test-cases/README.md). Read those before changing behaviour.
@@ -75,9 +75,11 @@ Grafana reads both, and its dashboards and alerts are provisioned from files
 
 | Project | Responsibility | Depends on |
 | --- | --- | --- |
-| `SupportHub.Core` | Domain types, contracts (`IChannelAdapter`, `IKnowledgeSource`), pure logic (chunking, rank fusion, PII masking) | nothing |
-| `SupportHub.Infrastructure` | MongoDB, channels, AI clients, knowledge sync/search, jobs, leases; `AddSupportHub()` registration | Core |
-| `SupportHub.Api` | Minimal API endpoints, SignalR, hosting, OpenAPI | Core, Infrastructure |
+| `SupportHub.Common` | Enums, API DTOs, helpers (PII masking, message splitting, webhook signatures), telemetry names | nothing |
+| `SupportHub.DataLayer` | Entities, MongoDB (the only project using the driver), repositories, leases, transactions (`IUnitOfWork`), change stream; `AddDataLayer()` | Common |
+| `SupportHub.Core` | Business logic: inbox, replies, AI drafts, knowledge sync/search, jobs; contracts integrations implement (`IChannelAdapter`, `IKnowledgeSource`, `IMessageTemplateCatalog`); `AddCore()` | DataLayer, Common |
+| `SupportHub.Integrations` | Channels (Telegram, WhatsApp, Instagram, Viber, Simulator) and knowledge sources (Markdown, Confluence); `AddIntegrations()` | Core |
+| `SupportHub.Api` | Minimal API endpoints, entity → DTO mapping, SignalR, hosting, OpenAPI | all of the above |
 
 Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stack.md).
 
@@ -85,7 +87,7 @@ Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stac
 
 1. **Inbound.** A Telegram update (or simulator call) is mapped to an `InboundMessage`. `InboxIngestService`
    stores contact, conversation, raw payload and message in **one transaction**; duplicates (same channel +
-   external id) are ignored. The conversation becomes `WaitingAgent` and gets `draftDueAt = now + 5 s`.
+   external id) are ignored. The conversation becomes `WaitingOperator` and gets `draftDueAt = now + 5 s`.
 2. **Debounce.** More messages within 5 s push `draftDueAt` forward, so a burst produces one draft.
 3. **Draft.** `DraftWorker` claims due conversations (3-minute lease). `DraftService`:
    - takes the last 20 messages and masks personal data (`PiiMasker`);
@@ -94,7 +96,7 @@ Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stac
    - calls Claude (`Anthropic:Model`) with a structured-output JSON schema → answer, cited source ids, confidence,
      `needs_human`, reason, language;
    - stores the draft (older pending drafts become `Superseded`).
-4. **Review.** The agent approves (as-is or edited), rejects, or regenerates. Approving or a manual reply creates
+4. **Review.** The operator approves (as-is or edited), rejects, or regenerates. Approving or a manual reply creates
    an outbound message + a `send_reply` job in one transaction.
 5. **Delivery.** `JobWorker` runs `send_reply` through the channel adapter (Telegram splits > 4096 characters),
    retries with exponential backoff, and marks the message `Sent` or finally `Failed`.
@@ -110,9 +112,11 @@ The AI's behaviour rules (grounding, escalation, tone, safety) are specified in
 
 ```
 src/
-  SupportHub.Core/              domain, contracts, pure logic
-  SupportHub.Infrastructure/    Mongo/ Inbox/ Ai/ Knowledge/ Channels/ Jobs/ Coordination/ Observability/
-  SupportHub.Api/               Endpoints/ Realtime/ Observability/ Program.cs
+  SupportHub.Common/            Enums/ Dtos/ Extensions/ Helpers/ Observability/
+  SupportHub.DataLayer/         Entities/ Mongo/ Repositories/ Transactions/
+  SupportHub.Core/              Inbox/ Ai/ Knowledge/ Jobs/ Integrations/ (contracts) Http/
+  SupportHub.Integrations/      Telegram/ WhatsApp/ Instagram/ Viber/ Meta/ Simulator/ Confluence/ Markdown/
+  SupportHub.Api/               Endpoints/ Mapping/ Realtime/ Observability/ Program.cs
 tests/
   SupportHub.UnitTests/         pure logic + spec coverage check
   SupportHub.IntegrationTests/  real MongoDB (Testcontainers)
@@ -419,7 +423,7 @@ conversation produces two kinds of trace:
 | Trace | Spans |
 | --- | --- |
 | Customer message → draft | `POST /webhooks/<channel>` → `inbox.ingest` → `draft.generate` → embeddings call, `chat claude-haiku-4-5` (query rewrite), `chat claude-sonnet-5-5` (draft) |
-| Agent approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one span per attempt) → call to the channel API |
+| Operator approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one span per attempt) → call to the channel API |
 
 The background steps join the right trace because the trace context is stored with the work in MongoDB
 (`conversations.draftTraceParent`, `jobs.traceParent`; `/api/jobs` shows it).
@@ -613,7 +617,7 @@ Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are
 | `KnowledgeSyncScheduler` | enqueues syncs on schedule | lease `knowledge-sync-scheduler` |
 | `TelegramPollingService` | long-polls `getUpdates` (polling mode) | lease `telegram-poller` |
 | `TelegramWebhookRegistrar` | registers the webhook (webhook mode) | — |
-| `InboxChangeNotifier` | change stream → SignalR | resumes with resume token |
+| `InboxChangeNotifier` | change stream (`InboxChangeFeed` in DataLayer) → SignalR | resumes with resume token |
 
 ## HTTP API and realtime
 
@@ -693,7 +697,7 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 
 ## Known gaps
 
-- No authentication or agent assignment.
+- No authentication or operator assignment.
 - WhatsApp and Viber haven't been tried against live accounts yet (smoke case TC-CHN-028; Viber webhook registration
   TC-CHN-041). Instagram (Unified-login token) passed live end to end on 2026-11-30: DMs arrive with the sender's
   profile and approved replies are delivered (TC-CHN-036).

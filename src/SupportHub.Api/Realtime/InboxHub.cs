@@ -8,5 +8,3 @@ public sealed class InboxHub : Hub
     public const string Route = "/hubs/inbox";
     public const string ChangedEvent = "inboxChanged";
 }
-
-public sealed record InboxChange(string Entity, string Id, string? ConversationId);

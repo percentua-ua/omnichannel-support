@@ -7,7 +7,7 @@
 
 [ADR 0008](0008-opentelemetry-logs.md) ships logs only. A conversation crosses three processes that never share a
 call stack: the webhook stores the message, `DraftWorker` claims the conversation seconds later, and `JobWorker`
-claims the `send_reply` job after an agent approves. Without a shared id the log lines of one customer message cannot
+claims the `send_reply` job after an operator approves. Without a shared id the log lines of one customer message cannot
 be put together, and a failed send only names a job id. Seq dashboards and alerts were also only creatable by hand
 in the UI, so every environment drifted.
 

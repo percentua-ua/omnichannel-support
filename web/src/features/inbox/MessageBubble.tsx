@@ -3,7 +3,7 @@ import type { Message } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-const authorLabels = { Customer: "Customer", Agent: "Agent", Ai: "AI (approved)" } as const;
+const authorLabels = { Customer: "Customer", Operator: "Operator", Ai: "AI (approved)" } as const;
 
 /** UI-011: customer on the left, support on the right, delivery status for outbound messages. */
 export function MessageBubble({ message }: { message: Message }) {

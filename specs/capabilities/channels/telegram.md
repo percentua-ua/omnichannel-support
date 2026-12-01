@@ -38,11 +38,11 @@ Bot account via the Bot API — see [ADR 0002](../../decisions/0002-telegram-bot
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| CHN-010..012 | `Channels/Telegram/TelegramUpdateMapper.cs` | `TelegramTests` |
-| CHN-013, CHN-014 | `Channels/Telegram/TelegramPollingService.cs` | — |
-| CHN-015 | `Channels/Telegram/TelegramWebhookRegistrar.cs` | — |
+| CHN-010..012 | `Integrations/Telegram/TelegramUpdateMapper.cs` | `TelegramTests` |
+| CHN-013, CHN-014 | `Integrations/Telegram/TelegramPollingService.cs` | — |
+| CHN-015 | `Integrations/Telegram/TelegramWebhookRegistrar.cs` | — |
 | CHN-016 | `Api/Endpoints/WebhookEndpoints.cs` | — |
-| CHN-017 | `Channels/Telegram/TelegramChannelAdapter.cs` | `TelegramTests.Splits_long_replies_under_telegram_limit` |
+| CHN-017 | `Integrations/Telegram/TelegramChannelAdapter.cs` | `TelegramTests.Splits_long_replies_under_telegram_limit` |
 
 ## Open questions
 

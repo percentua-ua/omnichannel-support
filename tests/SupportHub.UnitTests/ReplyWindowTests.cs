@@ -1,6 +1,6 @@
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Channels.WhatsApp;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Inbox;
+using SupportHub.Core.Integrations;
 
 namespace SupportHub.UnitTests;
 
@@ -55,7 +55,7 @@ public sealed class ReplyWindowTests
     [Trait("Req", "CHN-065")]
     public void Template_body_is_rendered_with_parameters_in_order()
     {
-        var template = new WhatsAppTemplate("order_update", "uk", "Hi {{1}}, order {{2}} is on its way");
+        var template = new ApprovedTemplate("order_update", "uk", "Hi {{1}}, order {{2}} is on its way");
 
         Assert.Equal(2, template.ParameterCount);
         Assert.Equal("Hi Olena, order #1042 is on its way", template.Render(["Olena", "#1042"]));

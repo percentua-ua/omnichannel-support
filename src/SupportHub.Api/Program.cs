@@ -5,12 +5,18 @@ using Microsoft.Extensions.Options;
 using SupportHub.Api.Endpoints;
 using SupportHub.Api.Observability;
 using SupportHub.Api.Realtime;
-using SupportHub.Infrastructure;
+using SupportHub.Common.Dtos;
+using SupportHub.Core;
+using SupportHub.DataLayer;
+using SupportHub.Integrations;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddSupportHubObservability();
-builder.Services.AddSupportHub(builder.Configuration);
+builder.Services
+    .AddDataLayer(builder.Configuration)
+    .AddCore(builder.Configuration)
+    .AddIntegrations(builder.Configuration);
 builder.Services.AddHostedService<InboxChangeNotifier>();
 
 builder.Services.Configure<RouteOptions>(options => options.SetParameterPolicy<ObjectIdRouteConstraint>(ObjectIdRouteConstraint.Name));

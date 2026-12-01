@@ -9,7 +9,7 @@ version: 3
 
 ## Purpose
 
-Receive customer messages from messengers, normalize them into one shape, and send agent replies back.
+Receive customer messages from messengers, normalize them into one shape, and send operator replies back.
 Channel-specific requirements live in one file per channel next to this one.
 
 ## Scope
@@ -45,5 +45,5 @@ Channel-specific requirements live in one file per channel next to this one.
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| CHN-001, CHN-002 | `Core/Channels/ChannelContracts.cs` | `TelegramTests.Maps_private_text_message` |
-| CHN-020, CHN-021 | `Channels/Simulator/SimulatorChannel.cs`, `Api/Endpoints/SimulatorEndpoints.cs` | — |
+| CHN-001, CHN-002 | `Core/Integrations/ChannelContracts.cs` | `TelegramTests.Maps_private_text_message` |
+| CHN-020, CHN-021 | `Integrations/Simulator/SimulatorChannel.cs`, `Api/Endpoints/SimulatorEndpoints.cs` | — |

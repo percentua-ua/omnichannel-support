@@ -3,9 +3,12 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
-using SupportHub.Infrastructure;
-using SupportHub.Infrastructure.Knowledge;
-using SupportHub.Infrastructure.Mongo;
+using SupportHub.Common.Enums;
+using SupportHub.Core;
+using SupportHub.Core.Knowledge;
+using SupportHub.DataLayer;
+using SupportHub.DataLayer.Mongo;
+using SupportHub.Integrations;
 
 namespace SupportHub.UnitTests;
 
@@ -15,7 +18,7 @@ public sealed class EmbeddingProviderTests
     {
         settings["Mongo:ConnectionString"] = "mongodb://localhost:1";
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        var services = new ServiceCollection().AddLogging().AddSupportHub(configuration);
+        var services = new ServiceCollection().AddLogging().AddDataLayer(configuration).AddCore(configuration).AddIntegrations(configuration);
         if (handler is not null)
         {
             services.AddHttpClient<OllamaClient>().ConfigurePrimaryHttpMessageHandler(() => handler);

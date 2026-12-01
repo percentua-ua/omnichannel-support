@@ -9,7 +9,7 @@ version: 2
 
 ## Purpose
 
-Prepare a reply for every customer question, grounded in the knowledge base, for an agent to approve.
+Prepare a reply for every customer question, grounded in the knowledge base, for an operator to approve.
 
 ## Requirements
 
@@ -28,18 +28,18 @@ Prepare a reply for every customer question, grounded in the knowledge base, for
 
 ### Review
 
-- **DRF-020** An agent shall be able to approve a pending draft as-is (status `Approved`, sent as author `Ai`) or with edited text (status `Edited`, sent as author `Agent`); either queues the reply as in INB-010.
-- **DRF-021** An agent shall be able to reject a pending draft with an optional reason (status `Rejected`).
+- **DRF-020** An operator shall be able to approve a pending draft as-is (status `Approved`, sent as author `Ai`) or with edited text (status `Edited`, sent as author `Operator`); either queues the reply as in INB-010.
+- **DRF-021** An operator shall be able to reject a pending draft with an optional reason (status `Rejected`).
 - **DRF-022** Approving or rejecting a draft that is not pending shall return 409; an unknown draft 404.
-- **DRF-023** An agent shall be able to request a new draft (`draftDueAt` = now, `lastDraftError` cleared).
+- **DRF-023** An operator shall be able to request a new draft (`draftDueAt` = now, `lastDraftError` cleared).
 - **DRF-024** Each draft shall store model name, token usage (input, output, cache read, cache write), search query and creation time.
 
 ## Acceptance criteria
 
 - **DRF-001.a** Given three customer messages within 5 s, then exactly one draft is generated, covering all three (`triggerMessageIds` has 3 ids).
-- **DRF-002.a** Given the last message is an agent reply, when the conversation is due, then no draft is created.
+- **DRF-002.a** Given the last message is an operator reply, when the conversation is due, then no draft is created.
 - **DRF-007.a** Given the knowledge base returns no chunks, then the draft has `needsHuman: true`.
-- **DRF-008.a** Given an agent replied while the draft was generating, then the new draft is stored as `Superseded`.
+- **DRF-008.a** Given an operator replied while the draft was generating, then the new draft is stored as `Superseded`.
 - **DRF-020.a** Given a pending draft with text "A", when approved with `finalText` "B", then the draft is `Edited`, `finalText` is "B" and an outbound message "B" is queued.
 - **DRF-022.a** Given an approved draft, when approved again, then 409.
 

@@ -1,9 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using MongoDB.Driver;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Inbox;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Inbox;
+using SupportHub.Core.Integrations;
+using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.IntegrationTests;
 
@@ -28,12 +29,12 @@ public sealed class InboxIngestTests(MongoFixture mongo)
         await using var app = await mongo.CreateAppAsync();
         var ct = TestContext.Current.CancellationToken;
 
-        var result = await app.Services.GetRequiredService<InboxIngestService>().IngestAsync(TelegramMessage("5"), new BsonDocument(), ct);
+        var result = await app.Services.GetRequiredService<InboxIngestService>().IngestAsync(TelegramMessage("5"), "{}", ct);
 
         Assert.Equal(IngestResult.Stored, result);
         Assert.Equal(1, await app.Mongo.Contacts.CountDocumentsAsync(FilterDefinition<Contact>.Empty, cancellationToken: ct));
         var conversation = await app.Mongo.Conversations.Find(FilterDefinition<Conversation>.Empty).SingleAsync(ct);
-        Assert.Equal(ConversationStatus.WaitingAgent, conversation.Status);
+        Assert.Equal(ConversationStatus.WaitingOperator, conversation.Status);
         Assert.Equal(1, conversation.UnreadCount);
         Assert.Equal("Where is my order?", conversation.LastMessagePreview);
         Assert.Equal(app.Clock.GetUtcNow().UtcDateTime.AddSeconds(5), conversation.DraftDueAt);
@@ -48,8 +49,8 @@ public sealed class InboxIngestTests(MongoFixture mongo)
         var ct = TestContext.Current.CancellationToken;
         var ingest = app.Services.GetRequiredService<InboxIngestService>();
 
-        await ingest.IngestAsync(TelegramMessage("5"), new BsonDocument(), ct);
-        var second = await ingest.IngestAsync(TelegramMessage("5"), new BsonDocument(), ct);
+        await ingest.IngestAsync(TelegramMessage("5"), "{}", ct);
+        var second = await ingest.IngestAsync(TelegramMessage("5"), "{}", ct);
 
         Assert.Equal(IngestResult.Duplicate, second);
         Assert.Equal(1, await app.Mongo.Messages.CountDocumentsAsync(FilterDefinition<Message>.Empty, cancellationToken: ct));

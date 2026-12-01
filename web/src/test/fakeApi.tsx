@@ -73,7 +73,7 @@ export const conversation = (overrides: Partial<ConversationDto> = {}): Conversa
   contactId: "p1",
   channel: "Telegram",
   title: "Olena",
-  status: "WaitingAgent",
+  status: "WaitingOperator",
   lastMessageAt: "2026-11-19T10:00:00Z",
   lastMessagePreview: "Where is my order?",
   unreadCount: 0,

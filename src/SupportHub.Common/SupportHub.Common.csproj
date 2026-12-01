@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DTOs, enums, extensions and helpers shared by every project. No project or package references. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SupportHub.UnitTests" />
+  </ItemGroup>
+
+</Project>

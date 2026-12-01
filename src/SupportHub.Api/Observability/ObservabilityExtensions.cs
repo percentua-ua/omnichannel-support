@@ -1,7 +1,7 @@
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
-using SupportHub.Infrastructure.Observability;
+using SupportHub.Common.Observability;
 
 namespace SupportHub.Api.Observability;
 

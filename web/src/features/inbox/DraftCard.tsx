@@ -14,7 +14,7 @@ const isConflict = (error: unknown) => error instanceof ApiError && error.status
 type Props = {
   draft: Draft;
   conversationId: string;
-  /** Called on 409: another agent approved or rejected the draft first (UI-023). */
+  /** Called on 409: another operator approved or rejected the draft first (UI-023). */
   onHandledElsewhere: () => void;
   /** False when the reply window doesn't allow free-form replies (UI-014). */
   canSend: boolean;

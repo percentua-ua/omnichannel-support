@@ -1,11 +1,10 @@
+using System.Text.Json;
 using Microsoft.Extensions.Options;
-using MongoDB.Bson;
-using SupportHub.Infrastructure.Channels.Simulator;
-using SupportHub.Infrastructure.Inbox;
+using SupportHub.Common.Dtos;
+using SupportHub.Core.Inbox;
+using SupportHub.Integrations.Simulator;
 
 namespace SupportHub.Api.Endpoints;
-
-public sealed record SimulatedMessageRequest(string CustomerName, string Text, string? ChatId);
 
 internal static class SimulatorEndpoints
 {
@@ -29,12 +28,7 @@ internal static class SimulatorEndpoints
             }
 
             var inbound = SimulatorMessages.Create(request.CustomerName, request.Text, request.ChatId, clock.GetUtcNow().UtcDateTime);
-            var raw = new BsonDocument
-            {
-                ["customerName"] = request.CustomerName ?? "",
-                ["chatId"] = inbound.ExternalChatId,
-                ["text"] = request.Text
-            };
+            var raw = JsonSerializer.Serialize(new { customerName = request.CustomerName ?? "", chatId = inbound.ExternalChatId, text = request.Text });
             await ingest.IngestAsync(inbound, raw, ct);
             return Results.Accepted(value: new { chatId = inbound.ExternalChatId, messageId = inbound.ExternalMessageId });
         }).WithTags("Simulator");

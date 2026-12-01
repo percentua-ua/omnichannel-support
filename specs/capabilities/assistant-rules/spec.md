@@ -55,7 +55,7 @@ Scenario numbers refer to `samples/perfume-shop/test-conversations.md`; the eval
 | --- | --- | --- |
 | AST-001..031 | `Ai/DraftPrompts.cs` (`DraftSystem`) | manual: `samples/perfume-shop/simulate.ps1` |
 | AST-002 (no sources) | `Ai/DraftService.cs` (`NeedsHuman`) | — |
-| AST-006 | `Core/Text/PiiMasker.cs` | `PiiMaskerTests` |
+| AST-006 | `Common/Helpers/PiiMasker.cs` | `PiiMaskerTests` |
 
 ## Open questions
 

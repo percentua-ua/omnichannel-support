@@ -36,7 +36,7 @@ Ids continue the `CHN` range (060–069).
 - **CHN-060.a** Given a WhatsApp conversation whose last customer message was 25 hours ago, then its state is `TemplateOnly` with `endsAt` null.
 - **CHN-060.b** Given an Instagram conversation whose last customer message was 2 days ago, then its state is `HumanAgent` and `endsAt` is 7 days after that message.
 - **CHN-060.c** Given a Telegram conversation with no messages for a month, then its state is `Open`.
-- **CHN-062.a** Given a WhatsApp conversation in `TemplateOnly`, when the agent sends a manual reply, then the API returns 409 and no message or job is created.
+- **CHN-062.a** Given a WhatsApp conversation in `TemplateOnly`, when the operator sends a manual reply, then the API returns 409 and no message or job is created.
 - **CHN-062.b** Given a pending draft in a `TemplateOnly` conversation, when it's approved, then the API returns 409 and the draft is still `Pending`.
 - **CHN-063.a** Given a queued WhatsApp reply whose window closed before the job ran, then the message is `Failed` after one attempt.
 - **CHN-065.a** Given approved template `order_update` with body `Hi {{1}}, order {{2}} is on its way`, when sent with `["Olena", "#1042"]`, then a `Pending` message with text `Hi Olena, order #1042 is on its way` and a `send_reply` job exist.
@@ -54,12 +54,12 @@ Ids continue the `CHN` range (060–069).
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| CHN-060 | `Core/Channels/ReplyWindow.cs` | `ReplyWindowTests` |
-| CHN-061 | `Api/Endpoints/Contracts.cs` (`ConversationDto.ReplyWindow`) | `ConversationDtoTests` |
-| CHN-062 | `Infrastructure/Inbox/ReplyService.cs`, `Api/Endpoints/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
-| CHN-063 | `Infrastructure/Inbox/SendReplyJobHandler.cs` | `ChannelReplyTests.Reply_whose_window_closed_before_sending_fails_after_one_attempt` |
-| CHN-064 | `Core/Channels/ChannelContracts.cs` (`PermanentDeliveryException`), `Infrastructure/Jobs/JobWorker.cs`, `JobQueue.FailAsync` | `ChannelReplyTests` |
-| CHN-065 | `ReplyService.SendTemplateAsync`, `Channels/WhatsApp/WhatsAppTemplates.cs`, `Api/Endpoints/InboxEndpoints.cs` | `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`, `ReplyWindowTests` |
+| CHN-060 | `Core/Inbox/ReplyWindow.cs` | `ReplyWindowTests` |
+| CHN-061 | `Common/Dtos/ConversationDto.cs` (`ReplyWindow`), `Api/Mapping/DtoMappings.cs` | `ConversationDtoTests` |
+| CHN-062 | `Core/Inbox/ReplyService.cs`, `Api/Endpoints/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
+| CHN-063 | `Core/Inbox/SendReplyJobHandler.cs` | `ChannelReplyTests.Reply_whose_window_closed_before_sending_fails_after_one_attempt` |
+| CHN-064 | `Core/Integrations/ChannelContracts.cs` (`PermanentDeliveryException`), `Core/Jobs/JobWorker.cs`, `JobQueue.FailAsync` | `ChannelReplyTests` |
+| CHN-065 | `ReplyService.SendTemplateAsync`, `Core/Integrations/MessageTemplates.cs` (`IMessageTemplateCatalog`), `Integrations/WhatsApp/WhatsAppTemplateCatalog.cs`, `Api/Endpoints/InboxEndpoints.cs` | `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`, `ReplyWindowTests` |
 | CHN-066 | `ReplyService.SendTemplateAsync`, `Api/Endpoints/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
 
 ## Open questions

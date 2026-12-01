@@ -19,10 +19,12 @@ Changing anything here needs a new decision record in `../decisions/`.
 ## Solution layout
 
 ```
-src/SupportHub.Core            domain, contracts, pure logic (no dependencies)
-src/SupportHub.Infrastructure  Mongo, channels, AI, knowledge, jobs
-src/SupportHub.Api             endpoints, SignalR, hosting
-tests/SupportHub.Tests
+src/SupportHub.Common          enums, DTOs, helpers, telemetry names (no dependencies)
+src/SupportHub.DataLayer       entities, MongoDB, repositories, transactions (only MongoDB.Driver user)
+src/SupportHub.Core            business logic: inbox, AI drafts, knowledge, jobs; contracts for integrations
+src/SupportHub.Integrations    channels (Telegram, WhatsApp, Instagram, Viber, simulator), Markdown, Confluence
+src/SupportHub.Api             endpoints, DTO mapping, SignalR, hosting
+tests/SupportHub.UnitTests, SupportHub.IntegrationTests, SupportHub.ApiTests
 samples/perfume-shop           demo knowledge base + test conversations
 web/                           admin UI (planned)
 ```

@@ -40,10 +40,10 @@ Ids continue the `CHN` range (040–049).
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| CHN-040, CHN-041, CHN-043 | `Channels/Instagram/InstagramWebhookMapper.cs` | `InstagramTests` |
-| CHN-042 | `Channels/Instagram/InstagramProfiles.cs`, `InstagramWebhookMapper.WithProfile`, `InstagramWebhookProcessor.cs` | `InstagramTests` |
-| CHN-044 | `Channels/Instagram/InstagramChannelAdapter.cs` | `InstagramTests` |
-| CHN-045 | `Channels/Instagram/InstagramClient.cs` (`IsPermanent`) | `InstagramTests` |
+| CHN-040, CHN-041, CHN-043 | `Integrations/Instagram/InstagramWebhookMapper.cs` | `InstagramTests` |
+| CHN-042 | `Integrations/Instagram/InstagramProfiles.cs`, `InstagramWebhookMapper.WithProfile`, `InstagramWebhookProcessor.cs` | `InstagramTests` |
+| CHN-044 | `Integrations/Instagram/InstagramChannelAdapter.cs` | `InstagramTests` |
+| CHN-045 | `Integrations/Instagram/InstagramClient.cs` (`IsPermanent`) | `InstagramTests` |
 
 ## Open questions
 

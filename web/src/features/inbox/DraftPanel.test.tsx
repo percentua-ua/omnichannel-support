@@ -58,7 +58,7 @@ describe("draft review", () => {
     await expect.poll(() => backend.calls.find((c) => c.path === "/api/drafts/d1/approve")?.body).toEqual({ finalText: null });
   });
 
-  it("UI-023.a tells the agent when another agent already handled the draft", async () => {
+  it("UI-023.a tells the operator when another operator already handled the draft", async () => {
     let handled = false;
     const backend = fakeBackend({
       "GET /api/conversations/:id/draft": () => (handled ? { status: 204 } : { body: draft() }),

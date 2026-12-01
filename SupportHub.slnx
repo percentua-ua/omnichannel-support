@@ -2,7 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/SupportHub.Api/SupportHub.Api.csproj" />
     <Project Path="src/SupportHub.Core/SupportHub.Core.csproj" />
-    <Project Path="src/SupportHub.Infrastructure/SupportHub.Infrastructure.csproj" />
+    <Project Path="src/SupportHub.Common/SupportHub.Common.csproj" />
+    <Project Path="src/SupportHub.DataLayer/SupportHub.DataLayer.csproj" />
+    <Project Path="src/SupportHub.Integrations/SupportHub.Integrations.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SupportHub.UnitTests/SupportHub.UnitTests.csproj" />

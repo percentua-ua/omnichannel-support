@@ -18,6 +18,7 @@ const deadJob: Job = {
   lastError: "Channel Viber is not configured",
   createdAt: "2026-11-19T09:00:00Z",
   completedAt: null,
+  traceParent: null,
 };
 
 describe("jobs page", () => {

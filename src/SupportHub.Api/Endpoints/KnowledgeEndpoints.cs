@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using MongoDB.Driver;
+using SupportHub.Api.Mapping;
+using SupportHub.Common.Dtos;
 using SupportHub.Core.Knowledge;
-using SupportHub.Infrastructure.Knowledge;
-using SupportHub.Infrastructure.Mongo;
+using SupportHub.DataLayer.Repositories;
 
 namespace SupportHub.Api.Endpoints;
 
@@ -12,11 +12,11 @@ internal static class KnowledgeEndpoints
     {
         var knowledge = app.MapGroup("/api/knowledge").WithTags("Knowledge");
 
-        knowledge.MapGet("/status", async (MongoContext context, CancellationToken ct) =>
+        knowledge.MapGet("/status", async (ISyncStateRepository syncStates, IKnowledgeChunkRepository chunks, CancellationToken ct) =>
         {
-            var states = await context.SyncStates.Find(_ => true).ToListAsync(ct);
-            var chunkCount = await context.KnowledgeChunks.EstimatedDocumentCountAsync(cancellationToken: ct);
-            return TypedResults.Ok(new KnowledgeStatusDto(chunkCount, states));
+            var states = await syncStates.ListAsync(ct);
+            var chunkCount = await chunks.EstimatedCountAsync(ct);
+            return TypedResults.Ok(new KnowledgeStatusDto(chunkCount, [.. states.Select(s => s.ToDto())]));
         });
 
         knowledge.MapPost("/sync", async Task<Results<Accepted, ProblemHttpResult>> (
@@ -43,9 +43,9 @@ internal static class KnowledgeEndpoints
             try
             {
                 var hits = await search.SearchAsync(q, Math.Clamp(limit ?? 5, 1, 20), ct);
-                return TypedResults.Ok(hits.Select(KnowledgeHitDto.From).ToList());
+                return TypedResults.Ok(hits.Select(h => h.ToDto()).ToList());
             }
-            catch (MongoCommandException ex)
+            catch (SearchUnavailableException ex)
             {
                 return TypedResults.Problem($"Search is unavailable: {ex.Message}", statusCode: StatusCodes.Status503ServiceUnavailable);
             }

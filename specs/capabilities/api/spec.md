@@ -68,8 +68,8 @@ channels, not the admin UI; their contract is in the [channel specs](../channels
 | API-002, API-012 | `Api/Program.cs` | — |
 | API-003 | `Api/Endpoints/*` | — |
 | API-004 | `Api/SupportHub.Api.csproj` (`OpenApiGenerateDocuments`), `Api/Program.cs` | build |
-| API-005 | `Api/Endpoints/*` (typed results), `Api/Endpoints/Contracts.cs`, `Api/Program.cs` | `OpenApiTests` |
-| API-010, API-011 | `Api/Realtime/*` | — |
+| API-005 | `Api/Endpoints/*` (typed results), `Common/Dtos/*`, `Api/Mapping/DtoMappings.cs`, `Api/Program.cs` | `OpenApiTests` |
+| API-010, API-011 | `Api/Realtime/*`, `DataLayer/Mongo/InboxChangeFeed.cs` | — |
 
 ## Open questions
 

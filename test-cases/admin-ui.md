@@ -50,7 +50,7 @@ delivery error; the conversation is marked read; the simulator form only shows w
 - **Level:** unit · **Type:** functional · **Priority:** high
 - **Automation:** automated — `web/src/features/inbox/DraftPanel.test.tsx`
 
-**Steps:** Show a flagged draft with citations; edit and approve; approve a draft another agent already handled.
+**Steps:** Show a flagged draft with citations; edit and approve; approve a draft another operator already handled.
 **Expected:** Badge, reason and links shown; `finalText` is the edited text (null when unchanged);
 "This draft was already handled" after a 409; "Drafting…" and draft errors with Regenerate.
 

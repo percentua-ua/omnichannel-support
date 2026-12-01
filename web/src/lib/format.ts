@@ -1,7 +1,7 @@
 import type { ConversationStatus, JobStatus } from "@/api/client";
 
 export const conversationStatusLabels: Record<ConversationStatus, string> = {
-  WaitingAgent: "Waiting agent",
+  WaitingOperator: "Waiting operator",
   WaitingCustomer: "Waiting customer",
   Closed: "Closed",
 };
