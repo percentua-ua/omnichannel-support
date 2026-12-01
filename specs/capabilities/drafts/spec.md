@@ -46,7 +46,7 @@ Prepare a reply for every customer question, grounded in the knowledge base, for
 
 ## Interfaces
 
-- Config: `Anthropic:ApiKey`, `Anthropic:Model` (default `claude-sonnet-5-5`), `Anthropic:FastModel` (default `claude-haiku-4-5`), `Anthropic:MaxTokens`, `Inbox:DraftDebounce`.
+- Config: `Anthropic:ApiKey`, `Anthropic:Model` (default `claude-sonnet-5-5`), `Anthropic:FastModel` (default `claude-haiku-5-5`), `Anthropic:FastModelEffort` (default `low`; empty for models without effort support), `Anthropic:MaxTokens`, `Inbox:DraftDebounce`.
 - Collection: `drafts`.
 
 ## Traceability

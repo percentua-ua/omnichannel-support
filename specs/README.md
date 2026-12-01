@@ -51,6 +51,7 @@ specs/
 | [Jobs and coordination](capabilities/jobs/spec.md) | JOB | implemented |
 | [API and realtime](capabilities/api/spec.md) · [openapi.json](capabilities/api/openapi.json) | API | implemented |
 | [Admin UI](capabilities/admin-ui/spec.md) | UI | implemented |
+| [Image descriptions](capabilities/images/spec.md) · [design](capabilities/images/design.md) | IMG | draft |
 
 Decisions: [decisions/README.md](decisions/README.md). `../omnichannel-support-plan.md` is the original planning
 document; these specs supersede it.

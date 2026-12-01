@@ -28,7 +28,8 @@ public sealed class DraftService(
 {
     private const int HistoryLimit = 20;
     private const int SourceCount = 5;
-    private const int QueryMaxTokens = 200;
+    // Room for the model's thinking plus a one-line query (Claude Haiku 5.5 thinks by default; DRF-004).
+    private const int QueryMaxTokens = 1024;
 
     /// <param name="draftLock">The lock the caller holds; the draft is saved only while it still holds it.</param>
     /// <returns>
@@ -48,7 +49,7 @@ public sealed class DraftService(
 
         var settings = options.Value;
         var transcript = DraftPrompts.Transcript(history);
-        var query = await claude.CompleteTextAsync("query_rewrite", settings.FastModel, DraftPrompts.QueryRewriteSystem, transcript, QueryMaxTokens, cancellationToken);
+        var query = await claude.CompleteTextAsync("query_rewrite", settings.FastModel, DraftPrompts.QueryRewriteSystem, transcript, QueryMaxTokens, settings.FastModelEffort, cancellationToken);
         var hits = string.IsNullOrWhiteSpace(query)
             ? []
             : await search.SearchAsync(query, SourceCount, cancellationToken);

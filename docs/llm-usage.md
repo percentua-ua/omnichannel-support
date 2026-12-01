@@ -8,7 +8,7 @@ SupportHub uses Claude for one job, drafting replies that an operator reviews, a
 
 ```mermaid
 flowchart LR
-  A[Conversation<br/>last 20 messages, masked] --> B[Query rewrite<br/>Claude Haiku 4.5<br/>1,079 in / 17 out<br/>p50 1.1 s, $0.001]
+  A[Conversation<br/>last 20 messages, masked] --> B[Query rewrite<br/>Claude Haiku 5.5, effort low<br/>~1,400 in / ~20 out<br/>~$0.0002]
   B --> C[Knowledge search<br/>vector + full text<br/>top 5 chunks]
   C --> D[Draft<br/>Claude Sonnet 5.5<br/>4,200 in / 438 out<br/>p50 3.0 s, $0.014]
   D --> E[Pending draft<br/>operator reviews, sends]
@@ -23,10 +23,10 @@ Each draft makes exactly two Claude calls: a cheap Haiku call to turn the chat i
 |  | Query rewrite | Draft |
 | --- | --- | --- |
 | Operation name in logs | `query_rewrite` | `draft` |
-| Model (setting) | `claude-haiku-4-5` (`Anthropic:FastModel`) | `claude-sonnet-5-5` (`Anthropic:Model`) |
+| Model (setting) | `claude-haiku-5-5` (`Anthropic:FastModel`), effort `low` (`Anthropic:FastModelEffort`) | `claude-sonnet-5-5` (`Anthropic:Model`) |
 | Input | Last 20 messages of the conversation, personal data masked | The 5 best knowledge chunks in `<sources>`, then the same transcript in `<conversation>` |
 | Output | One standalone search query, plain text | JSON object, enforced by structured output |
-| Max output tokens | 200 (constant in `DraftService`) | 8,000 (`Anthropic:MaxTokens`) |
+| Max output tokens | 1,024 incl. thinking (constant in `DraftService`) | 8,000 (`Anthropic:MaxTokens`) |
 | System prompt | `DraftPrompts.QueryRewriteSystem`, not cached | `DraftPrompts.DraftSystem`, marked for prompt caching |
 | Why this model | Short, simple task; latency and price matter more than depth | The customer-facing answer; quality matters most |
 
@@ -41,7 +41,9 @@ The draft's JSON schema (`DraftPrompts.DraftSchema`) has six required fields:
 | `reason` | string | Why a human is needed, or a short note for the operator |
 | `language` | string | ISO 639-1 code of the reply language |
 
-The call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the operator replied or the customer wrote again while Claude was working, the new draft is saved as obsolete instead of pending.
+Claude Haiku 5.5 thinks before answering unless told otherwise, and thinking counts toward `max_tokens`. Effort `low` keeps that short, and the 1,024-token limit leaves room for it. If the rewrite is still cut off, the app logs a warning (`… was cut off at max_tokens …`) and searches with whatever query came back, possibly none.
+
+The draft call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the operator replied or the customer wrote again while Claude was working, the new draft is saved as obsolete instead of pending.
 
 ## Rules and safety
 
@@ -61,16 +63,21 @@ One draft costs about 1.5 US cents, and input tokens are about two thirds of tha
 
 | Call | Input | Output | Cache read | Cache write | Cost per call |
 | --- | --- | --- | --- | --- | --- |
-| Query rewrite, Haiku | 1,079 | 17 | 0 | 0 | $0.0012 |
+| Query rewrite, Haiku 4.5 | 1,079 | 17 | 0 | 0 | $0.0012 |
 | Draft, Sonnet | 4,200 | 438 | 478 | 409 | $0.0139 |
 | **Per draft** | **5,279** | **455** | **478** | **409** | **$0.015** |
+
+These were measured with Haiku 4.5. On Haiku 5.5 the same text counts as about 30% more tokens, at a tenth of the price, so the rewrite should cost about $0.0002 (plus a little thinking output), and a draft about $0.014. Re-measure after a day on the new model.
 
 Prices per million tokens, as set in `Anthropic:Prices`:
 
 | Model | Input | Output | Cache read | Cache write |
 | --- | --- | --- | --- | --- |
 | claude-sonnet-5-5 | $2.00 | $10.00 | $0.10 | $2.50 |
+| claude-haiku-5-5 | $0.10 | $0.50 | $0.01 | $0.125 |
 | claude-haiku-4-5 | $1.00 | $5.00 | $0.10 | $1.25 |
+
+Haiku 5.5's prices hold for prompts up to 100K tokens ($0.50 / $2.50 above that); a query rewrite is far below. The Haiku 4.5 entry stays so its older calls and a switch back are still priced.
 
 The app computes the cost of each call from these prices (`AnthropicClient.EstimateCostUsd`). It is an estimate: the Anthropic invoice is the real figure, and the table must be updated when prices change.
 
@@ -104,7 +111,7 @@ Every Claude call leaves one log line in Elasticsearch and one span in Tempo, so
 | AI drafts | Drafts generated, confidence, drafts needing a human, generation failures |
 | Performance (from traces) | Claude response time by model (p50 / p95), Claude calls and failures by model |
 
-Measured response time: Sonnet p50 3.0 s and p95 4.3 s; Haiku p50 1.1 s and p95 2.1 s. The alert *Draft generation failing* emails the team when drafts keep failing. The step-by-step reading guide is `docs/observability-guide.md`.
+Measured response time: Sonnet p50 3.0 s and p95 4.3 s; Haiku 4.5 p50 1.1 s and p95 2.1 s (Haiku 5.5 not measured yet). The alert *Draft generation failing* emails the team when drafts keep failing. The step-by-step reading guide is `docs/observability-guide.md`.
 
 ## Configuration and changing models
 
@@ -114,9 +121,10 @@ Switching a model is a settings change, not a code change: set the model name an
 | --- | --- | --- |
 | `Anthropic:ApiKey` | empty | User secrets locally; `Anthropic__ApiKey` in `.env` for Docker |
 | `Anthropic:Model` | `claude-sonnet-5-5` | `appsettings.json` or env `Anthropic__Model` |
-| `Anthropic:FastModel` | `claude-haiku-4-5` | `appsettings.json` or env `Anthropic__FastModel` |
+| `Anthropic:FastModel` | `claude-haiku-5-5` | `appsettings.json` or env `Anthropic__FastModel` |
+| `Anthropic:FastModelEffort` | `low` | `output_config.effort` for the rewrite; set it empty for `claude-haiku-4-5`, which rejects effort |
 | `Anthropic:MaxTokens` | 8000 | Draft output limit; a cut-off draft fails with a hint to raise it |
-| `Anthropic:Prices:<model>` | Sonnet 5.5, Haiku 4.5 | `Input`, `Output`, `CacheRead`, `CacheWrite` in USD per million tokens |
+| `Anthropic:Prices:<model>` | Sonnet 5.5, Haiku 5.5, Haiku 4.5 | `Input`, `Output`, `CacheRead`, `CacheWrite` in USD per million tokens |
 
 To change a model:
 
@@ -125,7 +133,7 @@ To change a model:
 3. Restart the API. In Docker, `appsettings.json` is baked into the image, so rebuild it: `docker compose up -d --build api`.
 4. Compare a few drafts and the AI usage dashboard before and after; the dashboards split everything by model, so both show side by side.
 
-The history limit (20 messages), source count (5) and rewrite output limit (200 tokens) are constants in `DraftService`, not settings.
+The history limit (20 messages), source count (5) and rewrite output limit (1,024 tokens, thinking included) are constants in `DraftService`, not settings.
 
 ## Cost and quality levers
 
@@ -136,7 +144,7 @@ The biggest saving is fewer or shorter sources, since input is about two thirds 
 | Fewer sources (5 to 3) | About 30% less draft input | Risk of missing the answer | `SourceCount` in `DraftService` |
 | Shorter history (20 to 10 messages) | Less input on long chats | Loses older context | `HistoryLimit` in `DraftService` |
 | Turn on Voyage reranking | Adds a Voyage call per draft | Better top 5; weak sources (below 0.3) dropped | Set `Voyage:ApiKey` |
-| Haiku for drafts too | About half the price per token | Weaker answers on hard questions | `Anthropic:Model` |
+| Haiku 5.5 for drafts too | About a twentieth of the price per token | Weaker answers on hard questions | `Anthropic:Model` |
 | Skip the rewrite for a single short message | Saves about 0.1 cent and 1 s | Query may be vaguer | Code change in `DraftService` |
 | Batch API for non-urgent work (re-drafts, evaluations) | Half price | No effect; answers arrive later | Code change; not for live chats |
 
