@@ -3,12 +3,12 @@ using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.Core.Knowledge;
 
-internal sealed class KnowledgeSyncJobHandler(KnowledgeSyncService sync) : IJobHandler
+internal sealed class KnowledgeSyncJobHandler(KnowledgeSyncService sync) : JobHandler<KnowledgeSyncPayload>
 {
-    public string JobType => JobTypes.KnowledgeSync;
+    public override string JobType => JobTypes.KnowledgeSync;
 
-    public TimeSpan Timeout => TimeSpan.FromMinutes(30);
+    public override TimeSpan Timeout => TimeSpan.FromMinutes(30);
 
-    public Task HandleAsync(Job job, CancellationToken cancellationToken) =>
-        sync.SyncAllAsync(JobQueue.ReadPayload<KnowledgeSyncPayload>(job).Full, cancellationToken);
+    protected override Task HandleAsync(KnowledgeSyncPayload payload, Job job, CancellationToken cancellationToken) =>
+        sync.SyncAllAsync(payload.Full, cancellationToken);
 }
