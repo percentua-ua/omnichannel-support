@@ -135,4 +135,37 @@ public sealed class WhatsAppTests
 
         await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(new { }, TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    [Trait("Req", "IMG-010")]
+    public async Task Media_is_looked_up_then_downloaded_with_the_access_token()
+    {
+        var handler = new StubHttpHandler(request => request.RequestUri!.Host == "graph.facebook.com"
+            ? (HttpStatusCode.OK, """{ "url": "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=MEDIA1", "mime_type": "image/jpeg", "file_size": 12 }""")
+            : (HttpStatusCode.OK, "jpeg-bytes"));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/v24.0/") };
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "token");
+        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }));
+
+        var media = await client.DownloadMediaAsync("MEDIA1", maxBytes: 1000, TestContext.Current.CancellationToken);
+
+        Assert.Equal("jpeg-bytes"u8.ToArray(), media.Bytes);
+        Assert.Equal("image/jpeg", media.MimeType);
+        Assert.Equal(
+            ["https://graph.facebook.com/v24.0/MEDIA1", "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=MEDIA1"],
+            handler.Requests.Select(r => r.Request.RequestUri!.ToString()));
+        Assert.All(handler.Requests, r => Assert.Equal("Bearer token", r.Request.Headers.Authorization?.ToString()));
+    }
+
+    [Fact]
+    [Trait("Req", "IMG-011")]
+    public async Task Media_over_the_limit_is_not_downloaded()
+    {
+        var handler = new StubHttpHandler(_ => (HttpStatusCode.OK, """{ "url": "https://lookaside.fbsbx.com/x", "file_size": 26214400 }"""));
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/v24.0/") };
+        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }));
+
+        await Assert.ThrowsAsync<MediaTooLargeException>(() => client.DownloadMediaAsync("MEDIA1", maxBytes: 20 * 1024 * 1024, TestContext.Current.CancellationToken));
+        Assert.Single(handler.Requests);
+    }
 }

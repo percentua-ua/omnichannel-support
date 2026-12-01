@@ -65,6 +65,54 @@
         }
       }
     },
+    "/api/messages/{id}/attachments/{index}/image": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -873,7 +921,15 @@
           "type",
           "externalFileId",
           "mimeType",
-          "fileName"
+          "fileName",
+          "describeStatus",
+          "description",
+          "descriptionLanguage",
+          "visibleText",
+          "imageKind",
+          "describedAt",
+          "describeError",
+          "hasImage"
         ],
         "type": "object",
         "properties": {
@@ -897,6 +953,62 @@
               "null",
               "string"
             ]
+          },
+          "describeStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Set only on images picked for a description (IMG-001).",
+                "$ref": "#/components/schemas/ImageDescribeStatus"
+              }
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the image shows, personal data masked (IMG-013)."
+          },
+          "descriptionLanguage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`uk` or `en`."
+          },
+          "visibleText": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Text visible in the image, personal data masked."
+          },
+          "imageKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "describedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "describeError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasImage": {
+            "type": "boolean",
+            "description": "The image can be fetched from `/api/messages/{id}/attachments/{index}/image` until it expires (IMG-042).",
+            "default": false
           }
         }
       },
@@ -1219,6 +1331,15 @@
         "items": {
           "$ref": "#/components/schemas/IFormFile"
         }
+      },
+      "ImageDescribeStatus": {
+        "enum": [
+          "Pending",
+          "Done",
+          "Skipped",
+          "Failed",
+          null
+        ]
       },
       "JobDto": {
         "required": [
@@ -1817,10 +1938,10 @@
       "name": "Channels"
     },
     {
-      "name": "Jobs"
+      "name": "Conversations"
     },
     {
-      "name": "Conversations"
+      "name": "Jobs"
     },
     {
       "name": "Drafts"

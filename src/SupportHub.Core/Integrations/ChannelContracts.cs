@@ -33,5 +33,22 @@ public interface IChannelAdapter
     Task<SendResult> SendAsync(OutboundMessage message, CancellationToken cancellationToken);
 }
 
+/// <summary>A downloaded attachment.</summary>
+/// <param name="MimeType">As reported by the channel; may be null or generic. Image decoding doesn't rely on it.</param>
+public sealed record MediaContent(byte[] Bytes, string? MimeType);
+
+/// <summary>Downloads inbound attachments of one channel (IMG-010).</summary>
+public interface IMediaDownloader
+{
+    ChannelType Channel { get; }
+
+    /// <exception cref="MediaTooLargeException">The file is larger than <paramref name="maxBytes"/>.</exception>
+    Task<MediaContent> DownloadAsync(Attachment attachment, long maxBytes, CancellationToken cancellationToken);
+}
+
+/// <summary>A download is larger than allowed (IMG-011); retrying can't help.</summary>
+public sealed class MediaTooLargeException(long maxBytes)
+    : Exception($"The file is larger than {maxBytes / (1024 * 1024)} MB");
+
 /// <summary>The channel rejected the message and retrying can't help (CHN-064).</summary>
 public sealed class PermanentDeliveryException(string message, Exception? innerException = null) : Exception(message, innerException);

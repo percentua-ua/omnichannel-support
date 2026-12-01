@@ -45,6 +45,10 @@ Claude Haiku 5.5 thinks before answering unless told otherwise, and thinking cou
 
 The draft call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the operator replied or the customer wrote again while Claude was working, the new draft is saved as obsolete instead of pending.
 
+## Image descriptions
+
+With `Images:Enabled` on (the default) and an Anthropic key set, each customer photo gets one more Claude call when it arrives, not per draft: operation `image_describe` on `Anthropic:VisionModel` (default: the fast model, Haiku 5.5, effort `low`). The image is shrunk to 1568 px on the long edge first, so it costs about 1,600 image tokens, roughly $0.0003 per photo. The answer (kind, a short description in Ukrainian or English, and the visible text, personal data masked) is stored on the attachment, and drafts then see `[photo: … | text: "…"]` instead of `[photo]`. The image itself goes to Anthropic unmasked. Details: [specs/capabilities/images](../specs/capabilities/images/spec.md).
+
 ## Rules and safety
 
 Claude never talks to a customer directly: every draft waits for an operator, and the prompt makes Claude say when the operator must look closely.
@@ -123,6 +127,7 @@ Switching a model is a settings change, not a code change: set the model name an
 | `Anthropic:Model` | `claude-sonnet-5-5` | `appsettings.json` or env `Anthropic__Model` |
 | `Anthropic:FastModel` | `claude-haiku-5-5` | `appsettings.json` or env `Anthropic__FastModel` |
 | `Anthropic:FastModelEffort` | `low` | `output_config.effort` for the rewrite; set it empty for `claude-haiku-4-5`, which rejects effort |
+| `Anthropic:VisionModel`, `Anthropic:VisionModelEffort` | empty: `FastModel` and `FastModelEffort` | Image descriptions, only when `Images:Enabled` is true |
 | `Anthropic:MaxTokens` | 8000 | Draft output limit; a cut-off draft fails with a hint to raise it |
 | `Anthropic:Prices:<model>` | Sonnet 5.5, Haiku 5.5, Haiku 4.5 | `Input`, `Output`, `CacheRead`, `CacheWrite` in USD per million tokens |
 

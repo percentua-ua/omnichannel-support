@@ -57,4 +57,10 @@ internal sealed class MessageRepository(MongoContext context) : IMessageReposito
                 .Set(x => x.DeliveryStatus, DeliveryStatus.Failed)
                 .Set(x => x.DeliveryError, error),
             cancellationToken: cancellationToken);
+
+    public Task SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken) =>
+        context.Messages.UpdateOneAsync(
+            x => x.Id == id,
+            Builders<Message>.Update.Set($"attachments.{index}", attachment),
+            cancellationToken: cancellationToken);
 }

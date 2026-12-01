@@ -21,6 +21,16 @@ public sealed class AnthropicOptions
     /// </summary>
     public string FastModelEffort { get; set; } = "low";
 
+    /// <summary>Describes images (IMG-013). Empty means <see cref="FastModel"/>.</summary>
+    public string VisionModel { get; set; } = "";
+
+    /// <summary><c>output_config.effort</c> for <see cref="VisionModel"/>. Null means <see cref="FastModelEffort"/>; empty sends none.</summary>
+    public string? VisionModelEffort { get; set; }
+
+    public string ResolvedVisionModel => string.IsNullOrWhiteSpace(VisionModel) ? FastModel : VisionModel;
+
+    public string ResolvedVisionModelEffort => VisionModelEffort ?? FastModelEffort;
+
     /// <summary>Includes the model's thinking tokens (ADR 0007).</summary>
     public int MaxTokens { get; set; } = 8000;
 

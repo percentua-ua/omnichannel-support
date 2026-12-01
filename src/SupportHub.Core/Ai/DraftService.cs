@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
+using SupportHub.Core.Images;
 using SupportHub.Core.Knowledge;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Repositories;
@@ -23,6 +24,7 @@ public sealed class DraftService(
     AnthropicClient claude,
     KnowledgeSearchService search,
     IOptions<AnthropicOptions> options,
+    IOptions<ImageOptions> imageOptions,
     TimeProvider clock,
     ILogger<DraftService> logger)
 {
@@ -44,6 +46,15 @@ public sealed class DraftService(
 
         if (history.Count == 0 || history[^1].Direction != MessageDirection.Inbound)
         {
+            return null;
+        }
+
+        // IMG-021: give image descriptions a moment; after Images:DraftWait the draft goes ahead with "[photo]".
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (ImageDraftWait.ShouldPostpone(history, now, imageOptions.Value.DraftWait))
+        {
+            await conversations.ScheduleDraftAsync(conversationId, now.Add(ImageDraftWait.PostponeBy), cancellationToken);
+            logger.LogDebug("Draft for conversation {ConversationId} postponed: image descriptions are pending", conversationId);
             return null;
         }
 

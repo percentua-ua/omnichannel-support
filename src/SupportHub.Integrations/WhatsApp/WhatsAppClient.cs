@@ -21,6 +21,29 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
                ?? throw new InvalidOperationException("WhatsApp did not return a message id");
     }
 
+    /// <summary>
+    /// IMG-010: looks up the media id for its download URL (valid for about 5 minutes), then downloads it with the same
+    /// access token.
+    /// </summary>
+    public async Task<MediaContent> DownloadMediaAsync(string mediaId, long maxBytes, CancellationToken cancellationToken)
+    {
+        string url;
+        string? mimeType;
+        using (var response = await http.GetAsync(Uri.EscapeDataString(mediaId), cancellationToken))
+        using (var json = await ReadAsync(response, cancellationToken))
+        {
+            if (json.RootElement.Number("file_size") > maxBytes)
+            {
+                throw new MediaTooLargeException(maxBytes);
+            }
+            url = json.RootElement.Str("url") ?? throw new InvalidOperationException($"WhatsApp returned no URL for media {mediaId}");
+            mimeType = json.RootElement.Str("mime_type");
+        }
+
+        var media = await MediaHttp.GetAsync(http, new Uri(url, UriKind.Absolute), maxBytes, cancellationToken);
+        return media with { MimeType = mimeType ?? media.MimeType };
+    }
+
     internal async Task<List<ApprovedTemplate>> ListApprovedTemplatesAsync(CancellationToken cancellationToken)
     {
         var templates = new List<ApprovedTemplate>();

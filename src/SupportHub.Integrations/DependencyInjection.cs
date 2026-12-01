@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using SupportHub.Common.Enums;
 using SupportHub.Common.Extensions;
 using SupportHub.Core.Http;
 using SupportHub.Core.Integrations;
@@ -10,6 +11,7 @@ using SupportHub.Core.Knowledge;
 using SupportHub.Integrations.Confluence;
 using SupportHub.Integrations.Instagram;
 using SupportHub.Integrations.Markdown;
+using SupportHub.Integrations.Media;
 using SupportHub.Integrations.Meta;
 using SupportHub.Integrations.Simulator;
 using SupportHub.Integrations.Telegram;
@@ -26,6 +28,7 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIntegrations(this IServiceCollection services, IConfiguration configuration)
     {
+        AddMediaHttpClient(services);
         AddTelegram(services, configuration);
         AddMeta(services, configuration);
         AddWhatsApp(services, configuration);
@@ -54,6 +57,7 @@ public static class DependencyInjection
             .AddTypedClient<ITelegramBotClient>((http, sp) =>
                 new TelegramBotClient(new TelegramBotClientOptions(sp.GetRequiredService<IOptions<TelegramOptions>>().Value.BotToken), http));
         services.AddSingleton<IChannelAdapter, TelegramChannelAdapter>();
+        services.AddSingleton<IMediaDownloader, TelegramMediaDownloader>();
         services.AddHostedService<TelegramWebhookRegistrar>();
     }
 
@@ -81,6 +85,7 @@ public static class DependencyInjection
         if (section.Get<WhatsAppOptions>()?.IsEnabled ?? false)
         {
             services.AddSingleton<IChannelAdapter, WhatsAppChannelAdapter>();
+            services.AddSingleton<IMediaDownloader, WhatsAppMediaDownloader>();
         }
     }
 
@@ -101,6 +106,7 @@ public static class DependencyInjection
         if (section.Get<InstagramOptions>()?.IsEnabled ?? false)
         {
             services.AddSingleton<IChannelAdapter, InstagramChannelAdapter>();
+            AddUrlMediaDownloader(services, ChannelType.Instagram);
         }
     }
 
@@ -119,9 +125,20 @@ public static class DependencyInjection
         if (section.Get<ViberOptions>()?.IsEnabled ?? false)
         {
             services.AddSingleton<IChannelAdapter, ViberChannelAdapter>();
+            AddUrlMediaDownloader(services, ChannelType.Viber);
             services.AddHostedService<ViberWebhookRegistrar>();
         }
     }
+
+    /// <summary>Instagram and Viber webhooks carry plain CDN URLs; one shared client without credentials fetches them.</summary>
+    private static void AddMediaHttpClient(IServiceCollection services) =>
+        services.AddHttpClient(UrlMediaDownloader.HttpClientName)
+            .ForSingletonConsumers()
+            .AddStandardResilienceHandler();
+
+    private static void AddUrlMediaDownloader(IServiceCollection services, ChannelType channel) =>
+        services.AddSingleton<IMediaDownloader>(sp => new UrlMediaDownloader(
+            channel, sp.GetRequiredService<IHttpClientFactory>().CreateClient(UrlMediaDownloader.HttpClientName)));
 
     private static void AddSimulator(IServiceCollection services, IConfiguration configuration)
     {

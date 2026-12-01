@@ -44,7 +44,7 @@ The job usually finishes in 2–4 s, inside the 5 s draft debounce, so IMG-021 r
 | `ImagePrompts` | `Core/Ai/ImagePrompts.cs` | System prompt + JSON schema for IMG-013. |
 | Transcript | `Core/Ai/DraftPrompts.cs` | IMG-020 rendering; IMG-023 line in `DraftSystem`. |
 | Draft wait | `Core/Ai/DraftWorker.cs` | IMG-021 check before `GenerateAsync`. |
-| `IImageStore` | `Core/Images/`, Mongo implementation in `DataLayer/` | IMG-040; collection `attachment_images`, TTL index created in `MongoIndexInitializer` from `Images:RetentionDays`. |
+| `IAttachmentImageRepository` | `DataLayer/Repositories/` | IMG-040; collection `attachment_images`. Each document has its own `expireAt`, and a TTL index (`expireAfterSeconds: 0`) deletes it then, so a retention change needs no index rebuild (IMG-044). |
 | Image endpoint | `Api/Endpoints/` | IMG-042. |
 
 ## Claude request (IMG-013)
@@ -99,10 +99,10 @@ IMG-040 keeps the prepared image (≤ 1568 px JPEG, typically 150–400 KB), not
 | MongoDB GridFS | A TTL index on `fs.files` leaves orphan chunks; needs a cleanup job | Works | Included | None | More moving parts than a plain collection for small files |
 | Object storage (S3, MinIO, Azure Blob) | Native lifecycle rules | Works | Separate | A bucket and credentials, against ADR 0001 | Best at large volumes; revisit past ~50 GB of images |
 
-Size check: 10,000 images a month × ~300 KB ≈ 3 GB a month. With a 30-day TTL that is about 3 GB held at any time.
+Size check: 10,000 images a month × ~300 KB ≈ 3 GB a month. With the 7-day retention that is about 0.7 GB held at any time.
 JPEG doesn't compress further, so this is real disk on the MongoDB server.
 
-Access: an `IImageStore` interface (`SaveAsync`, `GetAsync`) keeps the choice behind one class, so moving to disk or
+Access: the `IAttachmentImageRepository` interface (`SaveAsync`, `GetAsync`) keeps the choice behind one class, so moving to disk or
 object storage later is one new implementation.
 
 The API has no authentication today (see the spec's open questions), so the image endpoint is as open as the message
@@ -110,7 +110,7 @@ endpoints. That matters more for photos of cards or IDs than for text.
 
 ## Rollout
 
-1. Ship with `Images:Enabled = false`.
-2. Count image messages in production first:
+1. Ships with `Images:Enabled = true` (product owner, 2026-12-01); set it to `false` to turn descriptions off.
+2. Count image messages in production to check the cost estimate:
    `db.messages.countDocuments({ direction: "Inbound", "attachments.type": { $in: ["photo", "image", "picture"] } })`.
-3. Enable on one channel's test bot, review ~50 descriptions by hand, then enable everywhere.
+3. Review ~50 descriptions by hand after the first days in production.

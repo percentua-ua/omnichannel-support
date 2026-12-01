@@ -22,6 +22,23 @@ public sealed record MessageDto(
     string? DraftId,
     MessageTemplateDto? Template);
 
-public sealed record AttachmentDto(string Type, string? ExternalFileId, string? MimeType, string? FileName);
+/// <param name="DescribeStatus">Set only on images picked for a description (IMG-001).</param>
+/// <param name="Description">What the image shows, personal data masked (IMG-013).</param>
+/// <param name="DescriptionLanguage"><c>uk</c> or <c>en</c>.</param>
+/// <param name="VisibleText">Text visible in the image, personal data masked.</param>
+/// <param name="HasImage">The image can be fetched from <c>/api/messages/{id}/attachments/{index}/image</c> until it expires (IMG-042).</param>
+public sealed record AttachmentDto(
+    string Type,
+    string? ExternalFileId,
+    string? MimeType,
+    string? FileName,
+    ImageDescribeStatus? DescribeStatus = null,
+    string? Description = null,
+    string? DescriptionLanguage = null,
+    string? VisibleText = null,
+    string? ImageKind = null,
+    DateTime? DescribedAt = null,
+    string? DescribeError = null,
+    bool HasImage = false);
 
 public sealed record MessageTemplateDto(string Name, string Language, IReadOnlyList<string> Parameters);

@@ -11,6 +11,7 @@ public static class JobTypes
 {
     public const string SendReply = "send_reply";
     public const string KnowledgeSync = "knowledge_sync";
+    public const string DescribeImage = "describe_image";
 }
 
 /// <summary>Durable job queue on the <c>jobs</c> collection: atomic claim, retries with backoff, dead-lettering.</summary>
