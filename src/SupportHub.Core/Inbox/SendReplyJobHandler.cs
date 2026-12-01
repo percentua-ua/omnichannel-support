@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SupportHub.Common.Enums;
 using SupportHub.Core.Integrations;
@@ -13,30 +12,21 @@ internal sealed class SendReplyJobHandler(
     IConversationRepository conversations,
     IEnumerable<IChannelAdapter> adapters,
     TimeProvider clock,
-    ILogger<SendReplyJobHandler> logger) : IJobHandler
+    ILogger<SendReplyJobHandler> logger) : JobHandler<SendReplyPayload>
 {
     internal const string WindowClosedError = "The messaging window closed before the message was sent.";
 
     private readonly Dictionary<ChannelType, IChannelAdapter> _adapters = adapters.ToDictionary(a => a.Channel);
 
-    public string JobType => JobTypes.SendReply;
+    public override string JobType => JobTypes.SendReply;
 
-    public TimeSpan Timeout => TimeSpan.FromSeconds(60);
+    public override TimeSpan Timeout => TimeSpan.FromSeconds(60);
 
-    public async Task HandleAsync(Job job, CancellationToken cancellationToken)
+    protected override async Task HandleAsync(SendReplyPayload payload, Job job, CancellationToken cancellationToken)
     {
-        var payload = JobQueue.ReadPayload<SendReplyPayload>(job);
         var message = await messages.GetAsync(payload.MessageId, cancellationToken)
                       ?? throw new InvalidOperationException($"Message {payload.MessageId} not found");
-        Activity.Current?.SetTag("supporthub.conversation_id", message.ConversationId);
-        Activity.Current?.SetTag("supporthub.message_id", message.Id);
-        Activity.Current?.SetTag("supporthub.channel", message.Channel.ToString());
-        using var scope = logger.BeginScope(new Dictionary<string, object>
-        {
-            ["ConversationId"] = message.ConversationId,
-            ["MessageId"] = message.Id,
-            ["Channel"] = message.Channel.ToString()
-        });
+        using var scope = BeginMessageScope(logger, message);
         if (message.DeliveryStatus == DeliveryStatus.Sent)
         {
             return;
@@ -64,9 +54,8 @@ internal sealed class SendReplyJobHandler(
             message.Id, message.Channel.ToString(), message.ConversationId, job.Attempts);
     }
 
-    public async Task OnDeadAsync(Job job, string error, CancellationToken cancellationToken)
+    protected override async Task OnDeadAsync(SendReplyPayload payload, string error, CancellationToken cancellationToken)
     {
-        var payload = JobQueue.ReadPayload<SendReplyPayload>(job);
         logger.LogError("Reply {MessageId} could not be delivered: {Error}", payload.MessageId, error);
         await messages.MarkFailedAsync(payload.MessageId, error, cancellationToken);
     }

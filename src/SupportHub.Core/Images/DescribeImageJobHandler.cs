@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
@@ -25,7 +24,7 @@ internal sealed class DescribeImageJobHandler(
     IOptions<ImageOptions> imageOptions,
     IOptions<AnthropicOptions> anthropicOptions,
     TimeProvider clock,
-    ILogger<DescribeImageJobHandler> logger) : IJobHandler
+    ILogger<DescribeImageJobHandler> logger) : JobHandler<DescribeImagePayload>
 {
     internal const int MaxAttempts = 3;
 
@@ -37,85 +36,37 @@ internal sealed class DescribeImageJobHandler(
 
     private readonly Dictionary<ChannelType, IMediaDownloader> _downloaders = downloaders.ToDictionary(d => d.Channel);
 
-    public string JobType => JobTypes.DescribeImage;
+    public override string JobType => JobTypes.DescribeImage;
 
-    public TimeSpan Timeout => TimeSpan.FromSeconds(60);
+    public override TimeSpan Timeout => TimeSpan.FromSeconds(60);
 
-    public async Task HandleAsync(Job job, CancellationToken cancellationToken)
+    protected override async Task HandleAsync(DescribeImagePayload payload, Job job, CancellationToken cancellationToken)
     {
-        var payload = JobQueue.ReadPayload<DescribeImagePayload>(job);
-        var message = await messages.GetAsync(payload.MessageId, cancellationToken);
-        if (message is null || payload.AttachmentIndex < 0 || payload.AttachmentIndex >= message.Attachments.Count)
+        if (await FindAsync(payload, cancellationToken) is not { } found)
         {
             logger.LogWarning("Image {AttachmentIndex} of message {MessageId} no longer exists", payload.AttachmentIndex, payload.MessageId);
             return;
         }
+        var (message, attachment) = found;
+        using var scope = BeginMessageScope(logger, message);
 
-        Activity.Current?.SetTag("supporthub.conversation_id", message.ConversationId);
-        Activity.Current?.SetTag("supporthub.message_id", message.Id);
-        using var scope = logger.BeginScope(new Dictionary<string, object>
-        {
-            ["ConversationId"] = message.ConversationId,
-            ["MessageId"] = message.Id,
-            ["Channel"] = message.Channel.ToString()
-        });
-
-        var attachment = message.Attachments[payload.AttachmentIndex];
+        // IMG-017: a duplicate job, or a retry after the result was saved.
         if (attachment.DescribeStatus != ImageDescribeStatus.Pending)
         {
-            // IMG-017: a duplicate job, or a retry after the result was saved.
             return;
         }
 
-        var settings = imageOptions.Value;
-        if (!_downloaders.TryGetValue(message.Channel, out var downloader))
-        {
-            await SkipAsync(message, payload.AttachmentIndex, attachment, $"{message.Channel} attachments can't be downloaded", cancellationToken);
-            return;
-        }
-
-        MediaContent media;
-        try
-        {
-            media = await downloader.DownloadAsync(attachment, settings.MaxDownloadBytes, cancellationToken);
-        }
-        catch (MediaTooLargeException ex)
-        {
-            await SkipAsync(message, payload.AttachmentIndex, attachment, ex.Message, cancellationToken);
-            return;
-        }
-
-        var prepared = ImagePreparer.Prepare(media.Bytes, settings.MaxLongEdge);
+        var index = payload.AttachmentIndex;
+        var prepared = await DownloadAndPrepareAsync(message, index, attachment, cancellationToken);
         if (prepared is null)
         {
-            await SkipAsync(message, payload.AttachmentIndex, attachment, "The file is not an image that can be read", cancellationToken);
             return;
         }
 
-        // IMG-041: store first, so the operator can open the image even if the description fails.
-        if (settings.StoreForOperators && !attachment.HasImage)
-        {
-            var now = clock.GetUtcNow().UtcDateTime;
-            await images.SaveAsync(message.Id, payload.AttachmentIndex, new StoredImage(prepared.MimeType, prepared.Bytes),
-                now, now.AddDays(settings.RetentionDays), cancellationToken);
-            attachment = attachment with { HasImage = true };
-            await messages.SetAttachmentAsync(message.Id, payload.AttachmentIndex, attachment, cancellationToken);
-        }
+        attachment = await StoreForOperatorsAsync(message.Id, index, attachment, prepared, cancellationToken);
+        var description = await DescribeAsync(message, prepared, cancellationToken);
 
-        var customerTexts = await CustomerTextsAsync(message, cancellationToken);
-        var ai = anthropicOptions.Value;
-        var result = await claude.CompleteJsonAsync(
-            "image_describe",
-            ai.ResolvedVisionModel,
-            ImagePrompts.System,
-            ImagePrompts.UserContent(prepared.Bytes, prepared.MimeType, customerTexts),
-            ImagePrompts.Schema,
-            MaxTokens,
-            ai.ResolvedVisionModelEffort,
-            cancellationToken);
-
-        var description = ImagePrompts.Read(result.Output);
-        await messages.SetAttachmentAsync(message.Id, payload.AttachmentIndex, attachment with
+        await messages.SetAttachmentAsync(message.Id, index, attachment with
         {
             DescribeStatus = ImageDescribeStatus.Done,
             Description = description.Description,
@@ -127,31 +78,104 @@ internal sealed class DescribeImageJobHandler(
         }, cancellationToken);
 
         logger.LogInformation("Image {AttachmentIndex} of message {MessageId} described as {ImageKind} ({Width}×{Height})",
-            payload.AttachmentIndex, message.Id, description.Kind, prepared.Width, prepared.Height);
+            index, message.Id, description.Kind, prepared.Width, prepared.Height);
     }
 
     /// <summary>IMG-016: after the last attempt the image is marked failed; drafts then show <c>[photo]</c>.</summary>
-    public async Task OnDeadAsync(Job job, string error, CancellationToken cancellationToken)
+    protected override async Task OnDeadAsync(DescribeImagePayload payload, string error, CancellationToken cancellationToken)
     {
-        var payload = JobQueue.ReadPayload<DescribeImagePayload>(job);
-        var message = await messages.GetAsync(payload.MessageId, cancellationToken);
-        if (message is null || payload.AttachmentIndex >= message.Attachments.Count)
+        if (await FindAsync(payload, cancellationToken) is not { } found
+            || found.Attachment.DescribeStatus != ImageDescribeStatus.Pending)
         {
             return;
         }
-        var attachment = message.Attachments[payload.AttachmentIndex];
-        if (attachment.DescribeStatus == ImageDescribeStatus.Pending)
-        {
-            logger.LogError("Image {AttachmentIndex} of message {MessageId} could not be described: {Error}", payload.AttachmentIndex, message.Id, error);
-            await messages.SetAttachmentAsync(message.Id, payload.AttachmentIndex,
-                attachment with { DescribeStatus = ImageDescribeStatus.Failed, DescribeError = error }, cancellationToken);
-        }
+        logger.LogError("Image {AttachmentIndex} of message {MessageId} could not be described: {Error}", payload.AttachmentIndex, payload.MessageId, error);
+        await messages.SetAttachmentAsync(payload.MessageId, payload.AttachmentIndex,
+            found.Attachment with { DescribeStatus = ImageDescribeStatus.Failed, DescribeError = error }, cancellationToken);
     }
 
-    private async Task SkipAsync(Message message, int index, Attachment attachment, string reason, CancellationToken cancellationToken)
+    /// <summary>The message and the attachment the job is for, or null when either is gone.</summary>
+    private async Task<(Message Message, Attachment Attachment)?> FindAsync(DescribeImagePayload payload, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Image {AttachmentIndex} of message {MessageId} skipped: {Reason}", index, message.Id, reason);
-        await messages.SetAttachmentAsync(message.Id, index,
+        var message = await messages.GetAsync(payload.MessageId, cancellationToken);
+        return message is not null && payload.AttachmentIndex >= 0 && payload.AttachmentIndex < message.Attachments.Count
+            ? (message, message.Attachments[payload.AttachmentIndex])
+            : null;
+    }
+
+    /// <summary>
+    /// Downloads and shrinks the image (IMG-010..012). Returns null, with the attachment marked skipped, when the channel
+    /// can't download files, the file is too large, or it isn't a readable image.
+    /// </summary>
+    private async Task<PreparedImage?> DownloadAndPrepareAsync(Message message, int index, Attachment attachment, CancellationToken cancellationToken)
+    {
+        var settings = imageOptions.Value;
+        if (!_downloaders.TryGetValue(message.Channel, out var downloader))
+        {
+            await SkipAsync(message.Id, index, attachment, $"{message.Channel} attachments can't be downloaded", cancellationToken);
+            return null;
+        }
+
+        MediaContent media;
+        try
+        {
+            media = await downloader.DownloadAsync(attachment, settings.MaxDownloadBytes, cancellationToken);
+        }
+        catch (MediaTooLargeException ex)
+        {
+            await SkipAsync(message.Id, index, attachment, ex.Message, cancellationToken);
+            return null;
+        }
+
+        var prepared = ImagePreparer.Prepare(media.Bytes, settings.MaxLongEdge);
+        if (prepared is null)
+        {
+            await SkipAsync(message.Id, index, attachment, "The file is not an image that can be read", cancellationToken);
+        }
+        return prepared;
+    }
+
+    /// <summary>
+    /// IMG-040, IMG-041: keeps the prepared image for operators before Claude is called, so it can be opened even if the
+    /// description fails. Returns the attachment as saved.
+    /// </summary>
+    private async Task<Attachment> StoreForOperatorsAsync(string messageId, int index, Attachment attachment, PreparedImage prepared, CancellationToken cancellationToken)
+    {
+        var settings = imageOptions.Value;
+        if (!settings.StoreForOperators || attachment.HasImage)
+        {
+            return attachment;
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        await images.SaveAsync(messageId, index, new StoredImage(prepared.MimeType, prepared.Bytes),
+            now, now.AddDays(settings.RetentionDays), cancellationToken);
+        var stored = attachment with { HasImage = true };
+        await messages.SetAttachmentAsync(messageId, index, stored, cancellationToken);
+        return stored;
+    }
+
+    /// <summary>Asks Claude to describe the image in the light of the customer's recent text (IMG-013, IMG-014).</summary>
+    private async Task<ImageDescription> DescribeAsync(Message message, PreparedImage prepared, CancellationToken cancellationToken)
+    {
+        var customerTexts = await CustomerTextsAsync(message, cancellationToken);
+        var ai = anthropicOptions.Value;
+        var result = await claude.CompleteJsonAsync(
+            "image_describe",
+            ai.ResolvedVisionModel,
+            ImagePrompts.System,
+            ImagePrompts.UserContent(prepared.Bytes, prepared.MimeType, customerTexts),
+            ImagePrompts.Schema,
+            MaxTokens,
+            ai.ResolvedVisionModelEffort,
+            cancellationToken);
+        return ImagePrompts.Read(result.Output);
+    }
+
+    private async Task SkipAsync(string messageId, int index, Attachment attachment, string reason, CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Image {AttachmentIndex} of message {MessageId} skipped: {Reason}", index, messageId, reason);
+        await messages.SetAttachmentAsync(messageId, index,
             attachment with { DescribeStatus = ImageDescribeStatus.Skipped, DescribeError = reason }, cancellationToken);
     }
 
