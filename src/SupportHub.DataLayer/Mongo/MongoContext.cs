@@ -20,6 +20,7 @@ public sealed class MongoContext
         public const string SyncStates = "sync_state";
         public const string EmbeddingCache = "embedding_cache";
         public const string KnowledgeDocuments = "knowledge_documents";
+        public const string AttachmentImages = "attachment_images";
     }
 
     public MongoContext(IMongoClient client, IOptions<MongoOptions> options)
@@ -42,6 +43,7 @@ public sealed class MongoContext
     public IMongoCollection<SyncState> SyncStates => Database.GetCollection<SyncState>(Collections.SyncStates);
     public IMongoCollection<BsonDocument> EmbeddingCache => Database.GetCollection<BsonDocument>(Collections.EmbeddingCache);
     public IMongoCollection<KnowledgeDocument> KnowledgeDocuments => Database.GetCollection<KnowledgeDocument>(Collections.KnowledgeDocuments);
+    public IMongoCollection<BsonDocument> AttachmentImages => Database.GetCollection<BsonDocument>(Collections.AttachmentImages);
 
     /// <summary>Runs <paramref name="work"/> in a transaction; retries transient errors as the driver recommends.</summary>
     public async Task<T> InTransactionAsync<T>(Func<IClientSessionHandle, CancellationToken, Task<T>> work, CancellationToken cancellationToken)

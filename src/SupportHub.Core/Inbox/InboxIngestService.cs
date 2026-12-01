@@ -3,7 +3,10 @@ using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
 using SupportHub.Common.Extensions;
 using SupportHub.Common.Observability;
+using SupportHub.Core.Ai;
+using SupportHub.Core.Images;
 using SupportHub.Core.Integrations;
+using SupportHub.Core.Jobs;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Repositories;
 using SupportHub.DataLayer.Transactions;
@@ -17,11 +20,16 @@ public sealed class InboxIngestService(
     IConversationRepository conversations,
     IMessageRepository messages,
     IRawEventRepository rawEvents,
+    JobQueue jobs,
     IOptions<InboxOptions> options,
+    IOptions<ImageOptions> imageOptions,
+    IOptions<AnthropicOptions> anthropicOptions,
     TimeProvider clock,
     ILogger<InboxIngestService> logger)
 {
     private const int PreviewLength = 200;
+
+    private bool DescribeImages => imageOptions.Value.Enabled && anthropicOptions.Value.IsEnabled;
 
     /// <param name="rawJson">The channel payload as received (a JSON object), kept for debugging.</param>
     public async Task<IngestResult> IngestAsync(InboundMessage inbound, string rawJson, CancellationToken cancellationToken)
@@ -56,6 +64,9 @@ public sealed class InboxIngestService(
                     DraftTraceParent: Telemetry.CurrentTraceParent()), session, ct);
 
                 var rawEventId = await rawEvents.InsertAsync(inbound.Channel, rawJson, now, session, ct);
+                var (attachments, toDescribe) = DescribeImages
+                    ? ImageAttachments.MarkForDescription(inbound.Attachments, imageOptions.Value.MaxPerMessage)
+                    : ([.. inbound.Attachments], []);
                 var inserted = new Message
                 {
                     ConversationId = stored.Id,
@@ -65,13 +76,20 @@ public sealed class InboxIngestService(
                     AuthorType = AuthorType.Customer,
                     AuthorId = contact.Id,
                     Text = inbound.Text,
-                    Attachments = [.. inbound.Attachments],
+                    Attachments = attachments,
                     SentAt = inbound.SentAt,
                     CreatedAt = now,
                     DeliveryStatus = DeliveryStatus.Sent,
                     RawEventId = rawEventId
                 };
                 await messages.InsertAsync(inserted, session, ct);
+
+                // IMG-001: one job per image, in the same transaction as the message.
+                foreach (var index in toDescribe)
+                {
+                    await jobs.EnqueueAsync(JobTypes.DescribeImage, new DescribeImagePayload(inserted.Id, index), session, ct,
+                        DescribeImageJobHandler.MaxAttempts);
+                }
                 return (stored, inserted);
             }, cancellationToken);
         }

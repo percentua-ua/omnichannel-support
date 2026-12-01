@@ -1,9 +1,17 @@
-import { Paperclip } from "lucide-react";
+import { useState } from "react";
+import { ImageOff, Loader2, Paperclip } from "lucide-react";
 import type { Message } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const authorLabels = { Customer: "Customer", Operator: "Operator", Ai: "AI (approved)" } as const;
+
+type Attachment = Message["attachments"][number];
+
+/** IMG-042: the stored image of an attachment. */
+export function attachmentImageUrl(messageId: string, index: number) {
+  return `/api/messages/${messageId}/attachments/${index}/image`;
+}
 
 /** UI-011: customer on the left, support on the right, delivery status for outbound messages. */
 export function MessageBubble({ message }: { message: Message }) {
@@ -13,12 +21,9 @@ export function MessageBubble({ message }: { message: Message }) {
       <div className={cn("max-w-[75%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap", outbound ? "bg-primary text-primary-foreground" : "bg-muted")}>
         {message.text}
         {message.attachments.length > 0 && (
-          <ul className={cn("flex flex-wrap gap-2 text-xs opacity-80", message.text && "mt-1")}>
+          <ul className={cn("flex flex-col gap-2 text-xs", message.text && "mt-1")}>
             {message.attachments.map((a, i) => (
-              <li key={i} className="inline-flex items-center gap-1">
-                <Paperclip className="size-3" />
-                {a.fileName ?? a.type}
-              </li>
+              <AttachmentItem key={i} attachment={a} imageUrl={attachmentImageUrl(message.id, i)} />
             ))}
           </ul>
         )}
@@ -36,5 +41,47 @@ export function MessageBubble({ message }: { message: Message }) {
         <p className="max-w-[75%] text-xs text-destructive">{message.deliveryError}</p>
       )}
     </div>
+  );
+}
+
+/** IMG-030, IMG-043: the attachment chip, the image thumbnail while it is kept, and the description once it is ready. */
+function AttachmentItem({ attachment, imageUrl }: { attachment: Attachment; imageUrl: string }) {
+  const [expired, setExpired] = useState(false);
+  return (
+    <li className="flex flex-col gap-1">
+      <span className="inline-flex items-center gap-1 opacity-80" title={attachment.describeError ?? undefined}>
+        <Paperclip className="size-3" />
+        {attachment.fileName ?? attachment.type}
+        {attachment.describeStatus === "Pending" && (
+          <span className="inline-flex items-center gap-1">
+            <Loader2 className="size-3 animate-spin" />
+            describing…
+          </span>
+        )}
+      </span>
+      {attachment.hasImage &&
+        (expired ? (
+          <span className="inline-flex items-center gap-1 opacity-70">
+            <ImageOff className="size-3" />
+            Image expired
+          </span>
+        ) : (
+          <a href={imageUrl} target="_blank" rel="noreferrer" className="w-fit">
+            <img
+              src={imageUrl}
+              alt={attachment.description ?? attachment.type}
+              loading="lazy"
+              className="max-h-40 max-w-full rounded border object-contain"
+              onError={() => setExpired(true)}
+            />
+          </a>
+        ))}
+      {attachment.describeStatus === "Done" && attachment.description && (
+        <div className="max-w-prose rounded border-l-2 border-current/30 pl-2" data-testid="image-description">
+          <p className="italic">{attachment.description}</p>
+          {attachment.visibleText && <p className="mt-0.5 opacity-80">Text: “{attachment.visibleText}”</p>}
+        </div>
+      )}
+    </li>
   );
 }

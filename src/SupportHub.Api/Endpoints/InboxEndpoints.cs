@@ -61,6 +61,21 @@ internal static class InboxEndpoints
         conversations.MapPost("/{id:objectId}/drafts/regenerate", async Task<Results<Accepted, NotFound>> (string id, ReplyService replies, CancellationToken ct) =>
             await replies.RequestDraftAsync(id, ct) ? TypedResults.Accepted((string?)null) : TypedResults.NotFound());
 
+        // IMG-042: images kept for operators until they expire (Images:RetentionDays).
+        app.MapGet("/api/messages/{id:objectId}/attachments/{index:int}/image", async Task<Results<FileContentHttpResult, NotFound>> (
+                string id, int index, InboxQueries queries, HttpContext http, CancellationToken ct) =>
+            {
+                var image = await queries.GetAttachmentImageAsync(id, index, ct);
+                if (image is null)
+                {
+                    return TypedResults.NotFound();
+                }
+                http.Response.Headers.CacheControl = "private, max-age=3600";
+                return TypedResults.File(image.Bytes, image.MimeType);
+            })
+            .WithTags("Conversations")
+            .Produces<byte[]>(StatusCodes.Status200OK, "image/jpeg", "image/png");
+
         var drafts = app.MapGroup("/api/drafts").WithTags("Drafts");
 
         drafts.MapPost("/{id:objectId}/approve", async (string id, ApproveDraftRequest request, ReplyService replies, CancellationToken ct) =>

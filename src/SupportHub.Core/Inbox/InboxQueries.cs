@@ -9,8 +9,14 @@ public sealed class InboxQueries(
     IConversationRepository conversations,
     IMessageRepository messages,
     IDraftRepository drafts,
-    IContactRepository contacts)
+    IContactRepository contacts,
+    IAttachmentImageRepository images,
+    TimeProvider clock)
 {
+    /// <summary>IMG-042: the stored image of an attachment; null when there is none or it expired.</summary>
+    public Task<StoredImage?> GetAttachmentImageAsync(string messageId, int index, CancellationToken cancellationToken) =>
+        images.GetAsync(messageId, index, clock.GetUtcNow().UtcDateTime, cancellationToken);
+
     public Task<List<Conversation>> ListConversationsAsync(
         ConversationStatus? status, DateTime? before, int limit, CancellationToken cancellationToken) =>
         conversations.ListAsync(status, before, limit, cancellationToken);

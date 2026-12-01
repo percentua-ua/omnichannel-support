@@ -584,6 +584,7 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | `Instagram` | `AccessToken`, `AccountId`, `GraphHost` (`graph.facebook.com`; `graph.instagram.com` for Instagram-login tokens) | enabled when token and account id are set; webhook `/webhooks/instagram` |
 | `Viber` | `AuthToken`, `SenderName` (`Support`), `WebhookUrl` | enabled with a token; the webhook URL is registered at startup |
 | `Anthropic` | `ApiKey`, `Model` (`claude-sonnet-5-5`), `FastModel` (`claude-haiku-5-5`), `FastModelEffort` (`low`; empty for models without effort, e.g. `claude-haiku-4-5`), `MaxTokens` (8000, includes thinking) | drafts disabled without key |
+| `Images` | `Enabled` (true; needs `Anthropic:ApiKey`), `MaxPerMessage` (3), `MaxDownloadBytes` (20 MB), `MaxLongEdge` (1568), `DraftWait` (30 s), `StoreForOperators` (true), `RetentionDays` (7); `Anthropic:VisionModel` / `VisionModelEffort` (default: the fast model) | photo descriptions for drafts and operators, see `specs/capabilities/images` |
 | `Embeddings` | `Provider` (`Voyage`/`Ollama`) | which service embeds chunks and queries |
 | `Voyage` | `ApiKey`, `EmbeddingModel` (`voyage-3.5`), `Dimensions` (1024), `RerankModel` (`rerank-2.5`), `MinRelevance` (0.3) | with the Voyage provider, search is disabled without key; reranking always needs the key |
 | `Ollama` | `BaseUrl` (`http://localhost:11434/`), `EmbeddingModel` (`bge-m3`), `Dimensions` (1024), `BatchSize` (32) | used when `Embeddings:Provider` is `Ollama`; no key |

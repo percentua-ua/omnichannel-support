@@ -86,6 +86,11 @@ internal sealed class MongoIndexInitializer(
         await context.EmbeddingCache.Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(
             Builders<BsonDocument>.IndexKeys.Ascending("createdAt"),
             new CreateIndexOptions { Name = "ttl_createdAt", ExpireAfter = TimeSpan.FromDays(30) }), cancellationToken: ct);
+
+        // Each image carries its own expiry (IMG-040), so a retention change needs no index rebuild.
+        await context.AttachmentImages.Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(
+            Builders<BsonDocument>.IndexKeys.Ascending("expireAt"),
+            new CreateIndexOptions { Name = "ttl_expireAt", ExpireAfter = TimeSpan.Zero }), cancellationToken: ct);
     }
 
     private async Task CreateSearchIndexesAsync(CancellationToken ct)

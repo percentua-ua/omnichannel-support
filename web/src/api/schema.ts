@@ -109,6 +109,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/messages/{id}/attachments/{index}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    index: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -1134,6 +1180,22 @@ export interface components {
             externalFileId: null | string;
             mimeType: null | string;
             fileName: null | string;
+            describeStatus: null | components["schemas"]["ImageDescribeStatus"];
+            /** @description What the image shows, personal data masked (IMG-013). */
+            description: null | string;
+            /** @description `uk` or `en`. */
+            descriptionLanguage: null | string;
+            /** @description Text visible in the image, personal data masked. */
+            visibleText: null | string;
+            imageKind: null | string;
+            /** Format: date-time */
+            describedAt: null | string;
+            describeError: null | string;
+            /**
+             * @description The image can be fetched from `/api/messages/{id}/attachments/{index}/image` until it expires (IMG-042).
+             * @default false
+             */
+            hasImage: boolean;
         };
         /** @enum {unknown} */
         AuthorType: "Customer" | "Operator" | "Ai";
@@ -1218,6 +1280,8 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         IFormFileCollection: components["schemas"]["IFormFile"][];
+        /** @enum {unknown} */
+        ImageDescribeStatus: "Pending" | "Done" | "Skipped" | "Failed" | null;
         JobDto: {
             id: string;
             type: string;

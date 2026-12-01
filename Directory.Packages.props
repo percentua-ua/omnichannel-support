@@ -16,6 +16,8 @@
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.0" />
+    <PackageVersion Include="SkiaSharp" Version="4.157.1" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.1" />
     <PackageVersion Include="Telegram.Bot" Version="22.10.4" />
   </ItemGroup>
 

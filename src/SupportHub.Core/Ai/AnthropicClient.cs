@@ -32,7 +32,7 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
             ["model"] = model,
             ["max_tokens"] = maxTokens,
             ["system"] = system,
-            ["messages"] = new JsonArray(UserMessage(user))
+            ["messages"] = new JsonArray(UserMessage(JsonValue.Create(user)!))
         };
         if (!string.IsNullOrWhiteSpace(effort))
         {
@@ -64,9 +64,29 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
     /// <param name="operation">What the call is for (e.g. <c>draft</c>); recorded with its token usage.</param>
     /// <param name="cachedSystem">Static system prompt, marked for prompt caching.</param>
     /// <param name="schema">JSON schema within the structured-output limits (<c>additionalProperties: false</c>, no numeric constraints).</param>
-    public async Task<StructuredResult> CompleteJsonAsync(
-        string operation, string model, string cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken)
+    public Task<StructuredResult> CompleteJsonAsync(
+        string operation, string model, string cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken) =>
+        CompleteJsonAsync(operation, model, cachedSystem, JsonValue.Create(user)!, schema, maxTokens, effort: null, cancellationToken);
+
+    /// <summary>As above, with the user turn given as content blocks (for example an <c>image</c> block before a <c>text</c> block).</summary>
+    /// <param name="effort"><c>output_config.effort</c>; not sent when empty.</param>
+    public Task<StructuredResult> CompleteJsonAsync(
+        string operation, string model, string cachedSystem, JsonArray userContent, JsonObject schema, int maxTokens, string? effort,
+        CancellationToken cancellationToken) =>
+        CompleteJsonAsync(operation, model, cachedSystem, (JsonNode)userContent, schema, maxTokens, effort, cancellationToken);
+
+    private async Task<StructuredResult> CompleteJsonAsync(
+        string operation, string model, string cachedSystem, JsonNode userContent, JsonObject schema, int maxTokens, string? effort,
+        CancellationToken cancellationToken)
     {
+        var outputConfig = new JsonObject
+        {
+            ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = schema.DeepClone() }
+        };
+        if (!string.IsNullOrWhiteSpace(effort))
+        {
+            outputConfig["effort"] = effort;
+        }
         var request = new JsonObject
         {
             ["model"] = model,
@@ -77,11 +97,8 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
                 ["text"] = cachedSystem,
                 ["cache_control"] = new JsonObject { ["type"] = "ephemeral" }
             }),
-            ["messages"] = new JsonArray(UserMessage(user)),
-            ["output_config"] = new JsonObject
-            {
-                ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = schema.DeepClone() }
-            }
+            ["messages"] = new JsonArray(UserMessage(userContent.DeepClone())),
+            ["output_config"] = outputConfig
         };
 
         using var response = await SendAsync(operation, model, request, cancellationToken);
@@ -150,7 +167,8 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
         return (double)Math.Round(micro / 1_000_000m, 8);
     }
 
-    private static JsonObject UserMessage(string text) => new() { ["role"] = "user", ["content"] = text };
+    /// <param name="content">A string, or an array of content blocks.</param>
+    private static JsonObject UserMessage(JsonNode content) => new() { ["role"] = "user", ["content"] = content };
 
     private static TokenUsage ReadUsage(JsonElement root)
     {

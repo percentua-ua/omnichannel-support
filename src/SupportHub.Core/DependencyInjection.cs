@@ -6,6 +6,7 @@ using SupportHub.Common.Enums;
 using SupportHub.Common.Extensions;
 using SupportHub.Core.Ai;
 using SupportHub.Core.Http;
+using SupportHub.Core.Images;
 using SupportHub.Core.Inbox;
 using SupportHub.Core.Jobs;
 using SupportHub.Core.Knowledge;
@@ -61,6 +62,9 @@ public static class DependencyInjection
             .AddSlowApiResilienceHandler();
         services.AddSingleton<DraftService>();
         services.AddHostedService<DraftWorker>();
+
+        services.Configure<ImageOptions>(configuration.GetSection(ImageOptions.SectionName));
+        services.AddSingleton<IJobHandler, DescribeImageJobHandler>();
     }
 
     private static void AddKnowledge(IServiceCollection services, IConfiguration configuration)

@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddSingleton<ISyncStateRepository, SyncStateRepository>();
         services.AddSingleton<IEmbeddingCacheRepository, EmbeddingCacheRepository>();
         services.AddSingleton<IKnowledgeDocumentRepository, KnowledgeDocumentRepository>();
+        services.AddSingleton<IAttachmentImageRepository, AttachmentImageRepository>();
 
         return services;
     }

@@ -23,4 +23,7 @@ public interface IMessageRepository
     Task MarkSentAsync(string id, string externalId, DateTime sentAt, CancellationToken cancellationToken);
 
     Task MarkFailedAsync(string id, string error, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the attachment at <paramref name="index"/> (image description results, IMG-015).</summary>
+    Task SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken);
 }
