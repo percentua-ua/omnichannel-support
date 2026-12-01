@@ -15,7 +15,7 @@ LoadSectionsAsync ─► TextChunker ─► IEmbeddingClient (Voyage 64 / Ollama
 - One `KnowledgeSyncService` run handles all registered sources; each source has its own `sync_state` document.
 - `IEmbeddingClient` is resolved from `Embeddings:Provider`: `VoyageClient` (`POST /embeddings`) or `OllamaClient`
   (`POST /api/embed`, `truncate: true`, no query/document distinction). Both check the vector length (KNW-019).
-- The scheduler holds the `knowledge-sync-scheduler` lease and enqueues `knowledge_sync` jobs; the job worker runs them.
+- `knowledge_sync` jobs are queued at startup (one instance, via the `knowledge-sync-startup` lock), by uploads and deletes, by `POST /api/knowledge/sync`, and daily by the `knowledge-sync-cron` container calling that endpoint; the job worker runs them.
 
 ## Search pipeline
 

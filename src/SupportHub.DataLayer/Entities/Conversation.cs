@@ -24,8 +24,11 @@ public sealed class Conversation
     /// </summary>
     public string? DraftTraceParent { get; set; }
 
-    /// <summary>Lease held by the worker that is currently generating a draft.</summary>
+    /// <summary>Lock held by the worker that is currently generating a draft; expires on its own if that worker dies.</summary>
     public DateTime? DraftLockedUntil { get; set; }
+
+    /// <summary>The worker holding <see cref="DraftLockedUntil"/>; only it may renew or release the lock.</summary>
+    public string? DraftLockedBy { get; set; }
 
     public string? LastDraftError { get; set; }
     public DateTime CreatedAt { get; set; }

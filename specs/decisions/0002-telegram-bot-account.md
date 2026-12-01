@@ -1,6 +1,7 @@
 # 0002 — Telegram bot instead of a user account
 
-- Status: accepted (supersedes the initial "user account via MTProto" choice)
+- Status: accepted (supersedes the initial "user account via MTProto" choice); long polling superseded by
+  [0012](0012-telegram-webhook-only.md)
 - Date: 2026-11
 
 ## Context

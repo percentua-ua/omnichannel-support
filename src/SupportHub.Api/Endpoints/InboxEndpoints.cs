@@ -1,3 +1,4 @@
+using Mapster;
 using Microsoft.AspNetCore.Http.HttpResults;
 using SupportHub.Api.Mapping;
 using SupportHub.Common.Dtos;
@@ -20,7 +21,7 @@ internal static class InboxEndpoints
         {
             var items = await queries.ListConversationsAsync(status, before?.ToUniversalTime(), PageSize(limit), ct);
             var now = clock.GetUtcNow().UtcDateTime;
-            return TypedResults.Ok(items.Select(c => c.ToDto(now)));
+            return TypedResults.Ok(items.AdaptAt<List<ConversationDto>>(now));
         });
 
         conversations.MapGet("/{id:objectId}", async Task<Results<Ok<ConversationDetailsDto>, NotFound>> (
@@ -32,14 +33,14 @@ internal static class InboxEndpoints
                 return TypedResults.NotFound();
             }
             var contact = await queries.GetContactAsync(conversation.ContactId, ct);
-            return TypedResults.Ok(new ConversationDetailsDto(conversation.ToDto(clock.GetUtcNow().UtcDateTime), contact?.ToDto()));
+            return TypedResults.Ok(new ConversationDetailsDto(conversation.AdaptAt<ConversationDto>(clock.GetUtcNow().UtcDateTime), contact?.Adapt<ContactDto>()));
         });
 
         conversations.MapGet("/{id:objectId}/messages", async (string id, DateTime? before, int? limit, InboxQueries queries, CancellationToken ct) =>
-            TypedResults.Ok((await queries.ListMessagesAsync(id, before?.ToUniversalTime(), PageSize(limit), ct)).Select(m => m.ToDto()).ToList()));
+            TypedResults.Ok((await queries.ListMessagesAsync(id, before?.ToUniversalTime(), PageSize(limit), ct)).Adapt<List<MessageDto>>()));
 
         conversations.MapGet("/{id:objectId}/draft", async Task<Results<Ok<DraftDto>, NoContent>> (string id, InboxQueries queries, CancellationToken ct) =>
-            await queries.GetPendingDraftAsync(id, ct) is { } draft ? TypedResults.Ok(draft.ToDto()) : TypedResults.NoContent());
+            await queries.GetPendingDraftAsync(id, ct) is { } draft ? TypedResults.Ok(draft.Adapt<DraftDto>()) : TypedResults.NoContent());
 
         conversations.MapPost("/{id:objectId}/messages", async (string id, SendMessageRequest request, ReplyService replies, CancellationToken ct) =>
             (await replies.SendManualAsync(id, request.Text ?? "", ct)).ToHttp());
@@ -48,7 +49,7 @@ internal static class InboxEndpoints
             (await replies.SendTemplateAsync(id, request.Name ?? "", request.Language ?? "", request.Parameters ?? [], ct)).ToHttp());
 
         app.MapGet("/api/channels/whatsapp/templates", async (IMessageTemplateCatalog catalog, CancellationToken ct) =>
-                TypedResults.Ok((await catalog.GetApprovedAsync(ct)).Select(t => t.ToDto()).ToList()))
+                TypedResults.Ok((await catalog.GetApprovedAsync(ct)).Adapt<List<WhatsAppTemplateDto>>()))
             .WithTags("Channels");
 
         conversations.MapPost("/{id:objectId}/read", async Task<Results<NoContent, NotFound>> (string id, ReplyService replies, CancellationToken ct) =>

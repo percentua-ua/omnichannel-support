@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using MongoDB.Driver;
 using SupportHub.Common.Enums;
 using SupportHub.DataLayer.Entities;
@@ -31,13 +32,13 @@ internal sealed class MessageRepository(MongoContext context) : IMessageReposito
     public Task InsertAsync(Message message, IDbSession session, CancellationToken cancellationToken) =>
         context.Messages.InsertOneAsync(session.Handle(), message, cancellationToken: cancellationToken);
 
-    public Task<bool> HasOutboundAfterAsync(
-        string conversationId, DateTime createdAfter, IDbSession session, CancellationToken cancellationToken) =>
-        context.Messages
-            .Find(session.Handle(), x => x.ConversationId == conversationId
-                                         && x.Direction == MessageDirection.Outbound
-                                         && x.CreatedAt > createdAfter)
-            .AnyAsync(cancellationToken);
+    public Task<bool> HasMessagesAfterAsync(
+        string conversationId, DateTime createdAfter, IDbSession? session, CancellationToken cancellationToken)
+    {
+        Expression<Func<Message, bool>> filter = x => x.ConversationId == conversationId && x.CreatedAt > createdAfter;
+        var find = session.Handle() is { } handle ? context.Messages.Find(handle, filter) : context.Messages.Find(filter);
+        return find.AnyAsync(cancellationToken);
+    }
 
     public Task MarkSentAsync(string id, string externalId, DateTime sentAt, CancellationToken cancellationToken) =>
         context.Messages.UpdateOneAsync(

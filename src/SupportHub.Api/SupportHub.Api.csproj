@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <PackageReference Include="Elastic.Serilog.Sinks" />
+    <PackageReference Include="Mapster" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />

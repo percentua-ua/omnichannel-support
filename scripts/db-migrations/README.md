@@ -7,6 +7,7 @@ These are a temporary solution for dev data. Delete a script once nobody has a d
 | Script | Needed after | What it does |
 | --- | --- | --- |
 | `001-rename-agent-to-operator.js` | the human reviewer was renamed from *agent* to *operator* | `messages.authorType` `Agent` → `Operator`; `conversations.status` `WaitingAgent` → `WaitingOperator`. Without it the API fails to read older messages and conversations. |
+| `002-rename-superseded-to-obsolete.js` | the draft status `Superseded` was renamed to `Obsolete` | `drafts.status` `Superseded` → `Obsolete`. Without it the API fails to read older drafts. |
 
 ## Running a script
 

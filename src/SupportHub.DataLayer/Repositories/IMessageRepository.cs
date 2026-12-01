@@ -17,8 +17,8 @@ public interface IMessageRepository
     /// <summary>Sets <see cref="Message.Id"/> on <paramref name="message"/>.</summary>
     Task InsertAsync(Message message, IDbSession session, CancellationToken cancellationToken);
 
-    /// <summary>True when an outbound message was created in the conversation after <paramref name="createdAfter"/>.</summary>
-    Task<bool> HasOutboundAfterAsync(string conversationId, DateTime createdAfter, IDbSession session, CancellationToken cancellationToken);
+    /// <summary>True when any message, inbound or outbound, was created in the conversation after <paramref name="createdAfter"/>.</summary>
+    Task<bool> HasMessagesAfterAsync(string conversationId, DateTime createdAfter, IDbSession? session, CancellationToken cancellationToken);
 
     Task MarkSentAsync(string id, string externalId, DateTime sentAt, CancellationToken cancellationToken);
 

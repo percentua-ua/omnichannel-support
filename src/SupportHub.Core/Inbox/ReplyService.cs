@@ -47,7 +47,7 @@ public sealed class ReplyService(
 
         var message = await unitOfWork.InTransactionAsync(async (session, ct) =>
         {
-            await drafts.SupersedePendingAsync(conversationId, session, ct);
+            await drafts.MarkPendingObsoleteAsync(conversationId, session, ct);
             return await QueueOutboundAsync(session, conversation, text, AuthorType.Operator, draftId: null, template: null, ct);
         }, cancellationToken);
 
@@ -82,7 +82,7 @@ public sealed class ReplyService(
         var text = template.Render(parameters);
         var message = await unitOfWork.InTransactionAsync(async (session, ct) =>
         {
-            await drafts.SupersedePendingAsync(conversationId, session, ct);
+            await drafts.MarkPendingObsoleteAsync(conversationId, session, ct);
             return await QueueOutboundAsync(
                 session, conversation, text, AuthorType.Operator, draftId: null, new MessageTemplate(name, language, [.. parameters]), ct);
         }, cancellationToken);
@@ -124,7 +124,7 @@ public sealed class ReplyService(
                 return new ReplyResult(ReplyOutcome.NotPending);
             }
 
-            await drafts.SupersedePendingAsync(draft.ConversationId, session, ct);
+            await drafts.MarkPendingObsoleteAsync(draft.ConversationId, session, ct);
             var author = isEdited ? AuthorType.Operator : AuthorType.Ai;
             var message = await QueueOutboundAsync(session, conversation, text, author, draftId, template: null, ct);
             return new ReplyResult(ReplyOutcome.Queued, message);

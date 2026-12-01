@@ -32,12 +32,12 @@
 **Steps:** Split a 9002-character text with line breaks every 3000 characters.
 **Expected:** 3 parts, each ≤ 4096 characters, no text lost.
 
-### TC-CHN-005 — Webhook returns 404 when webhook mode is off
+### TC-CHN-005 — Webhook returns 404 when Telegram is not configured
 - **Refs:** CHN-016
 - **Level:** api · **Type:** security · **Priority:** medium
-- **Automation:** automated — `TelegramWebhookTests.Returns_404_when_webhook_mode_is_off`
+- **Automation:** automated — `TelegramWebhookTests.Returns_404_when_telegram_is_not_configured`
 
-**Steps:** Polling mode; POST to `/webhooks/telegram`.
+**Steps:** No `Telegram:BotToken`; POST to `/webhooks/telegram`.
 **Expected:** 404.
 
 ### TC-CHN-006 — Webhook rejects a missing or wrong secret
@@ -45,7 +45,7 @@
 - **Level:** api · **Type:** security · **Priority:** high
 - **Automation:** automated — `TelegramWebhookTests.Returns_401_for_missing_or_wrong_secret`
 
-**Steps:** Webhook mode; POST without the secret header, then with a wrong one.
+**Steps:** Bot configured; POST without the secret header, then with a wrong one.
 **Expected:** 401 both times.
 
 ### TC-CHN-007 — Webhook rejects an unparseable body
@@ -53,31 +53,27 @@
 - **Level:** api · **Type:** functional · **Priority:** medium
 - **Automation:** automated — `TelegramWebhookTests.Returns_400_for_unparseable_body`
 
-**Steps:** Webhook mode, correct secret, body `not json`.
+**Steps:** Bot configured, correct secret, body `not json`.
 **Expected:** 400.
 
 ### TC-CHN-008 — Real bot: message in, reply out
-- **Refs:** CHN-002, CHN-013
+- **Refs:** CHN-002, CHN-015
 - **Level:** manual · **Type:** smoke · **Priority:** high
 - **Automation:** manual
 
-**Steps:** Configure `Telegram:BotToken` (polling). Write to the bot from a phone. Approve or send a reply.
+**Steps:** Start the tunnel; configure `Telegram:BotToken`, `Telegram:WebhookUrl` (tunnel address + `/webhooks/telegram`) and `Telegram:WebhookSecret`; start the API. Write to the bot from a phone. Approve or send a reply.
 **Expected:** The conversation appears in the inbox; the reply arrives in Telegram; message status `Sent`.
 
-### TC-CHN-009 — Only one instance polls Telegram
-- **Refs:** CHN-014
-- **Level:** integration · **Type:** functional · **Priority:** medium
-- **Automation:** planned
+### ~~TC-CHN-009~~ — Only one instance polls Telegram
 
-**Steps:** Start two API instances in polling mode against the same database.
-**Expected:** Only the lease holder calls `getUpdates`; the other takes over after the holder stops.
+*Removed: Telegram long polling was dropped (ADR 0012).*
 
 ### TC-CHN-010 — Webhook is registered at startup
 - **Refs:** CHN-015
 - **Level:** manual · **Type:** functional · **Priority:** medium
 - **Automation:** manual
 
-**Steps:** Webhook mode with a public URL; start the app; call `getWebhookInfo` for the bot.
+**Steps:** Bot token, public URL (or tunnel) and secret configured; start the app; call `getWebhookInfo` for the bot.
 **Expected:** The URL is registered; updates arrive via `/webhooks/telegram`.
 
 ### TC-CHN-011 — Simulator endpoint is absent when disabled

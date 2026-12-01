@@ -64,7 +64,7 @@ describe("draft review", () => {
       "GET /api/conversations/:id/draft": () => (handled ? { status: 204 } : { body: draft() }),
       "POST /api/drafts/:id/approve": () => {
         handled = true;
-        return { status: 409, body: { title: "Conflict", detail: "The draft was already reviewed or superseded." } };
+        return { status: 409, body: { title: "Conflict", detail: "The draft was already reviewed or is obsolete." } };
       },
     });
     renderWithApi(<DraftPanel conversation={conversation} />, backend);

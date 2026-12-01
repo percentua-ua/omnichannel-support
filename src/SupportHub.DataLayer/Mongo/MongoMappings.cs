@@ -35,6 +35,7 @@ internal static class MongoMappings
             MapWithObjectId<Message>(x => x.Id);
             MapWithObjectId<Draft>(x => x.Id);
             MapWithObjectId<Job>(x => x.Id);
+            MapWithObjectId<KnowledgeDocument>(x => x.Id);
 
             _registered = true;
         }

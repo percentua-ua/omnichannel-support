@@ -42,13 +42,13 @@ Integration cases here use fake Claude and Voyage HTTP handlers so they are dete
 **Steps:** Empty knowledge base; fake Claude returns `needs_human: false`.
 **Expected:** Draft has `needsHuman: true`.
 
-### TC-DRF-006 — Draft is superseded when an operator replied meanwhile
+### TC-DRF-006 — Draft is obsolete when an operator replied meanwhile
 - **Refs:** DRF-008
 - **Level:** integration · **Type:** functional · **Priority:** medium
 - **Automation:** planned
 
 **Steps:** Operator sends a reply while the fake Claude call is in progress.
-**Expected:** The new draft is stored as `Superseded`; no pending draft remains.
+**Expected:** The new draft is stored as `Obsolete`; no pending draft remains.
 
 ### TC-DRF-007 — Generation failure is recorded
 - **Refs:** DRF-009
@@ -56,7 +56,7 @@ Integration cases here use fake Claude and Voyage HTTP handlers so they are dete
 - **Automation:** planned
 
 **Steps:** Fake Claude returns 500 for every attempt.
-**Expected:** `lastDraftError` set; lease released; no draft.
+**Expected:** `lastDraftError` set; lock released; no draft.
 
 ### TC-DRF-008 — Drafts are disabled without an API key
 - **Refs:** DRF-010

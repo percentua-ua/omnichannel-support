@@ -93,3 +93,11 @@ delivery error; the conversation is marked read; the simulator form only shows w
 
 **Steps:** WhatsApp conversation whose last customer message is older than 24 hours; send an approved template from the inbox.
 **Expected:** The template-only notice is shown; the customer receives the template; message status `Sent`.
+
+### TC-UI-012 — Upload, view and delete knowledge files
+- **Refs:** UI-032
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `web/src/features/knowledge/KnowledgePage.test.tsx`
+
+**Steps:** Open Knowledge; upload a `.md` file; view an uploaded file; delete it and confirm.
+**Expected:** The upload is sent as `files`; the file's Markdown is shown; the delete request is sent and the list refreshes.

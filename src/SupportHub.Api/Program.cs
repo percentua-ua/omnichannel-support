@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using SupportHub.Api.Endpoints;
+using SupportHub.Api.Mapping;
 using SupportHub.Api.Observability;
 using SupportHub.Api.Realtime;
 using SupportHub.Common.Dtos;
@@ -11,6 +12,8 @@ using SupportHub.DataLayer;
 using SupportHub.Integrations;
 
 var builder = WebApplication.CreateBuilder(args);
+
+DtoMapping.Configure();
 
 builder.AddSupportHubObservability();
 builder.Services

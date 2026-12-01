@@ -29,7 +29,7 @@ internal sealed class ConversationRepository(MongoContext context) : IConversati
             .ToListAsync(cancellationToken);
     }
 
-    public Task<Conversation> UpsertForInboundAsync(InboundActivity activity, IDbSession session, CancellationToken cancellationToken)
+    public async Task<Conversation> UpsertForInboundAsync(InboundActivity activity, IDbSession session, CancellationToken cancellationToken)
     {
         var filter = Builders<Conversation>.Filter.Eq(x => x.Channel, activity.Channel)
                      & Builders<Conversation>.Filter.Eq(x => x.ExternalChatId, activity.ExternalChatId);
@@ -40,16 +40,31 @@ internal sealed class ConversationRepository(MongoContext context) : IConversati
             .Set(x => x.Status, ConversationStatus.WaitingOperator)
             .Max(x => x.LastMessageAt, activity.SentAt)
             .Max(x => x.LastInboundAt, activity.SentAt)
-            .Set(x => x.LastMessagePreview, activity.Preview)
             .Inc(x => x.UnreadCount, 1)
             .Set(x => x.DraftDueAt, activity.DraftDueAt)
             .Set(x => x.DraftTraceParent, activity.DraftTraceParent);
 
-        return context.Conversations.FindOneAndUpdateAsync(session.Handle(), filter, update, new FindOneAndUpdateOptions<Conversation>
+        var conversation = await context.Conversations.FindOneAndUpdateAsync(session.Handle(), filter, update, new FindOneAndUpdateOptions<Conversation>
         {
             IsUpsert = true,
             ReturnDocument = ReturnDocument.After
         }, cancellationToken);
+
+        // The preview shows the newest message: a message that arrives late (concurrent webhooks, redelivery) must not
+        // replace the preview of a newer one. lastMessageAt was just raised to max(existing, sentAt), so it equals
+        // sentAt exactly when this message is the newest; the database compares both at its own millisecond precision.
+        var preview = await context.Conversations.UpdateOneAsync(
+            session.Handle(),
+            Builders<Conversation>.Filter.Eq(x => x.Id, conversation.Id)
+            & Builders<Conversation>.Filter.Lte(x => x.LastMessageAt, activity.SentAt),
+            Builders<Conversation>.Update.Set(x => x.LastMessagePreview, activity.Preview),
+            cancellationToken: cancellationToken);
+        if (preview.ModifiedCount == 1)
+        {
+            conversation.LastMessagePreview = activity.Preview;
+        }
+
+        return conversation;
     }
 
     public Task RecordOutboundAsync(string id, DateTime at, string preview, IDbSession session, CancellationToken cancellationToken) =>
@@ -64,7 +79,7 @@ internal sealed class ConversationRepository(MongoContext context) : IConversati
                 .Set(x => x.DraftDueAt, null),
             cancellationToken: cancellationToken);
 
-    public Task<Conversation?> ClaimDueDraftAsync(DateTime now, TimeSpan lease, CancellationToken cancellationToken)
+    public Task<Conversation?> ClaimDueDraftAsync(DateTime now, TimeSpan lockDuration, string owner, CancellationToken cancellationToken)
     {
         var filter = Builders<Conversation>.Filter.Lte(x => x.DraftDueAt, now)
                      & Builders<Conversation>.Filter.Or(
@@ -74,7 +89,8 @@ internal sealed class ConversationRepository(MongoContext context) : IConversati
         // message overwrites it.
         var update = Builders<Conversation>.Update
             .Set(x => x.DraftDueAt, null)
-            .Set(x => x.DraftLockedUntil, now.Add(lease));
+            .Set(x => x.DraftLockedUntil, now.Add(lockDuration))
+            .Set(x => x.DraftLockedBy, owner);
 
         return context.Conversations.FindOneAndUpdateAsync<Conversation?>(filter, update, new FindOneAndUpdateOptions<Conversation, Conversation?>
         {
@@ -83,11 +99,23 @@ internal sealed class ConversationRepository(MongoContext context) : IConversati
         }, cancellationToken);
     }
 
-    public Task ReleaseDraftLockAsync(string id, string? error, CancellationToken cancellationToken) =>
+    public async Task<bool> RenewDraftLockAsync(
+        string id, string owner, DateTime lockedUntil, CancellationToken cancellationToken, IDbSession? session = null)
+    {
+        var filter = Builders<Conversation>.Filter.Where(x => x.Id == id && x.DraftLockedBy == owner);
+        var update = Builders<Conversation>.Update.Set(x => x.DraftLockedUntil, lockedUntil);
+        var result = session.Handle() is { } handle
+            ? await context.Conversations.UpdateOneAsync(handle, filter, update, cancellationToken: cancellationToken)
+            : await context.Conversations.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
+        return result.MatchedCount == 1;
+    }
+
+    public Task ReleaseDraftLockAsync(string id, string owner, string? error, CancellationToken cancellationToken) =>
         context.Conversations.UpdateOneAsync(
-            x => x.Id == id,
+            x => x.Id == id && x.DraftLockedBy == owner,
             Builders<Conversation>.Update
                 .Set(x => x.DraftLockedUntil, null)
+                .Set(x => x.DraftLockedBy, null)
                 .Set(x => x.LastDraftError, error),
             cancellationToken: cancellationToken);
 

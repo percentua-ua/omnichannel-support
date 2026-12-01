@@ -9,12 +9,11 @@ public sealed class TelegramWebhookTests
     private const string Secret = "test-secret";
     private static readonly Uri Webhook = new("/webhooks/telegram", UriKind.Relative);
 
-    private static ApiFactory Factory(string mode) => new()
+    private static ApiFactory Factory(bool configured = true) => new()
     {
         Settings = new Dictionary<string, string?>
         {
-            ["Telegram:BotToken"] = "123456:TEST-TOKEN",
-            ["Telegram:Mode"] = mode,
+            ["Telegram:BotToken"] = configured ? "123456:TEST-TOKEN" : "",
             ["Telegram:WebhookSecret"] = Secret
         }
     };
@@ -35,9 +34,9 @@ public sealed class TelegramWebhookTests
     }
 
     [Fact]
-    public async Task Returns_404_when_webhook_mode_is_off()
+    public async Task Returns_404_when_telegram_is_not_configured()
     {
-        await using var factory = Factory("Polling");
+        await using var factory = Factory(configured: false);
 
         Assert.Equal(HttpStatusCode.NotFound, await PostAsync(factory, "{}", Secret));
     }
@@ -47,7 +46,7 @@ public sealed class TelegramWebhookTests
     [InlineData("wrong-secret")]
     public async Task Returns_401_for_missing_or_wrong_secret(string? secret)
     {
-        await using var factory = Factory("Webhook");
+        await using var factory = Factory();
 
         Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(factory, "{}", secret));
     }
@@ -55,7 +54,7 @@ public sealed class TelegramWebhookTests
     [Fact]
     public async Task Returns_400_for_unparseable_body()
     {
-        await using var factory = Factory("Webhook");
+        await using var factory = Factory();
 
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(factory, "not json", Secret));
     }

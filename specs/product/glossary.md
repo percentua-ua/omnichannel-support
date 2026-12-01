@@ -11,4 +11,4 @@
 | Knowledge source | Where the truth lives: Markdown folder or Confluence space |
 | Chunk | Indexed piece of a knowledge document with its embedding |
 | Job | Durable background task in the `jobs` collection |
-| Lease | Time-limited named lock in the `leases` collection |
+| Lock | Named lock with an expiry in the `locks` collection (formerly called lease); jobs and drafts use the same idea through their `lockedUntil` fields |

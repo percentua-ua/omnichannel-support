@@ -22,11 +22,11 @@ internal sealed class DraftRepository(MongoContext context) : IDraftRepository
     public Task InsertAsync(Draft draft, IDbSession session, CancellationToken cancellationToken) =>
         context.Drafts.InsertOneAsync(session.Handle(), draft, cancellationToken: cancellationToken);
 
-    public Task SupersedePendingAsync(string conversationId, IDbSession session, CancellationToken cancellationToken) =>
+    public Task MarkPendingObsoleteAsync(string conversationId, IDbSession session, CancellationToken cancellationToken) =>
         context.Drafts.UpdateManyAsync(
             session.Handle(),
             x => x.ConversationId == conversationId && x.Status == DraftStatus.Pending,
-            Builders<Draft>.Update.Set(x => x.Status, DraftStatus.Superseded),
+            Builders<Draft>.Update.Set(x => x.Status, DraftStatus.Obsolete),
             cancellationToken: cancellationToken);
 
     public async Task<bool> TryApproveAsync(

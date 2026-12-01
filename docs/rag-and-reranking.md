@@ -38,7 +38,7 @@ Before any customer writes, the knowledge base is cut into chunks, each chunk ge
 | Embeddings | Each chunk is embedded by the configured provider: **Ollama `bge-m3`** locally (what runs now, free) or **Voyage `voyage-3.5`** (paid API). Both give 1,024 numbers per chunk. | `Embeddings:Provider`, `Ollama:*`, `Voyage:*` |
 | Storage | MongoDB collection `knowledge_chunks`: text, title, heading path, link, embedding, source version, embedding model. Two search indexes: `knowledge_vector` (cosine similarity over the embedding) and `knowledge_text` (full-text over title and text). | `MongoIndexInitializer`, `SearchIndexes` |
 
-**Sync.** The sources are re-read at startup and then every `Knowledge:SyncInterval` (15 minutes by default, 2 minutes in Development), by one API instance at a time. Only documents whose version changed, or that were embedded with a different model, are re-chunked and re-embedded; documents that disappeared are deleted. Each run logs `Knowledge sync markdown: 9 documents, 0 re-indexed (0 chunks), 0 deleted`, which feeds the *Knowledge sync* dashboard. The *Knowledge* page in the admin UI has *Sync now* and *Full re-index*.
+**Sync.** The sources (Markdown folder, Confluence, uploaded files) are re-read at startup, after every upload or delete of a file, on demand, and daily by the `knowledge-sync-cron` container (03:00 in `KNOWLEDGE_SYNC_TZ`, UTC by default), by one API instance at a time. Only documents whose version changed, or that were embedded with a different model, are re-chunked and re-embedded; documents that disappeared are deleted. Each run logs `Knowledge sync markdown: 9 documents, 0 re-indexed (0 chunks), 0 deleted`, which feeds the *Knowledge sync* dashboard. The *Knowledge* page in the admin UI has *Sync now* and *Full re-index*.
 
 Changing the embedding model or its dimensions needs a full re-index and a rebuilt vector index, because old and new embeddings can't be compared.
 
@@ -98,7 +98,7 @@ The providers and models are configuration; the search sizes are constants in co
 | `Voyage:ApiKey` | not set | user secrets / `.env` | turns reranking on (and Voyage embeddings, if chosen) |
 | `Voyage:RerankModel` | `rerank-2.5` | appsettings | empty = no reranking even with a key |
 | `Voyage:MinRelevance` | 0.3 | appsettings | higher = fewer but surer sources, more *needs human*; lower = the opposite |
-| `Knowledge:SyncInterval` | 15 min (2 min in Development) | appsettings | how fast edits to the knowledge base reach drafts |
+| `KNOWLEDGE_SYNC_CRON`, `KNOWLEDGE_SYNC_TZ` | `0 3 * * *`, `UTC` | `.env` (docker-compose) | when Markdown folder and Confluence edits reach drafts without a manual sync |
 | `MarkdownKnowledge:Path` | `samples/perfume-shop/knowledge` | appsettings / `.env` mount | which folder is the knowledge base |
 | Chunk size / overlap | 2,400 / 300 characters | `TextChunker` | smaller = more precise hits, less context per hit |
 | Candidates per search, vector scan | 20, 200 | `KnowledgeSearchService` | more = better recall, slower |

@@ -55,7 +55,7 @@ Ids continue the `CHN` range (060–069).
 | Req | Code | Tests |
 | --- | --- | --- |
 | CHN-060 | `Core/Inbox/ReplyWindow.cs` | `ReplyWindowTests` |
-| CHN-061 | `Common/Dtos/ConversationDto.cs` (`ReplyWindow`), `Api/Mapping/DtoMappings.cs` | `ConversationDtoTests` |
+| CHN-061 | `Common/Dtos/ConversationDto.cs` (`ReplyWindow`), `Api/Mapping/DtoMappingRegister.cs` | `ConversationDtoTests` |
 | CHN-062 | `Core/Inbox/ReplyService.cs`, `Api/Endpoints/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
 | CHN-063 | `Core/Inbox/SendReplyJobHandler.cs` | `ChannelReplyTests.Reply_whose_window_closed_before_sending_fails_after_one_attempt` |
 | CHN-064 | `Core/Integrations/ChannelContracts.cs` (`PermanentDeliveryException`), `Core/Jobs/JobWorker.cs`, `JobQueue.FailAsync` | `ChannelReplyTests` |

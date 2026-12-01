@@ -4,7 +4,6 @@ namespace SupportHub.Common.Dtos;
 
 public sealed record SystemStatusDto(
     IReadOnlyList<ChannelType> Channels,
-    string? TelegramMode,
     AiStatusDto Ai,
     EmbeddingsStatusDto Embeddings,
     IReadOnlyList<string> KnowledgeSources);

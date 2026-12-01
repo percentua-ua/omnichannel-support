@@ -5,7 +5,8 @@ import { MemoryRouter } from "react-router";
 import { ApiProvider } from "@/api/ApiProvider";
 import { createApi, type ConversationDto, type Draft, type SystemStatus } from "@/api/client";
 
-type Reply = { status?: number; body?: unknown };
+/** `text` sends a plain body (e.g. a Markdown file) instead of JSON. */
+type Reply = { status?: number; body?: unknown; text?: string };
 type Handler = (request: { url: URL; params: Record<string, string>; body: unknown }) => Reply;
 export type Call = { method: string; path: string; search: URLSearchParams; body: unknown };
 
@@ -22,8 +23,7 @@ export function fakeBackend(routes: Record<string, Handler>) {
   const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
-    const text = await request.text();
-    const body: unknown = text ? JSON.parse(text) : undefined;
+    const body = await readBody(request);
     calls.push({ method: request.method, path: url.pathname, search: url.searchParams, body });
 
     for (const route of compiled) {
@@ -32,6 +32,9 @@ export function fakeBackend(routes: Record<string, Handler>) {
         const params = Object.fromEntries(route.names.map((n, i) => [n, match[i + 1]!]));
         const reply = route.handler({ url, params, body });
         const status = reply.status ?? 200;
+        if (reply.text !== undefined) {
+          return new Response(reply.text, { status, headers: { "Content-Type": "text/markdown; charset=utf-8" } });
+        }
         return status === 204 || reply.body === undefined
           ? new Response(null, { status })
           : new Response(JSON.stringify(reply.body), {
@@ -44,6 +47,18 @@ export function fakeBackend(routes: Record<string, Handler>) {
   };
 
   return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+
+/** JSON bodies are parsed; multipart bodies become `{ field: [file names] }`. */
+async function readBody(request: Request): Promise<unknown> {
+  if (request.headers.get("Content-Type")?.startsWith("multipart/form-data")) {
+    const form = await request.formData();
+    const fields: Record<string, string[]> = {};
+    form.forEach((value, key) => (fields[key] ??= []).push(typeof value === "string" ? value : value.name));
+    return fields;
+  }
+  const text = await request.text();
+  return text ? JSON.parse(text) : undefined;
 }
 
 export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeBackend>, path = "/") {
@@ -61,7 +76,6 @@ export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeB
 
 export const systemStatus = (overrides: Partial<SystemStatus> = {}): SystemStatus => ({
   channels: ["Telegram"],
-  telegramMode: "Polling",
   ai: { enabled: true, model: "claude-sonnet-5-5", fastModel: "claude-haiku-4-5" },
   embeddings: { enabled: true, model: "voyage-3.5" },
   knowledgeSources: ["markdown"],

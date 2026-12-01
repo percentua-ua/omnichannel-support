@@ -41,7 +41,7 @@ The draft's JSON schema (`DraftPrompts.DraftSchema`) has six required fields:
 | `reason` | string | Why a human is needed, or a short note for the operator |
 | `language` | string | ISO 639-1 code of the reply language |
 
-The call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the operator replied while Claude was working, the new draft is saved as superseded instead of pending.
+The call fails, and the draft job retries, when Claude stops at `max_tokens`, declines (`stop_reason: refusal`) or returns no JSON. If the operator replied or the customer wrote again while Claude was working, the new draft is saved as obsolete instead of pending.
 
 ## Rules and safety
 

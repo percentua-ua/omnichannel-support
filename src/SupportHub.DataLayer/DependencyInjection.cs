@@ -33,10 +33,11 @@ public static class DependencyInjection
         services.AddSingleton<IRawEventRepository, RawEventRepository>();
         services.AddSingleton<IDraftRepository, DraftRepository>();
         services.AddSingleton<IJobRepository, JobRepository>();
-        services.AddSingleton<ILeaseRepository, LeaseRepository>();
+        services.AddSingleton<ILockRepository, LockRepository>();
         services.AddSingleton<IKnowledgeChunkRepository, KnowledgeChunkRepository>();
         services.AddSingleton<ISyncStateRepository, SyncStateRepository>();
         services.AddSingleton<IEmbeddingCacheRepository, EmbeddingCacheRepository>();
+        services.AddSingleton<IKnowledgeDocumentRepository, KnowledgeDocumentRepository>();
 
         return services;
     }

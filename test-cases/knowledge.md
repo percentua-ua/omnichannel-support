@@ -80,13 +80,13 @@
 **Steps:** Sync one document with a fake Voyage that records requests.
 **Expected:** Inputs are `Title > Heading\n\ntext`, `input_type: document`, configured dimensions.
 
-### TC-KNW-011 — Only one sync at a time
+### TC-KNW-011 — At most one sync waits in the queue
 - **Refs:** KNW-015
 - **Level:** manual · **Type:** functional · **Priority:** medium
 - **Automation:** manual
 
-**Steps:** POST `/api/knowledge/sync` twice quickly.
-**Expected:** First 202, second 409; scheduled syncs run every `Knowledge:SyncInterval`.
+**Steps:** Stop the API's job worker from picking up jobs (or POST while a long full sync runs); POST `/api/knowledge/sync` twice quickly.
+**Expected:** First 202, second 409 "already queued"; with a sync running and none queued, a POST is accepted and runs after it.
 
 ### TC-KNW-012 — Rank fusion order
 - **Refs:** KNW-030
@@ -151,3 +151,43 @@
 
 **Steps:** Ollama running with `bge-m3`; `Embeddings:Provider = Ollama`, no `Voyage:ApiKey`; start the API, run a full sync, then `GET /api/knowledge/search?q=скільки коштує доставка`.
 **Expected:** Sync succeeds with `embeddingModel: bge-m3` on every chunk; the shipping document is among the results (fusion order, no rerank).
+
+### TC-KNW-020 — Daily sync from the cron container
+- **Refs:** KNW-015
+- **Level:** manual · **Type:** functional · **Priority:** medium
+- **Automation:** manual
+
+**Steps:** In `.env` set `KNOWLEDGE_SYNC_CRON=*/2 * * * *`; `docker compose up -d --build knowledge-sync-cron`; wait two minutes; `docker compose logs knowledge-sync-cron`.
+**Expected:** The log shows the schedule and then "knowledge sync queued" (or "already queued"); the Knowledge page shows a new run.
+
+### TC-KNW-021 — Upload validation
+- **Refs:** KNW-006
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `KnowledgeUploadRulesTests.Rejects_other_file_types`
+
+**Steps:** Validate `notes.txt`, a duplicate name, an empty file, a file over 1 MB and non-UTF-8 bytes.
+**Expected:** Each is rejected with a message naming the file; `shipping.md` and `Returns.MD` are accepted.
+
+### TC-KNW-022 — Upload of a non-Markdown file is rejected by the API
+- **Refs:** KNW-006
+- **Level:** api · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `KnowledgeDocumentTests.Upload_of_a_non_markdown_file_is_rejected`
+
+**Steps:** POST `/api/knowledge/documents` with `notes.txt` as `files`.
+**Expected:** 400 with "only .md files".
+
+### TC-KNW-023 — Upload replaces by name, delete removes
+- **Refs:** KNW-005, KNW-006
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** automated — `KnowledgeDocumentTests.Uploading_the_same_file_name_replaces_the_document_and_delete_removes_it`
+
+**Steps:** Upload `shipping.md` twice with different content; list; delete it.
+**Expected:** One document with the same id and the new title; the uploads source lists it with a content link; after delete the list is empty.
+
+### TC-KNW-024 — Uploaded file is searchable after upload
+- **Refs:** KNW-005, KNW-007
+- **Level:** manual · **Type:** smoke · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Upload a `.md` file with a unique fact on the Knowledge page; wait for the sync (Sync state `uploads`); test-search the fact; delete the file and search again.
+**Expected:** The fact is found with a link to the file; after delete and the queued sync it is gone.

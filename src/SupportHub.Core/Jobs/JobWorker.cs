@@ -13,7 +13,10 @@ internal sealed class JobWorker(
     ILogger<JobWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan LeaseMargin = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LockMargin = TimeSpan.FromSeconds(30);
+
+    /// <summary>Held only between claiming a job and looking up its handler, which sets the real lock.</summary>
+    private static readonly TimeSpan ClaimLock = TimeSpan.FromMinutes(1);
 
     private readonly Dictionary<string, IJobHandler> _handlers = handlers.ToDictionary(h => h.JobType);
     private readonly string _workerId = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
@@ -44,8 +47,7 @@ internal sealed class JobWorker(
     /// <returns>False when no job was due.</returns>
     internal async Task<bool> RunNextAsync(CancellationToken stoppingToken)
     {
-        var lease = _handlers.Values.Select(h => h.Timeout).DefaultIfEmpty(TimeSpan.FromMinutes(2)).Max() + LeaseMargin;
-        var job = await queue.ClaimNextAsync(_workerId, lease, stoppingToken);
+        var job = await queue.ClaimNextAsync(_workerId, ClaimLock, stoppingToken);
         if (job is null)
         {
             return false;
@@ -76,7 +78,15 @@ internal sealed class JobWorker(
         if (job.Attempts > job.MaxAttempts)
         {
             // Reclaimed after its worker crashed on the last attempt.
-            await FailAsync(job, handler, job.LastError ?? "Worker lease expired", stoppingToken);
+            await FailAsync(job, handler, job.LastError ?? "Worker lock expired", stoppingToken);
+            return;
+        }
+
+        // Each job type is locked for as long as its own handler may take (JOB-004): a crashed send_reply is retried
+        // after about 90 seconds, while a knowledge sync keeps its job for 30 minutes.
+        if (!await queue.SetLockAsync(job, handler.Timeout + LockMargin, stoppingToken))
+        {
+            logger.LogWarning("Job {JobId} ({JobType}) was taken over by another worker before it started", job.Id, job.Type);
             return;
         }
 

@@ -6,7 +6,7 @@ public interface IJobHandler
 {
     string JobType { get; }
 
-    /// <summary>Upper bound for one attempt; the job lease is sized from it.</summary>
+    /// <summary>Upper bound for one attempt; the job lock is sized from it.</summary>
     TimeSpan Timeout => TimeSpan.FromMinutes(2);
 
     Task HandleAsync(Job job, CancellationToken cancellationToken);

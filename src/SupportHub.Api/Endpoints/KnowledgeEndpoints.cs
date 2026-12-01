@@ -1,5 +1,6 @@
+using System.Text;
+using Mapster;
 using Microsoft.AspNetCore.Http.HttpResults;
-using SupportHub.Api.Mapping;
 using SupportHub.Common.Dtos;
 using SupportHub.Core.Knowledge;
 using SupportHub.DataLayer.Repositories;
@@ -16,7 +17,7 @@ internal static class KnowledgeEndpoints
         {
             var states = await syncStates.ListAsync(ct);
             var chunkCount = await chunks.EstimatedCountAsync(ct);
-            return TypedResults.Ok(new KnowledgeStatusDto(chunkCount, [.. states.Select(s => s.ToDto())]));
+            return TypedResults.Ok(new KnowledgeStatusDto(chunkCount, states.Adapt<List<SyncStateDto>>()));
         });
 
         knowledge.MapPost("/sync", async Task<Results<Accepted, ProblemHttpResult>> (
@@ -34,8 +35,10 @@ internal static class KnowledgeEndpoints
             }
             return await trigger.TriggerAsync(request.Full, ct)
                 ? TypedResults.Accepted((string?)null)
-                : TypedResults.Problem("A knowledge sync is already queued or running.", statusCode: StatusCodes.Status409Conflict);
+                : TypedResults.Problem("A knowledge sync is already queued.", statusCode: StatusCodes.Status409Conflict);
         });
+
+        MapDocuments(knowledge.MapGroup("/documents"));
 
         knowledge.MapGet("/search", async Task<Results<Ok<List<KnowledgeHitDto>>, ProblemHttpResult>> (
             string q, int? limit, KnowledgeSearchService search, CancellationToken ct) =>
@@ -43,7 +46,7 @@ internal static class KnowledgeEndpoints
             try
             {
                 var hits = await search.SearchAsync(q, Math.Clamp(limit ?? 5, 1, 20), ct);
-                return TypedResults.Ok(hits.Select(h => h.ToDto()).ToList());
+                return TypedResults.Ok(hits.Adapt<List<KnowledgeHitDto>>());
             }
             catch (SearchUnavailableException ex)
             {
@@ -52,5 +55,47 @@ internal static class KnowledgeEndpoints
         });
 
         return app;
+    }
+
+    /// <summary>KNW-005..007: Markdown files uploaded into the knowledge base.</summary>
+    private static void MapDocuments(RouteGroupBuilder documents)
+    {
+        documents.MapGet("/", async (KnowledgeDocumentService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListAsync(ct)).Adapt<List<KnowledgeDocumentDto>>()));
+
+        documents.MapPost("/", async Task<Results<Ok<List<KnowledgeDocumentDto>>, ProblemHttpResult>> (
+                IFormFileCollection files, KnowledgeDocumentService service, CancellationToken ct) =>
+            {
+                var uploads = new List<KnowledgeUpload>();
+                foreach (var file in files)
+                {
+                    if (file.Length > KnowledgeUploadRules.MaxFileBytes)
+                    {
+                        return TypedResults.Problem(
+                            $"'{file.FileName}' is larger than {KnowledgeUploadRules.MaxFileBytes / 1024} KB.", statusCode: StatusCodes.Status400BadRequest);
+                    }
+                    using var buffer = new MemoryStream((int)file.Length);
+                    await file.CopyToAsync(buffer, ct);
+                    uploads.Add(new KnowledgeUpload(file.FileName, buffer.ToArray()));
+                }
+
+                var result = await service.UploadAsync(uploads, ct);
+                return result.Error is null
+                    ? TypedResults.Ok(result.Documents.Adapt<List<KnowledgeDocumentDto>>())
+                    : TypedResults.Problem(result.Error, statusCode: StatusCodes.Status400BadRequest);
+            })
+            // A JSON API without cookies: antiforgery tokens would only get in the way of curl uploads.
+            .DisableAntiforgery()
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        documents.MapGet("/{id:objectId}/content", async Task<Results<FileContentHttpResult, NotFound>> (
+            string id, KnowledgeDocumentService service, CancellationToken ct) =>
+            await service.GetAsync(id, ct) is { } document
+                ? TypedResults.File(Encoding.UTF8.GetBytes(document.Content), "text/markdown; charset=utf-8")
+                : TypedResults.NotFound())
+            .Produces<string>(StatusCodes.Status200OK, "text/markdown");
+
+        documents.MapDelete("/{id:objectId}", async Task<Results<NoContent, NotFound>> (string id, KnowledgeDocumentService service, CancellationToken ct) =>
+            await service.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound());
     }
 }

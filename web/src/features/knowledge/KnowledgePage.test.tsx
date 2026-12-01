@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeBackend, renderWithApi } from "@/test/fakeApi";
 import { KnowledgePage } from "./KnowledgePage";
 
@@ -62,5 +62,45 @@ describe("knowledge page", () => {
     expect(screen.getByText("Orders › Refunds")).toBeInTheDocument();
     expect(screen.getByText("0.912")).toBeInTheDocument();
     expect(screen.getByText("Refunds take 5 days.")).toBeInTheDocument();
+  });
+
+  it("UI-032 uploads Markdown files, shows a file and deletes it after confirming", async () => {
+    let documents = [
+      { id: "k1", fileName: "shipping.md", title: "Shipping", sizeBytes: 2048, createdAt: "2026-12-01T09:00:00Z", updatedAt: "2026-12-01T09:00:00Z" },
+    ];
+    const backend = fakeBackend({
+      "GET /api/knowledge/status": () => ({ body: { chunkCount: 1, sources: [] } }),
+      "GET /api/knowledge/documents": () => ({ body: documents }),
+      "POST /api/knowledge/documents": () => {
+        const uploaded = { id: "k2", fileName: "returns.md", title: "Returns", sizeBytes: 100, createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z" };
+        documents = [...documents, uploaded];
+        return { body: [uploaded] };
+      },
+      "GET /api/knowledge/documents/:id/content": () => ({ text: "# Shipping\n\nWe ship in 2 days." }),
+      "DELETE /api/knowledge/documents/:id": ({ params }) => {
+        documents = documents.filter((d) => d.id !== params.id);
+        return { status: 204 };
+      },
+    });
+    renderWithApi(<KnowledgePage />, backend);
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("shipping.md")).toBeInTheDocument();
+    expect(screen.getByText("2.0 KB")).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText("Markdown files"), new File(["# Returns"], "returns.md", { type: "text/markdown" }));
+    expect(await screen.findByText("returns.md")).toBeInTheDocument();
+    // One multipart part under `files`. jsdom's File reaches Node's Request as a nameless blob, so the name isn't checked here.
+    expect(backend.calls.find((c) => c.method === "POST" && c.path === "/api/knowledge/documents")?.body).toEqual({
+      files: [expect.any(String)],
+    });
+
+    await user.click(screen.getByRole("button", { name: "View shipping.md" }));
+    expect(await screen.findByText(/We ship in 2 days\./)).toBeInTheDocument();
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: "Delete shipping.md" }));
+    await expect.poll(() => screen.queryByText("shipping.md")).toBeNull();
+    expect(backend.calls.some((c) => c.method === "DELETE" && c.path === "/api/knowledge/documents/k1")).toBe(true);
   });
 });

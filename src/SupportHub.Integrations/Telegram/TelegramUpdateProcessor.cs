@@ -5,7 +5,7 @@ using Telegram.Bot.Types;
 
 namespace SupportHub.Integrations.Telegram;
 
-/// <summary>Shared by the webhook endpoint and the long-polling loop.</summary>
+/// <summary>Stores the message of an update posted to the Telegram webhook.</summary>
 public sealed class TelegramUpdateProcessor(InboxIngestService ingest)
 {
     /// <returns>The update, or null when <paramref name="json"/> is not a valid update.</returns>
@@ -30,7 +30,4 @@ public sealed class TelegramUpdateProcessor(InboxIngestService ingest)
         }
         await ingest.IngestAsync(inbound, rawJson, cancellationToken);
     }
-
-    public Task ProcessAsync(Update update, CancellationToken cancellationToken) =>
-        ProcessAsync(update, JsonSerializer.Serialize(update, JsonBotAPI.Options), cancellationToken);
 }

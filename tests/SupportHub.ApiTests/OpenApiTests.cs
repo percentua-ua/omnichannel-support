@@ -8,6 +8,9 @@ public sealed class OpenApiTests : IClassFixture<ApiFactory>
 
     public OpenApiTests(ApiFactory factory) => _client = factory.CreateClient();
 
+    /// <summary>File downloads that may return something other than JSON.</summary>
+    private static readonly string[] FileMediaTypes = ["text/markdown"];
+
     [Fact]
     [Trait("Req", "API-005")]
     public async Task Every_get_endpoint_documents_its_json_response()
@@ -20,7 +23,8 @@ public sealed class OpenApiTests : IClassFixture<ApiFactory>
                            && path.Value.TryGetProperty("get", out var get)
                            && !(get.GetProperty("responses").TryGetProperty("200", out var ok)
                                 && ok.TryGetProperty("content", out var content)
-                                && content.TryGetProperty("application/json", out _)))
+                                && (content.TryGetProperty("application/json", out _)
+                                    || FileMediaTypes.Any(type => content.TryGetProperty(type, out _)))))
             .Select(path => path.Name);
 
         Assert.Empty(untyped);

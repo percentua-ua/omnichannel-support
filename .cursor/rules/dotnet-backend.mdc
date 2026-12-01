@@ -14,9 +14,9 @@ Dependency direction: `Api → Integrations → Core → DataLayer → Common`.
 - `SupportHub.DataLayer` — the only project that references MongoDB.Driver. `Entities/`, `Mongo/` (`MongoContext`, mappings, indexes, `InboxChangeFeed`), `Repositories/` (`I*Repository` + Mongo implementations), `Transactions/` (`IUnitOfWork`, `IDbSession`).
 - `SupportHub.Core` — business logic in feature folders (`Inbox/`, `Ai/`, `Knowledge/`, `Jobs/`) and the contracts integrations implement (`Integrations/`: `IChannelAdapter`, `IMessageTemplateCatalog`; `Knowledge/`: `IKnowledgeSource`). Never touches `MongoContext`: data goes through repositories.
 - `SupportHub.Integrations` — channels and knowledge sources (`Telegram/`, `WhatsApp/`, `Instagram/`, `Viber/`, `Meta/`, `Simulator/`, `Confluence/`, `Markdown/`); they implement Core contracts.
-- `SupportHub.Api` — minimal API endpoints (`Endpoints/*Endpoints.cs`, one `Map…` extension per area), SignalR, hosting. Entity → DTO mapping lives in `Mapping/DtoMappings.cs`; the API never returns entities.
+- `SupportHub.Api` — minimal API endpoints (`Endpoints/*Endpoints.cs`, one `Map…` extension per area), SignalR, hosting. Entity → DTO mapping uses Mapster: same-name members map on their own, custom rules live in `Mapping/DtoMappingRegister.cs` (compiled and validated at startup, so every DTO member needs a source). Map with `entity.Adapt<XDto>()`, or `AdaptAt<XDto>(now)` for conversations (reply window). The API never returns entities.
 - Registration lives in each project's `DependencyInjection.cs` (`AddDataLayer`, `AddCore`, `AddIntegrations`, composed in `Program.cs`); optional integrations register only when configured (NFR-005).
-- MongoDB is the only infrastructure (NFR-001): queues → `JobQueue` + `IJobHandler`, locks → `ILeaseRepository`. No Redis/RabbitMQ.
+- MongoDB is the only infrastructure (NFR-001): queues → `JobQueue` + `IJobHandler`, locks → `ILockRepository`. No Redis/RabbitMQ.
 
 ## Code style
 

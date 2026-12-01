@@ -47,9 +47,14 @@ public sealed class JobQueue(IJobRepository jobs, TimeProvider clock)
         JsonSerializer.Deserialize<TPayload>(job.Payload, PayloadJson)
         ?? throw new InvalidOperationException($"Job {job.Id} has an empty payload");
 
-    /// <summary>Claims the next due job, including running jobs whose worker lease expired (crashed worker).</summary>
-    public Task<Job?> ClaimNextAsync(string workerId, TimeSpan lease, CancellationToken cancellationToken) =>
-        jobs.ClaimNextAsync(workerId, clock.GetUtcNow().UtcDateTime, lease, cancellationToken);
+    /// <summary>Claims the next due job, including running jobs whose worker's lock expired (crashed worker).</summary>
+    public Task<Job?> ClaimNextAsync(string workerId, TimeSpan lockDuration, CancellationToken cancellationToken) =>
+        jobs.ClaimNextAsync(workerId, clock.GetUtcNow().UtcDateTime, lockDuration, cancellationToken);
+
+    /// <summary>Sets the job's lock to expire <paramref name="lockDuration"/> from now.</summary>
+    /// <returns>False when another worker owns the job now.</returns>
+    public Task<bool> SetLockAsync(Job job, TimeSpan lockDuration, CancellationToken cancellationToken) =>
+        jobs.SetLockAsync(job, clock.GetUtcNow().UtcDateTime.Add(lockDuration), cancellationToken);
 
     public Task CompleteAsync(Job job, CancellationToken cancellationToken) =>
         jobs.CompleteAsync(job, clock.GetUtcNow().UtcDateTime, cancellationToken);
@@ -73,8 +78,9 @@ public sealed class JobQueue(IJobRepository jobs, TimeProvider clock)
     public Task<bool> RetryDeadAsync(string jobId, CancellationToken cancellationToken) =>
         jobs.RetryDeadAsync(jobId, clock.GetUtcNow().UtcDateTime, cancellationToken);
 
-    public Task<bool> HasActiveAsync(string type, CancellationToken cancellationToken) =>
-        jobs.HasActiveAsync(type, cancellationToken);
+    /// <summary>True when a job of <paramref name="type"/> is waiting in the queue (not yet running).</summary>
+    public Task<bool> HasPendingAsync(string type, CancellationToken cancellationToken) =>
+        jobs.HasPendingAsync(type, cancellationToken);
 
     public Task<List<Job>> ListAsync(JobStatus? status, int limit, CancellationToken cancellationToken) =>
         jobs.ListAsync(status, limit, cancellationToken);

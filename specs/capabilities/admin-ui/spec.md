@@ -52,6 +52,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 
 - **UI-030** The knowledge page shall show chunk count and per-source sync state (last run, last success, counts, last error), with "Sync now" and "Full re-index" buttons.
 - **UI-031** It shall have a test search box showing results with title, heading path, score, text and link.
+- **UI-032** It shall list uploaded knowledge files (name, title, size, last upload) and let the operator upload one or more `.md` files, view a file's Markdown, download it, and delete it after confirming. Upload errors (KNW-006) are shown as returned by the API.
 
 ### Jobs
 
@@ -88,7 +89,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 | UI-014 | `web/src/features/inbox/ReplyWindowNotice.tsx`, `ReplyBox.tsx`, `DraftCard.tsx` | `ReplyWindow.test.tsx` |
 | UI-015 | `web/src/features/inbox/TemplatePicker.tsx` | `ReplyWindow.test.tsx` |
 | UI-020..023 | `web/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
-| UI-030, UI-031 | `web/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
+| UI-030..032 | `web/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
 | UI-040 | `web/src/features/jobs/JobsPage.tsx` | `JobsPage.test.tsx` |
 | UI-050 | `web/src/features/inbox/SimulatorForm.tsx` | `InboxPage.test.tsx` |
 | (all) | API types: `web/src/api/schema.ts` (`npm run gen:api`), client: `web/src/api/client.ts` | |

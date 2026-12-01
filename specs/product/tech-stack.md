@@ -7,7 +7,8 @@ Changing anything here needs a new decision record in `../decisions/`.
 | Backend | .NET 10, ASP.NET Core minimal APIs, SignalR, `BackgroundService` workers |
 | Database | MongoDB 8.3+ Community with `mongot` (vector + full-text search), replica set; dev: `mongodb/mongodb-atlas-local` (`docker-compose.yml`) |
 | Driver | MongoDB.Driver 3.x |
-| Telegram | Telegram.Bot 22.x, bot account, polling or webhook |
+| Mapping | Mapster 10 (entity → API DTO, `Api/Mapping/DtoMappingRegister.cs`) |
+| Telegram | Telegram.Bot 22.x, bot account, webhook only (ADR 0012) |
 | LLM | Anthropic Messages API: `claude-sonnet-5-5` drafts, `claude-haiku-4-5` query rewrite |
 | Embeddings / rerank | Voyage `voyage-3.5` (1024 dims), `rerank-2.5`; or local Ollama `bge-m3` (1024 dims) for embeddings ([0006](../decisions/0006-ollama-local-embeddings.md)) |
 | Knowledge sources | Markdown folder (git), Confluence Cloud REST v2 |

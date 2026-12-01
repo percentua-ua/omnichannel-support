@@ -11,6 +11,8 @@ export const queryKeys = {
   draft: (id: string) => ["draft", id] as const,
   whatsAppTemplates: ["whatsapp-templates"] as const,
   knowledge: ["knowledge"] as const,
+  knowledgeDocuments: ["knowledge-documents"] as const,
+  knowledgeDocument: (id: string) => ["knowledge-document", id] as const,
   jobs: ["jobs"] as const,
   jobList: (status?: JobStatus) => ["jobs", status ?? "all"] as const,
 };
@@ -135,6 +137,43 @@ export function useSyncKnowledge() {
     mutationFn: (full: boolean) => api.syncKnowledge(full),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.knowledge }),
   });
+}
+
+/** UI-032 */
+export function useKnowledgeDocuments() {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.knowledgeDocuments, queryFn: api.knowledgeDocuments });
+}
+
+export function useKnowledgeDocumentContent(documentId: string | undefined) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.knowledgeDocument(documentId ?? ""),
+    queryFn: () => api.knowledgeDocumentContent(documentId!),
+    enabled: documentId !== undefined,
+  });
+}
+
+/** Uploads and deletes change the documents and queue a sync (KNW-007), so both lists refresh. */
+function useKnowledgeDocumentMutation<TValue, TResult>(mutationFn: (value: TValue) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.knowledgeDocuments });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.knowledge });
+    },
+  });
+}
+
+export function useUploadKnowledgeDocuments() {
+  const api = useApi();
+  return useKnowledgeDocumentMutation((files: File[]) => api.uploadKnowledgeDocuments(files));
+}
+
+export function useDeleteKnowledgeDocument() {
+  const api = useApi();
+  return useKnowledgeDocumentMutation((documentId: string) => api.deleteKnowledgeDocument(documentId));
 }
 
 export function useKnowledgeSearch() {

@@ -13,7 +13,7 @@ internal sealed class JobRepository(MongoContext context) : IJobRepository
             ? context.Jobs.InsertOneAsync(handle, job, cancellationToken: cancellationToken)
             : context.Jobs.InsertOneAsync(job, cancellationToken: cancellationToken);
 
-    public Task<Job?> ClaimNextAsync(string workerId, DateTime now, TimeSpan lease, CancellationToken cancellationToken)
+    public Task<Job?> ClaimNextAsync(string workerId, DateTime now, TimeSpan lockDuration, CancellationToken cancellationToken)
     {
         var filter = Builders<Job>.Filter.Or(
             Builders<Job>.Filter.Eq(x => x.Status, JobStatus.Pending) & Builders<Job>.Filter.Lte(x => x.RunAt, now),
@@ -21,7 +21,7 @@ internal sealed class JobRepository(MongoContext context) : IJobRepository
         var update = Builders<Job>.Update
             .Set(x => x.Status, JobStatus.Running)
             .Set(x => x.LockedBy, workerId)
-            .Set(x => x.LockedUntil, now.Add(lease))
+            .Set(x => x.LockedUntil, now.Add(lockDuration))
             .Inc(x => x.Attempts, 1);
 
         return context.Jobs.FindOneAndUpdateAsync<Job?>(filter, update, new FindOneAndUpdateOptions<Job, Job?>
@@ -29,6 +29,17 @@ internal sealed class JobRepository(MongoContext context) : IJobRepository
             Sort = Builders<Job>.Sort.Ascending(x => x.RunAt),
             ReturnDocument = ReturnDocument.After
         }, cancellationToken);
+    }
+
+    public async Task<bool> SetLockAsync(Job job, DateTime lockedUntil, CancellationToken cancellationToken)
+    {
+        var result = await context.Jobs.UpdateOneAsync(
+            OwnedBy(job), Builders<Job>.Update.Set(x => x.LockedUntil, lockedUntil), cancellationToken: cancellationToken);
+        if (result.MatchedCount == 1)
+        {
+            job.LockedUntil = lockedUntil;
+        }
+        return result.MatchedCount == 1;
     }
 
     public Task CompleteAsync(Job job, DateTime completedAt, CancellationToken cancellationToken) =>
@@ -65,10 +76,8 @@ internal sealed class JobRepository(MongoContext context) : IJobRepository
         return result.ModifiedCount == 1;
     }
 
-    public Task<bool> HasActiveAsync(string type, CancellationToken cancellationToken) =>
-        context.Jobs
-            .Find(x => x.Type == type && (x.Status == JobStatus.Pending || x.Status == JobStatus.Running))
-            .AnyAsync(cancellationToken);
+    public Task<bool> HasPendingAsync(string type, CancellationToken cancellationToken) =>
+        context.Jobs.Find(x => x.Type == type && x.Status == JobStatus.Pending).AnyAsync(cancellationToken);
 
     public Task<List<Job>> ListAsync(JobStatus? status, int limit, CancellationToken cancellationToken)
     {

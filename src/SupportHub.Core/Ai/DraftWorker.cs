@@ -12,6 +12,10 @@ namespace SupportHub.Core.Ai;
 /// Generates drafts for conversations whose debounce window (<see cref="Conversation.DraftDueAt"/>) has passed.
 /// Messages arriving during generation set a new due time, so the conversation is picked up again afterwards.
 /// </summary>
+/// <remarks>
+/// The conversation stays locked to this worker while it drafts: the lock is short and renewed in the background, so a
+/// slow Claude call never lets another worker draft the same conversation, and a crashed worker frees it within a minute.
+/// </remarks>
 internal sealed class DraftWorker(
     IConversationRepository conversations,
     DraftService drafts,
@@ -20,7 +24,12 @@ internal sealed class DraftWorker(
     ILogger<DraftWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(3);
+
+    /// <summary>How long the lock outlives the last renewal; two renewals in a row may fail without losing it.</summary>
+    internal static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(1);
+    internal static readonly TimeSpan RenewEvery = TimeSpan.FromSeconds(20);
+
+    private readonly string _workerId = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -34,7 +43,7 @@ internal sealed class DraftWorker(
         {
             try
             {
-                var conversation = await ClaimNextAsync(stoppingToken);
+                var conversation = await conversations.ClaimDueDraftAsync(clock.GetUtcNow().UtcDateTime, LockDuration, _workerId, stoppingToken);
                 if (conversation is null)
                 {
                     await Task.Delay(IdleDelay, stoppingToken);
@@ -54,9 +63,6 @@ internal sealed class DraftWorker(
         }
     }
 
-    private Task<Conversation?> ClaimNextAsync(CancellationToken ct) =>
-        conversations.ClaimDueDraftAsync(clock.GetUtcNow().UtcDateTime, Lease, ct);
-
     private async Task GenerateAsync(Conversation conversation, CancellationToken stoppingToken)
     {
         using var activity = Telemetry.StartFrom("draft.generate", ActivityKind.Consumer, conversation.DraftTraceParent);
@@ -68,10 +74,12 @@ internal sealed class DraftWorker(
             ["Channel"] = conversation.Channel.ToString()
         });
 
+        using var draftCancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        var lockKeeper = KeepLockAsync(conversation.Id, draftCancellation);
         string? error = null;
         try
         {
-            var draft = await drafts.GenerateAsync(conversation.Id, stoppingToken);
+            var draft = await drafts.GenerateAsync(conversation.Id, new DraftLock(_workerId, LockDuration), draftCancellation.Token);
             if (draft is not null)
             {
                 activity?.SetTag("supporthub.draft_id", draft.Id);
@@ -81,6 +89,11 @@ internal sealed class DraftWorker(
                     draft.Id, conversation.Id, draft.Confidence, draft.NeedsHuman);
             }
         }
+        catch (OperationCanceledException) when (draftCancellation.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
+        {
+            // KeepLockAsync cancelled the draft: another worker owns the conversation now and drafts it instead.
+            activity?.SetStatus(ActivityStatusCode.Error, "Draft lock lost");
+        }
         catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {
             logger.LogError(ex, "Draft generation failed for conversation {ConversationId}", conversation.Id);
@@ -89,7 +102,44 @@ internal sealed class DraftWorker(
         }
         finally
         {
-            await conversations.ReleaseDraftLockAsync(conversation.Id, error, CancellationToken.None);
+            await draftCancellation.CancelAsync();
+            await lockKeeper;
+            // Only releases the lock while this worker still owns it.
+            await conversations.ReleaseDraftLockAsync(conversation.Id, _workerId, error, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Renews the draft lock every <see cref="RenewEvery"/> until <paramref name="draftCancellation"/> is cancelled. When another
+    /// worker owns the lock (it expired after this worker stalled), cancels <paramref name="draftCancellation"/>.
+    /// </summary>
+    private async Task KeepLockAsync(string conversationId, CancellationTokenSource draftCancellation)
+    {
+        using var timer = new PeriodicTimer(RenewEvery, clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(draftCancellation.Token))
+            {
+                try
+                {
+                    var until = clock.GetUtcNow().UtcDateTime.Add(LockDuration);
+                    if (!await conversations.RenewDraftLockAsync(conversationId, _workerId, until, draftCancellation.Token))
+                    {
+                        logger.LogWarning("Draft lock for conversation {ConversationId} was taken over; stopping this draft", conversationId);
+                        await draftCancellation.CancelAsync();
+                        return;
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // A missed renewal is fine; the lock lasts for several more.
+                    logger.LogWarning(ex, "Could not renew the draft lock for conversation {ConversationId}", conversationId);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Drafting finished or was stopped.
         }
     }
 }
