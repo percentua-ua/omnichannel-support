@@ -13,8 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SupportHub.Common\SupportHub.Common.csproj" />
+    <ProjectReference Include="..\SupportHub.DataLayer\SupportHub.DataLayer.csproj" />
     <ProjectReference Include="..\SupportHub.Core\SupportHub.Core.csproj" />
-    <ProjectReference Include="..\SupportHub.Infrastructure\SupportHub.Infrastructure.csproj" />
+    <ProjectReference Include="..\SupportHub.Integrations\SupportHub.Integrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

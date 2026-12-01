@@ -1,11 +1,13 @@
 using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure;
-using SupportHub.Infrastructure.Channels.Instagram;
-using SupportHub.Infrastructure.Channels.WhatsApp;
+using SupportHub.Common.Enums;
+using SupportHub.Core;
+using SupportHub.Core.Integrations;
+using SupportHub.DataLayer;
+using SupportHub.Integrations;
+using SupportHub.Integrations.Instagram;
+using SupportHub.Integrations.WhatsApp;
 
 namespace SupportHub.UnitTests;
 
@@ -26,7 +28,7 @@ public sealed class MetaGraphClientTests
             ["Instagram:AccessToken"] = "ig-token",
             ["Instagram:AccountId"] = "17841400000000000"
         }).Build();
-        var services = new ServiceCollection().AddLogging().AddSupportHub(configuration);
+        var services = new ServiceCollection().AddLogging().AddDataLayer(configuration).AddCore(configuration).AddIntegrations(configuration);
         services.AddHttpClient<TClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
         return services.BuildServiceProvider().GetServices<IChannelAdapter>().Single(a => a.Channel == channel);
     }

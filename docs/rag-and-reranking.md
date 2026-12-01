@@ -32,7 +32,7 @@ Before any customer writes, the knowledge base is cut into chunks, each chunk ge
 
 | Step | What happens | Where it's defined |
 | --- | --- | --- |
-| Sources | **Markdown folder**: every `*.md` under `MarkdownKnowledge:Path` (the sample shop: `samples/perfume-shop/knowledge`); the first `# H1` is the title; the file's content hash is its version. **Confluence Cloud** pages (optional, `Confluence:*`), converted to the same sections. | `Knowledge/Markdown`, `Knowledge/Confluence` |
+| Sources | **Markdown folder**: every `*.md` under `MarkdownKnowledge:Path` (the sample shop: `samples/perfume-shop/knowledge`); the first `# H1` is the title; the file's content hash is its version. **Confluence Cloud** pages (optional, `Confluence:*`), converted to the same sections. | `Integrations/Markdown`, `Integrations/Confluence` |
 | Sections | Each document is split at its headings; the heading path is kept with the text (shown to Claude as part of the source title). | `MarkdownSectionParser` |
 | Chunks | Sections are packed into chunks of at most 2,400 characters with \~300 characters of overlap; small neighbouring sections are merged, long ones split at paragraph, then sentence, then word boundaries. | `TextChunker` |
 | Embeddings | Each chunk is embedded by the configured provider: **Ollama `bge-m3`** locally (what runs now, free) or **Voyage `voyage-3.5`** (paid API). Both give 1,024 numbers per chunk. | `Embeddings:Provider`, `Ollama:*`, `Voyage:*` |
@@ -82,10 +82,10 @@ Claude Sonnet gets the conversation and the 5 chunks as numbered sources, and mu
 - **Input.** First the sources, then the masked transcript (emails, phone numbers, card numbers and IBANs are replaced before anything leaves the app). The sources look like `<sources>` with `<source id="1" title="Shipping > Delivery times">…</source>` up to id 5.
 - **Rules** (system prompt, `Ai/DraftPrompts.cs`, specified in `specs/capabilities/assistant-rules`): answer only with facts from the sources, never invent prices, deadlines or links; if the sources don't answer, or the request needs a refund, an account action or a legal answer, or the customer is upset, set *needs human* and still write a short holding reply; no medical advice; take counterfeit or damage claims seriously; reply in the customer's language, in a chat tone.
 - **Output** is forced into a fixed JSON shape (structured output): `answer`, `source_ids`, `confidence` (0–1), `needs_human`, `reason`, `language`.
-- **Citations.** The `source_ids` are mapped back to their chunks, and the draft stores each one's title and link, so the agent sees where every fact came from.
+- **Citations.** The `source_ids` are mapped back to their chunks, and the draft stores each one's title and link, so the operator sees where every fact came from.
 - **Safety net.** If retrieval returned no sources at all, the draft is marked *needs human* regardless of what the model said.
 
-The draft is never sent on its own: an agent approves it as is, edits it, or rejects it (draft-first, ADR 0003). The share of edited drafts and the confidence trend are on the *AI drafts* and *Delivery* dashboards.
+The draft is never sent on its own: an operator approves it as is, edits it, or rejects it (draft-first, ADR 0003). The share of edited drafts and the confidence trend are on the *AI drafts* and *Delivery* dashboards.
 
 ## Settings and tuning knobs
 

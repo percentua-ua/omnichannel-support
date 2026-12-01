@@ -1,5 +1,5 @@
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Channels.Telegram;
+using SupportHub.Common.Enums;
+using SupportHub.Integrations.Telegram;
 
 namespace SupportHub.UnitTests;
 

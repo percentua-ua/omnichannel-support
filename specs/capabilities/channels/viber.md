@@ -37,10 +37,10 @@ Ids continue the `CHN` range (050–059).
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| CHN-050, CHN-051 | `Api/Endpoints/WebhookEndpoints.cs`, `Channels/Viber/ViberWebhookProcessor.cs` | `ViberWebhookTests`, `WebhookSignatureTests`, `ViberTests` |
-| CHN-052, CHN-053 | `Channels/Viber/ViberEventMapper.cs` | `ViberTests` |
-| CHN-054 | `Channels/Viber/ViberWebhookRegistrar.cs` | TC-CHN-041 (manual) |
-| CHN-055, CHN-056 | `Channels/Viber/ViberChannelAdapter.cs`, `Channels/Viber/ViberClient.cs` | `ViberTests`, `ChannelReplyTests.Viber_receiver_not_subscribed_fails_after_one_attempt` |
+| CHN-050, CHN-051 | `Api/Endpoints/WebhookEndpoints.cs`, `Integrations/Viber/ViberWebhookProcessor.cs` | `ViberWebhookTests`, `WebhookSignatureTests`, `ViberTests` |
+| CHN-052, CHN-053 | `Integrations/Viber/ViberEventMapper.cs` | `ViberTests` |
+| CHN-054 | `Integrations/Viber/ViberWebhookRegistrar.cs` | TC-CHN-041 (manual) |
+| CHN-055, CHN-056 | `Integrations/Viber/ViberChannelAdapter.cs`, `Integrations/Viber/ViberClient.cs` | `ViberTests`, `ChannelReplyTests.Viber_receiver_not_subscribed_fails_after_one_attempt` |
 
 ## Open questions
 

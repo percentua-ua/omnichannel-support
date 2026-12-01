@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
+using SupportHub.Api.Mapping;
+using SupportHub.Common.Dtos;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Ai;
+using SupportHub.Core.Integrations;
+using SupportHub.Core.Jobs;
 using SupportHub.Core.Knowledge;
-using SupportHub.Infrastructure.Ai;
-using SupportHub.Infrastructure.Channels.Telegram;
-using SupportHub.Infrastructure.Jobs;
-using SupportHub.Infrastructure.Knowledge;
+using SupportHub.Integrations.Telegram;
 
 namespace SupportHub.Api.Endpoints;
 
@@ -30,7 +31,7 @@ internal static class SystemEndpoints
         var jobs = app.MapGroup("/api/jobs").WithTags("Jobs");
 
         jobs.MapGet("/", async (JobStatus? status, int? limit, JobQueue queue, CancellationToken ct) =>
-            TypedResults.Ok(await queue.ListAsync(status, Math.Clamp(limit ?? 50, 1, 200), ct)));
+            TypedResults.Ok((await queue.ListAsync(status, Math.Clamp(limit ?? 50, 1, 200), ct)).Select(j => j.ToDto()).ToList()));
 
         jobs.MapPost("/{id:objectId}/retry", async Task<Results<Accepted, ProblemHttpResult>> (string id, JobQueue queue, CancellationToken ct) =>
             await queue.RetryDeadAsync(id, ct)

@@ -121,7 +121,7 @@ query, grouped by time.
 | Delivery | Failed attempts by job type | Job attempts that failed and will be retried | A steady stream: a channel API or the network is unhappy |
 | Delivery | Dead jobs and undelivered replies | Jobs that gave up | Any bar at all |
 | Delivery | Send attempts needed | Average and maximum attempts per sent reply | Max above 1 = retries happened |
-| Delivery | Replies queued by author | Replies approved as written by the AI (*Ai*) vs. edited or typed by an agent (*Agent*) | The share agents rewrite: a quality signal |
+| Delivery | Replies queued by author | Replies approved as written by the AI (*Ai*) vs. edited or typed by an operator (*Operator*) | The share operators rewrite: a quality signal |
 | AI drafts | Drafts generated | Drafts written | None while messages arrive |
 | AI drafts | Draft confidence | Average and lowest model confidence (0–1) | The average sliding down |
 | AI drafts | Drafts needing a human | Drafts flagged *needs human* (true/false) | A rising true share: the knowledge base may lack answers |
@@ -208,7 +208,7 @@ Each conversation produces two traces, joined by the conversation id:
 | Trace | Steps in order |
 | --- | --- |
 | Customer message → draft | webhook or simulator call → `inbox.ingest` (store) → `draft.generate` (about 5 s later, after the wait for more messages) → `chat claude-haiku-4-5` (search query) → embeddings call to Ollama → `chat claude-sonnet-5-5` (the draft) |
-| Agent approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one per attempt) → call to the channel's API |
+| Operator approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one per attempt) → call to the channel's API |
 
 On the sample shop `draft.generate` takes about 4–5 s: Claude Sonnet ~3 s, Claude Haiku ~1 s, the Ollama embedding
 ~0.1 s. The first draft after Ollama has been idle can take ~8 s longer while Ollama loads the model (a cold start);
@@ -253,7 +253,7 @@ Anything the dashboards don't show, you can find in **Explore** with one line of
 | Failed draft generation | `message:"Draft generation failed"` |
 | Expensive Claude calls | `labels.AiOperation:draft AND metadata.InputTokens:>4000` |
 | Instagram traffic only | `labels.Channel:Instagram` |
-| One class's logs | `log.logger:"SupportHub.Infrastructure.Jobs.JobWorker"` |
+| One class's logs | `log.logger:"SupportHub.Core.Jobs.JobWorker"` |
 
 Text values are under `labels.*`, numbers under `metadata.*`, the readable line in `message`. Expand any log line to
 see all its fields.
@@ -280,7 +280,7 @@ once per rule every 15 minutes while it keeps firing.
 | Alert | Fires when (log lines matching) | Means | First thing to do |
 | --- | --- | --- | --- |
 | Dead job | 1 or more "job is dead" / "reply could not be delivered" in 5 min | An approved reply never reached the customer | Overview → *Recent warnings and errors* for the reason; the Jobs page in the admin UI can retry it |
-| Draft generation failing | 3 or more failed drafts in 10 min | Agents get no AI suggestions | Read the error: Anthropic key or limit, Ollama not running, search index |
+| Draft generation failing | 3 or more failed drafts in 10 min | Operators get no AI suggestions | Read the error: Anthropic key or limit, Ollama not running, search index |
 | Inbox realtime broken (warning) | 3 or more "Inbox change stream failed" in 5 min | The admin UI stops updating live | Check MongoDB is up; refresh the UI; restart the API if it persists |
 | Error spike | More than 20 errors in 5 min | Something broad is failing | *Warnings and errors by component* shows which part |
 

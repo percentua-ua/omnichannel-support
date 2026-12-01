@@ -2,14 +2,14 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using MongoDB.Bson;
 using MongoDB.Driver;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Channels.Viber;
-using SupportHub.Infrastructure.Channels.WhatsApp;
-using SupportHub.Infrastructure.Inbox;
-using SupportHub.Infrastructure.Jobs;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Inbox;
+using SupportHub.Core.Integrations;
+using SupportHub.Core.Jobs;
+using SupportHub.DataLayer.Entities;
+using SupportHub.Integrations.Viber;
+using SupportHub.Integrations.WhatsApp;
 
 namespace SupportHub.IntegrationTests;
 
@@ -40,7 +40,7 @@ public sealed class ChannelReplyTests(MongoFixture mongo)
         var sentAt = app.Clock.GetUtcNow().UtcDateTime - ago;
         var inbound = new InboundMessage(channel, "380501112233", $"in:{Guid.NewGuid():N}", "Olena",
             new InboundSender("380501112233", "Olena", null), "Where is my order?", [], sentAt);
-        await app.Services.GetRequiredService<InboxIngestService>().IngestAsync(inbound, new BsonDocument(), TestContext.Current.CancellationToken);
+        await app.Services.GetRequiredService<InboxIngestService>().IngestAsync(inbound, "{}", TestContext.Current.CancellationToken);
         return await app.Mongo.Conversations.Find(x => x.Channel == channel).SingleAsync(TestContext.Current.CancellationToken);
     }
 

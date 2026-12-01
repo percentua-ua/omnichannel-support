@@ -2,9 +2,10 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Channels.Instagram;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Integrations;
+using SupportHub.DataLayer.Entities;
+using SupportHub.Integrations.Instagram;
 
 namespace SupportHub.UnitTests;
 

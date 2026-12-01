@@ -1,12 +1,12 @@
 # Vision
 
 SupportHub collects customer messages from all messengers into one inbox, drafts answers from the company's
-own knowledge base with Claude, and lets a human agent approve, edit or reject each draft before it is sent.
+own knowledge base with Claude, and lets a human operator approve, edit or reject each draft before it is sent.
 
 ## Actors
 
 - **Customer** — writes in Telegram (later WhatsApp, Instagram, Viber).
-- **Agent** — support employee working in the admin UI.
+- **Operator** — support employee working in the admin UI.
 - **Knowledge editor** — maintains the knowledge base (Markdown folder or Confluence).
 
 ## Scope

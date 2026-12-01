@@ -1,4 +1,4 @@
-using SupportHub.Infrastructure.Knowledge.Confluence;
+using SupportHub.Integrations.Confluence;
 
 namespace SupportHub.UnitTests;
 

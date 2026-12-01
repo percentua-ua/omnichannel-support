@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using SupportHub.Infrastructure.Channels;
-using SupportHub.Infrastructure.Channels.Instagram;
-using SupportHub.Infrastructure.Channels.Meta;
-using SupportHub.Infrastructure.Channels.Telegram;
-using SupportHub.Infrastructure.Channels.Viber;
-using SupportHub.Infrastructure.Channels.WhatsApp;
+using SupportHub.Common.Helpers;
+using SupportHub.Integrations.Instagram;
+using SupportHub.Integrations.Meta;
+using SupportHub.Integrations.Telegram;
+using SupportHub.Integrations.Viber;
+using SupportHub.Integrations.WhatsApp;
 
 namespace SupportHub.Api.Endpoints;
 

@@ -51,7 +51,7 @@
 ### TC-JOB-007 — Leases are exclusive until they expire
 - **Refs:** JOB-010
 - **Level:** integration · **Type:** functional · **Priority:** high
-- **Automation:** automated — `LeaseStoreTests.Lease_is_exclusive_until_it_expires`
+- **Automation:** automated — `LeaseRepositoryTests.Lease_is_exclusive_until_it_expires`
 
 **Steps:** A acquires; B tries; A renews; time passes the TTL; B tries.
 **Expected:** B fails, A renews, B succeeds after expiry.

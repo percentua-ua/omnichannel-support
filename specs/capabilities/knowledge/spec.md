@@ -67,12 +67,12 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 | Req | Code | Tests |
 | --- | --- | --- |
 | KNW-001 | `Core/Knowledge/KnowledgeContracts.cs` | — |
-| KNW-002, KNW-003 | `Knowledge/Markdown/*` | `MarkdownSectionParserTests` |
-| KNW-004 | `Knowledge/Confluence/*` | `ConfluenceStorageConverterTests` |
+| KNW-002, KNW-003 | `Integrations/Markdown/*` | `MarkdownSectionParserTests` |
+| KNW-004 | `Integrations/Confluence/*` | `ConfluenceStorageConverterTests` |
 | KNW-010..016 | `Knowledge/KnowledgeSyncService.cs`, `KnowledgeSyncScheduler.cs`, `Core/Knowledge/TextChunker.cs` | `TextChunkerTests` |
-| KNW-017..019 | `Knowledge/IEmbeddingClient.cs`, `OllamaClient.cs`, `VoyageClient.cs`, `DependencyInjection.cs` | `EmbeddingProviderTests` |
-| KNW-020 | `Mongo/MongoIndexInitializer.cs`, `Mongo/SearchIndexes.cs` | `EmbeddingProviderTests` |
-| KNW-030..033 | `Knowledge/KnowledgeSearchService.cs`, `QueryEmbeddingCache.cs`, `Core/Knowledge/RankFusion.cs` | `RankFusionTests` |
+| KNW-017..019 | `Knowledge/IEmbeddingClient.cs`, `OllamaClient.cs`, `VoyageClient.cs`, `Core/DependencyInjection.cs` | `EmbeddingProviderTests` |
+| KNW-020 | `DataLayer/Mongo/MongoIndexInitializer.cs`, `DataLayer/Mongo/SearchIndexes.cs` | `EmbeddingProviderTests` |
+| KNW-030..033 | `Knowledge/KnowledgeSearchService.cs`, `QueryEmbeddingCache.cs`, `Core/Knowledge/RankFusion.cs`, `DataLayer/Repositories/KnowledgeChunkRepository.cs` | `RankFusionTests` |
 
 ## Open questions
 

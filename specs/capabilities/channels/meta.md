@@ -35,9 +35,9 @@ the same verification handshake and payload signature. Ids continue the `CHN` ra
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| CHN-025, CHN-026 | `Api/Endpoints/WebhookEndpoints.cs` (`MapMeta`), `Infrastructure/Channels/WebhookSignature.cs` | `MetaWebhookTests`, `WebhookSignatureTests` |
-| CHN-027 | `Channels/WhatsApp/WhatsAppWebhookProcessor.cs`, `Channels/Instagram/InstagramWebhookProcessor.cs` | `ChannelReplyTests.One_webhook_with_two_messages_stores_both` |
-| CHN-028 | `Infrastructure/DependencyInjection.cs` (`GraphUrl`), `Channels/Meta/MetaOptions.cs`, `Channels/Instagram/InstagramOptions.cs` (`GraphHost`) | `MetaGraphClientTests` |
+| CHN-025, CHN-026 | `Api/Endpoints/WebhookEndpoints.cs` (`MapMeta`), `Common/Helpers/WebhookSignature.cs` | `MetaWebhookTests`, `WebhookSignatureTests` |
+| CHN-027 | `Integrations/WhatsApp/WhatsAppWebhookProcessor.cs`, `Integrations/Instagram/InstagramWebhookProcessor.cs` | `ChannelReplyTests.One_webhook_with_two_messages_stores_both` |
+| CHN-028 | `Integrations/DependencyInjection.cs` (`GraphUrl`), `Integrations/Meta/MetaOptions.cs`, `Integrations/Instagram/InstagramOptions.cs` (`GraphHost`) | `MetaGraphClientTests` |
 
 ## Open questions
 

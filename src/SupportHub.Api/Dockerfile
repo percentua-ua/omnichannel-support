@@ -14,8 +14,10 @@ WORKDIR /src
 
 # .editorconfig carries the analyzer severities; without it the Release build fails on rules the repo turns off.
 COPY nuget.config Directory.Build.props Directory.Packages.props SupportHub.slnx .editorconfig ./
+COPY src/SupportHub.Common/ src/SupportHub.Common/
+COPY src/SupportHub.DataLayer/ src/SupportHub.DataLayer/
 COPY src/SupportHub.Core/ src/SupportHub.Core/
-COPY src/SupportHub.Infrastructure/ src/SupportHub.Infrastructure/
+COPY src/SupportHub.Integrations/ src/SupportHub.Integrations/
 COPY src/SupportHub.Api/ src/SupportHub.Api/
 
 RUN dotnet publish src/SupportHub.Api/SupportHub.Api.csproj \

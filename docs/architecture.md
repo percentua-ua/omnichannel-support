@@ -4,12 +4,12 @@ Nov 30, 2026
 
 ## At a glance
 
-SupportHub is one .NET 10 API that receives customer messages from four messaging channels, drafts answers with Claude from the shop's knowledge base, and lets an agent review and send them from a web inbox. MongoDB holds all data and also serves as the job queue and the search engine.
+SupportHub is one .NET 10 API that receives customer messages from four messaging channels, drafts answers with Claude from the shop's knowledge base, and lets an operator review and send them from a web inbox. MongoDB holds all data and also serves as the job queue and the search engine.
 
 ```mermaid
 flowchart LR
   CH[Messaging channels<br/>Telegram, WhatsApp, Instagram, Viber]
-  UI[Agent UI<br/>React]
+  UI[Operator UI<br/>React]
   subgraph API["SupportHub API (.NET 10)"]
     WH[Webhooks]
     JW[JobWorker<br/>send replies, sync]
@@ -36,9 +36,9 @@ A message becomes a sent reply in six steps; only step 4 needs a person, and the
 
 ```mermaid
 flowchart LR
-  S1[1. Webhook arrives<br/>signature checked, duplicates ignored] --> S2[2. Message stored<br/>waiting agent, draft due in 5 s]
+  S1[1. Webhook arrives<br/>signature checked, duplicates ignored] --> S2[2. Message stored<br/>waiting operator, draft due in 5 s]
   S2 --> S3[3. Draft generated<br/>Haiku rewrite, search, Sonnet<br/>draft: Pending]
-  S3 --> S4[4. Agent reviews<br/>approve, edit, reject or write]
+  S3 --> S4[4. Operator reviews<br/>approve, edit, reject or write]
   S4 --> S5[5. Reply queued<br/>message + send_reply job, one transaction]
   S5 --> S6[6. Sent to the channel<br/>up to 5 attempts; Sent or Failed]
   S4 -. new customer message .-> S2
@@ -55,7 +55,7 @@ sequenceDiagram
   participant H as Claude Haiku
   participant O as Ollama bge-m3
   participant S as Claude Sonnet
-  participant UI as Agent UI (SignalR)
+  participant UI as Operator UI (SignalR)
   DW->>DB: claim conversation (draftDueAt passed, lock 3 min)
   DW->>DB: read last 20 messages
   DW->>H: masked transcript, rewrite to search query
@@ -64,7 +64,7 @@ sequenceDiagram
   DW->>DB: vector search + full-text search, rank fusion
   DW->>S: top 5 sources + transcript (structured output)
   S-->>DW: answer, source_ids, confidence, needs_human
-  DW->>DB: save draft (Pending, or Superseded if agent replied)
+  DW->>DB: save draft (Pending, or Superseded if operator replied)
   DB-->>UI: change stream, inbox refreshes
 ```
 
@@ -73,18 +73,18 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> Pending: draft generated
-  Pending --> Approved: agent sends as is
-  Pending --> Edited: agent edits and sends
-  Pending --> Rejected: agent rejects
-  Pending --> Superseded: newer draft or agent reply
-  [*] --> Superseded: agent replied while drafting
+  Pending --> Approved: operator sends as is
+  Pending --> Edited: operator edits and sends
+  Pending --> Rejected: operator rejects
+  Pending --> Superseded: newer draft or operator reply
+  [*] --> Superseded: operator replied while drafting
 ```
 
 ## Business rules
 
-Nothing reaches a customer without an agent: the AI only drafts, and the agent sends, edits or rejects.
+Nothing reaches a customer without an operator: the AI only drafts, and the operator sends, edits or rejects.
 
-- **Draft-first review.** After a burst of customer messages, one draft is made. The agent can approve it as is (status Approved), edit and send (Edited), reject it (Rejected) or ask for a new one (`drafts/regenerate`). Only one draft per conversation is pending; a newer draft, or any reply by the agent, marks older ones Superseded.
+- **Draft-first review.** After a burst of customer messages, one draft is made. The operator can approve it as is (status Approved), edit and send (Edited), reject it (Rejected) or ask for a new one (`drafts/regenerate`). Only one draft per conversation is pending; a newer draft, or any reply by the operator, marks older ones Superseded.
 - **Needs human.** Claude sets `needs_human` for refunds, account actions, legal or medical questions, upset customers, counterfeit or damage claims, and answers the knowledge base does not cover. The app also sets it when no sources were found. The inbox shows the flag and the reason.
 - **Reply windows** (`ReplyWindow.cs`). Each channel decides when a free-form reply is allowed:
 
@@ -94,8 +94,8 @@ Nothing reaches a customer without an agent: the AI only drafts, and the agent s
 | Instagram | 24 hours; up to 7 days as a human agent | Closed, no reply possible |
 | Telegram, Viber, simulator | Always |  |
 
-- **WhatsApp templates.** Outside the 24 hours, the agent picks an approved template (`/api/channels/whatsapp/templates`); name, language and parameter count are checked before sending.
-- **Conversation status.** Waiting for agent, waiting for customer, or closed; a new customer message puts it back to waiting for agent.
+- **WhatsApp templates.** Outside the 24 hours, the operator picks an approved template (`/api/channels/whatsapp/templates`); name, language and parameter count are checked before sending.
+- **Conversation status.** Waiting for operator, waiting for customer, or closed; a new customer message puts it back to waiting for operator.
 - **Atomic replies.** A reply is saved as an outbound message and a `send_reply` job in one MongoDB transaction, so a reply is never lost or sent twice when the API restarts.
 
 ## Background work
@@ -127,11 +127,11 @@ stateDiagram-v2
   Dead --> [*]: Dead job alert
 ```
 
-A draft that was being written when an agent replied is saved as Superseded, not shown. Messages that arrive while a draft is being written set a new due time, so the conversation gets a fresh draft afterwards.
+A draft that was being written when an operator replied is saved as Superseded, not shown. Messages that arrive while a draft is being written set a new due time, so the conversation gets a fresh draft afterwards.
 
 ## Channels
 
-Every channel is an adapter (`src/SupportHub.Infrastructure/Channels/<name>`) that turns the provider's events into one inbound message shape and sends replies back; the rest of the app does not know which channel it is.
+Every channel is an adapter (`src/SupportHub.Integrations/<name>`) that turns the provider's events into one inbound message shape and sends replies back; the rest of the app does not know which channel it is.
 
 | Channel | Receives | Sends | Notes |
 | --- | --- | --- | --- |
@@ -164,11 +164,11 @@ Indexes and TTLs are created at startup by `MongoIndexInitializer`. Transactions
 
 ## Infrastructure
 
-`docker compose up -d --build` starts the whole stack: five containers, and the agent UI at http://localhost:5080.
+`docker compose up -d --build` starts the whole stack: five containers, and the operator UI at http://localhost:5080.
 
 | Container | Image | Port | Role |
 | --- | --- | --- | --- |
-| `api` | Built from `src/SupportHub.Api/Dockerfile` | 5080 | .NET 10 API, background workers, and the built React agent UI |
+| `api` | Built from `src/SupportHub.Api/Dockerfile` | 5080 | .NET 10 API, background workers, and the built React operator UI |
 | `mongodb` | MongoDB Atlas Local (mongot) | 27017 | All data, vector and full-text search, transactions |
 | `elasticsearch` | Elasticsearch 9 | 9200 (localhost only) | Logs, 15 days |
 | `tempo` | Grafana Tempo | 3200, 4317 | Traces, 5 days |
@@ -182,7 +182,7 @@ Outside Docker: **Ollama** on the host (embeddings, model `bge-m3`), the **Anthr
 
 ## Known gaps
 
-- No sign-in for the agent UI or API; anyone who can reach port 5080 can read and reply.
+- No sign-in for the operator UI or API; anyone who can reach port 5080 can read and reply.
 - One region, one MongoDB node; no backups configured.
 - Reranking is off until a Voyage key is set.
 - Personal data masking misses names, addresses and local phone numbers.

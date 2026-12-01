@@ -9,11 +9,11 @@ Wrong answers about refunds, prices or health are costly. We have no data yet on
 
 ## Decision
 
-The AI only produces drafts; an agent approves, edits or rejects each one. Drafts carry citations, confidence and a
-`needs_human` flag so agents can prioritise.
+The AI only produces drafts; an operator approves, edits or rejects each one. Drafts carry citations, confidence and a
+`needs_human` flag so operators can prioritise.
 
 ## Consequences
 
-- Response time depends on agent availability.
+- Response time depends on operator availability.
 - Approve/edit/reject decisions become labelled data for evaluating quality.
 - Auto-send for selected low-risk topics may follow once evals show it is safe (new decision record).

@@ -6,7 +6,7 @@
 - **Automation:** automated — `InboxIngestTests.First_message_creates_contact_and_waiting_conversation`
 
 **Steps:** Ingest a first message from a new customer.
-**Expected:** Contact, conversation (`WaitingAgent`, unread 1, preview, `draftDueAt` = now + 5 s), raw event and message stored.
+**Expected:** Contact, conversation (`WaitingOperator`, unread 1, preview, `draftDueAt` = now + 5 s), raw event and message stored.
 
 ### TC-INB-002 — Duplicate delivery is ignored
 - **Refs:** INB-002

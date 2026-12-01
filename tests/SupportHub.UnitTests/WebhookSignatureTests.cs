@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using SupportHub.Infrastructure.Channels;
+using SupportHub.Common.Helpers;
 
 namespace SupportHub.UnitTests;
 

@@ -9,7 +9,7 @@ version: 2
 
 ## Purpose
 
-Store every customer message once, group messages into conversations, and let agents reply reliably.
+Store every customer message once, group messages into conversations, and let operators reply reliably.
 
 ## Requirements
 
@@ -17,27 +17,27 @@ Store every customer message once, group messages into conversations, and let ag
 
 - **INB-001** When an `InboundMessage` arrives, the system shall store, in one transaction: the contact (matched by channel + sender id), the conversation (matched by channel + chat id), the raw payload and the message.
 - **INB-002** A message with an already stored channel + external id shall be ignored (duplicate delivery), without side effects.
-- **INB-003** On ingestion the conversation shall get status `WaitingAgent`, `unreadCount` + 1, a preview of the first 200 characters (or `[type]` list for attachment-only messages), `lastMessageAt` = max(existing, sent time), and `draftDueAt` = now + `Inbox:DraftDebounce` (default 5 s).
+- **INB-003** On ingestion the conversation shall get status `WaitingOperator`, `unreadCount` + 1, a preview of the first 200 characters (or `[type]` list for attachment-only messages), `lastMessageAt` = max(existing, sent time), and `draftDueAt` = now + `Inbox:DraftDebounce` (default 5 s).
 - **INB-004** Raw payloads shall be kept for 90 days.
 
 ### Replies
 
-- **INB-010** When an agent sends a manual reply and the conversation's reply window allows it (CHN-062), the system shall, in one transaction: create an outbound message with status `Pending`, enqueue a `send_reply` job, mark pending drafts `Superseded`, and set the conversation to `WaitingCustomer` with `unreadCount` 0 and no pending draft generation.
+- **INB-010** When an operator sends a manual reply and the conversation's reply window allows it (CHN-062), the system shall, in one transaction: create an outbound message with status `Pending`, enqueue a `send_reply` job, mark pending drafts `Superseded`, and set the conversation to `WaitingCustomer` with `unreadCount` 0 and no pending draft generation.
 - **INB-011** Empty or whitespace-only reply text shall be rejected.
 - **INB-012** When the `send_reply` job runs, the system shall send the text through the conversation's channel adapter and store the channel message id, sent time and status `Sent`. A message already `Sent` shall not be sent again.
 - **INB-013** When a `send_reply` job runs out of attempts or fails permanently (CHN-063, CHN-064), the message shall get status `Failed` with the last error.
 
 ### Conversation management
 
-- **INB-020** An agent shall be able to set a conversation status (`WaitingAgent`, `WaitingCustomer`, `Closed`) and mark it read (`unreadCount` = 0).
+- **INB-020** An operator shall be able to set a conversation status (`WaitingOperator`, `WaitingCustomer`, `Closed`) and mark it read (`unreadCount` = 0).
 - **INB-021** Conversations shall be listed newest first by `lastMessageAt`, filterable by status, paged with `before` + `limit` (max 100).
 - **INB-022** Messages shall be listed newest first by sent time, paged with `before` + `limit` (max 100).
 
 ## Acceptance criteria
 
 - **INB-002.a** Given a stored Telegram message `1:5`, when the same update is delivered again, then the message count stays the same and `unreadCount` doesn't change.
-- **INB-003.a** Given a new customer, when the first message arrives, then a contact and a conversation are created, status is `WaitingAgent`, `unreadCount` is 1 and `draftDueAt` is ~5 s in the future.
-- **INB-010.a** Given a pending draft, when the agent sends a manual reply, then the draft becomes `Superseded`, a `Pending` outbound message and a `send_reply` job exist.
+- **INB-003.a** Given a new customer, when the first message arrives, then a contact and a conversation are created, status is `WaitingOperator`, `unreadCount` is 1 and `draftDueAt` is ~5 s in the future.
+- **INB-010.a** Given a pending draft, when the operator sends a manual reply, then the draft becomes `Superseded`, a `Pending` outbound message and a `send_reply` job exist.
 - **INB-011.a** Given text `"   "`, when sending, then the API returns 400.
 - **INB-013.a** Given the channel is not configured, when the job fails 5 times, then the message status is `Failed`.
 
@@ -57,5 +57,5 @@ Store every customer message once, group messages into conversations, and let ag
 
 ## Open questions
 
-- Agent assignment (`assignedTo`) — needs authentication first.
+- Operator assignment (`assignedTo`) — needs authentication first.
 - If sending succeeds but storing the result fails, a retry sends the message twice (at-least-once). Acceptable for now.

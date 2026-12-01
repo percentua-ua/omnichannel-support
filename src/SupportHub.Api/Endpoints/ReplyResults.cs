@@ -1,14 +1,16 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure.Inbox;
+using SupportHub.Api.Mapping;
+using SupportHub.Common.Dtos;
+using SupportHub.Common.Enums;
+using SupportHub.Core.Inbox;
 
 namespace SupportHub.Api.Endpoints;
 
 internal static class ReplyResults
 {
-    public static Results<Accepted<Message>, NotFound, ProblemHttpResult> ToHttp(this ReplyResult result) => result.Outcome switch
+    public static Results<Accepted<MessageDto>, NotFound, ProblemHttpResult> ToHttp(this ReplyResult result) => result.Outcome switch
     {
-        ReplyOutcome.Queued => TypedResults.Accepted((string?)null, result.Message!),
+        ReplyOutcome.Queued => TypedResults.Accepted((string?)null, result.Message!.ToDto()),
         ReplyOutcome.NotFound => TypedResults.NotFound(),
         ReplyOutcome.InvalidTemplate => TypedResults.Problem(result.Error, statusCode: StatusCodes.Status400BadRequest),
         _ => Problem(result.Outcome)

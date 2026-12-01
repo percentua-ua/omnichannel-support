@@ -9,7 +9,7 @@ version: 3
 
 ## Purpose
 
-A web app where agents work the unified inbox: read conversations, review AI drafts, reply, and check knowledge and jobs.
+A web app where operators work the unified inbox: read conversations, review AI drafts, reply, and check knowledge and jobs.
 
 ## Scope
 
@@ -34,10 +34,10 @@ A web app where agents work the unified inbox: read conversations, review AI dra
 
 ### Inbox
 
-- **UI-010** The inbox shall list conversations newest first with title, channel, preview, relative time, unread badge and status; filterable by status (All, Waiting agent, Waiting customer, Closed).
+- **UI-010** The inbox shall list conversations newest first with title, channel, preview, relative time, unread badge and status; filterable by status (All, Waiting operator, Waiting customer, Closed).
 - **UI-011** Selecting a conversation shall show its messages oldest-to-newest, customer on the left, support on the right, with delivery status (Pending / Sent / Failed + error) for outbound messages, and mark it read.
-- **UI-012** The agent shall be able to type and send a manual reply; the input is disabled while sending and cleared on success.
-- **UI-013** The agent shall be able to change the status or close the conversation.
+- **UI-012** The operator shall be able to type and send a manual reply; the input is disabled while sending and cleared on success.
+- **UI-013** The operator shall be able to change the status or close the conversation.
 - **UI-014** The conversation view shall show the reply window (`replyWindow`, CHN-061) above the reply box: for `Open` with an `endsAt`, when the window closes; for `HumanAgent`, that replies are sent with the human agent tag and until when; for `TemplateOnly`, that only approved templates can be sent; for `Closed`, that replies can't be sent until the customer writes again. In `TemplateOnly` and `Closed`, the reply box and Approve & send are disabled.
 - **UI-015** In `TemplateOnly`, the view shall offer a template picker: the approved templates (`/api/channels/whatsapp/templates`) with their body, one input per parameter and a Send button (enabled when every parameter is filled) that calls `POST /api/conversations/{id}/messages/template`. An error shows the problem detail.
 
@@ -67,10 +67,10 @@ A web app where agents work the unified inbox: read conversations, review AI dra
 - **UI-014.a** Given a conversation in `Closed`, then the closed notice is shown and the reply box is disabled.
 - **UI-014.b** Given a conversation in `HumanAgent`, then the human agent note is shown and the reply box is enabled.
 - **UI-014.c** Given a conversation in `TemplateOnly` with a pending draft, then Approve & send is disabled.
-- **UI-015.a** Given `TemplateOnly` and approved template `order_update` with 2 parameters, when the agent picks it, fills `Olena` and `#1042` and clicks Send template, then `POST /api/conversations/{id}/messages/template` is called with `{ name: "order_update", language: "uk", parameters: ["Olena", "#1042"] }`.
+- **UI-015.a** Given `TemplateOnly` and approved template `order_update` with 2 parameters, when the operator picks it, fills `Olena` and `#1042` and clicks Send template, then `POST /api/conversations/{id}/messages/template` is called with `{ name: "order_update", language: "uk", parameters: ["Olena", "#1042"] }`.
 - **UI-020.a** Given a pending draft with 2 citations and `needsHuman: true`, then the card shows the badge, the reason and 2 links.
-- **UI-021.a** Given the agent edits the draft text and clicks Approve & send, then `POST /api/drafts/{id}/approve` is called with `finalText` = edited text.
-- **UI-023.a** Given another agent already approved the draft, when this agent clicks Approve, then the message "This draft was already handled" is shown.
+- **UI-021.a** Given the operator edits the draft text and clicks Approve & send, then `POST /api/drafts/{id}/approve` is called with `finalText` = edited text.
+- **UI-023.a** Given another operator already approved the draft, when this operator clicks Approve, then the message "This draft was already handled" is shown.
 - **UI-040.a** Given a dead job, when Retry is clicked, then it disappears from the Dead filter.
 - **UI-050.a** Given the simulator is disabled, then the form is not shown.
 

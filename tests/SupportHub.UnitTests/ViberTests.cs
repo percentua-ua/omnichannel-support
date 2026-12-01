@@ -2,10 +2,13 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SupportHub.Core.Channels;
-using SupportHub.Core.Domain;
-using SupportHub.Infrastructure;
-using SupportHub.Infrastructure.Channels.Viber;
+using SupportHub.Common.Enums;
+using SupportHub.Core;
+using SupportHub.Core.Integrations;
+using SupportHub.DataLayer;
+using SupportHub.DataLayer.Entities;
+using SupportHub.Integrations;
+using SupportHub.Integrations.Viber;
 
 namespace SupportHub.UnitTests;
 
@@ -30,7 +33,7 @@ public sealed class ViberTests
             ["Viber:AuthToken"] = "viber-token",
             ["Viber:SenderName"] = "Aroma Lane"
         }).Build();
-        var services = new ServiceCollection().AddLogging().AddSupportHub(configuration);
+        var services = new ServiceCollection().AddLogging().AddDataLayer(configuration).AddCore(configuration).AddIntegrations(configuration);
         services.AddHttpClient<ViberClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
         return services.BuildServiceProvider().GetServices<IChannelAdapter>().Single(a => a.Channel == ChannelType.Viber);
     }

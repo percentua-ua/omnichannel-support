@@ -26,8 +26,8 @@ version: 2
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| NFR-001 | `Infrastructure/Mongo/*`, `Jobs/*`, `Coordination/LeaseStore.cs` | — |
-| NFR-002 | `Api/Program.cs`, `Infrastructure/DependencyInjection.cs` | — |
-| NFR-005 | `DependencyInjection.cs` (`IsEnabled` checks), `DraftWorker`, `KnowledgeSyncScheduler` | — |
-| NFR-006 | `DependencyInjection.cs` (`AddStandardResilienceHandler`) | — |
+| NFR-001 | `DataLayer/Mongo/*`, `DataLayer/Repositories/*`, `Core/Jobs/*`, `DataLayer/Repositories/LeaseRepository.cs` | — |
+| NFR-002 | `Api/Program.cs`, `DataLayer/DependencyInjection.cs`, `Core/DependencyInjection.cs`, `Integrations/DependencyInjection.cs` | — |
+| NFR-005 | `Integrations/DependencyInjection.cs`, `Core/DependencyInjection.cs` (`IsEnabled` checks), `DraftWorker`, `KnowledgeSyncScheduler` | — |
+| NFR-006 | `Core/Http/HttpClientBuilderExtensions.cs`, `Integrations/DependencyInjection.cs` (`AddStandardResilienceHandler`) | — |
 | NFR-007 | `Directory.Build.props` | build |

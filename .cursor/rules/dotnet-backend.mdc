@@ -8,18 +8,22 @@ alwaysApply: false
 
 ## Architecture
 
-- `SupportHub.Core` — domain types, contracts (`IChannelAdapter`, `IKnowledgeSource`) and pure logic. No I/O, no NuGet dependencies.
-- `SupportHub.Infrastructure` — Mongo, channels, AI, knowledge, jobs. Feature folders (`Inbox/`, `Ai/`, `Channels/Telegram/`…).
-- `SupportHub.Api` — minimal API endpoints (`Endpoints/*Endpoints.cs`, one `Map…` extension per area), SignalR, hosting.
-- Registration lives in `Infrastructure/DependencyInjection.cs`; optional integrations register only when configured (NFR-005).
-- MongoDB is the only infrastructure (NFR-001): queues → `JobQueue` + `IJobHandler`, locks → `LeaseStore`. No Redis/RabbitMQ.
+Dependency direction: `Api → Integrations → Core → DataLayer → Common`.
+
+- `SupportHub.Common` — no dependencies. Enums (`Enums/`, one enum per file), API request/response DTOs (`Dtos/`, one per file, `*Dto` suffix), `Extensions/`, `Helpers/` (`PiiMasker`, `MessageSplitter`, `WebhookSignature`), `Observability/Telemetry.cs`.
+- `SupportHub.DataLayer` — the only project that references MongoDB.Driver. `Entities/`, `Mongo/` (`MongoContext`, mappings, indexes, `InboxChangeFeed`), `Repositories/` (`I*Repository` + Mongo implementations), `Transactions/` (`IUnitOfWork`, `IDbSession`).
+- `SupportHub.Core` — business logic in feature folders (`Inbox/`, `Ai/`, `Knowledge/`, `Jobs/`) and the contracts integrations implement (`Integrations/`: `IChannelAdapter`, `IMessageTemplateCatalog`; `Knowledge/`: `IKnowledgeSource`). Never touches `MongoContext`: data goes through repositories.
+- `SupportHub.Integrations` — channels and knowledge sources (`Telegram/`, `WhatsApp/`, `Instagram/`, `Viber/`, `Meta/`, `Simulator/`, `Confluence/`, `Markdown/`); they implement Core contracts.
+- `SupportHub.Api` — minimal API endpoints (`Endpoints/*Endpoints.cs`, one `Map…` extension per area), SignalR, hosting. Entity → DTO mapping lives in `Mapping/DtoMappings.cs`; the API never returns entities.
+- Registration lives in each project's `DependencyInjection.cs` (`AddDataLayer`, `AddCore`, `AddIntegrations`, composed in `Program.cs`); optional integrations register only when configured (NFR-005).
+- MongoDB is the only infrastructure (NFR-001): queues → `JobQueue` + `IJobHandler`, locks → `ILeaseRepository`. No Redis/RabbitMQ.
 
 ## Code style
 
 - `sealed` classes and records, primary constructors, file-scoped namespaces, `TimeProvider` instead of `DateTime.UtcNow`.
 - Options classes with `SectionName` and validation; secrets only from user secrets or environment.
 - Typed `HttpClient` via `IHttpClientFactory` with `AddStandardResilienceHandler`.
-- Multi-document writes that must stay consistent go through `MongoContext.InTransactionAsync`.
+- Multi-document writes that must stay consistent go through `IUnitOfWork.InTransactionAsync`, passing its `IDbSession` to the repositories.
 - Services return outcome enums/records (`ReplyOutcome`); endpoints map them to HTTP results. No exceptions for expected cases.
 - Every async method takes a `CancellationToken` as last parameter and passes it on.
 - Background loops: catch, log and back off; never let one failure stop the worker.
