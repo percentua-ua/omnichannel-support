@@ -76,7 +76,7 @@ export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeB
 
 export const systemStatus = (overrides: Partial<SystemStatus> = {}): SystemStatus => ({
   channels: ["Telegram"],
-  ai: { enabled: true, model: "claude-sonnet-5-5", fastModel: "claude-haiku-4-5" },
+  ai: { enabled: true, model: "claude-sonnet-5-5", fastModel: "claude-haiku-5-5" },
   embeddings: { enabled: true, model: "voyage-3.5" },
   knowledgeSources: ["markdown"],
   ...overrides,

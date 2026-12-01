@@ -19,8 +19,13 @@ public sealed record StructuredResult(JsonElement Output, TokenUsage Usage);
 public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> options, ILogger<AnthropicClient> logger)
 {
     /// <param name="operation">What the call is for (e.g. <c>query_rewrite</c>); recorded with its token usage.</param>
+    /// <param name="maxTokens">Includes thinking tokens on models that think by default (e.g. Claude Haiku 5.5).</param>
+    /// <param name="effort">
+    /// <c>output_config.effort</c> (<c>low</c>, <c>medium</c>, …); not sent when empty. Models without effort support
+    /// (e.g. Claude Haiku 4.5) reject it, so leave it empty for them.
+    /// </param>
     public async Task<string> CompleteTextAsync(
-        string operation, string model, string system, string user, int maxTokens, CancellationToken cancellationToken)
+        string operation, string model, string system, string user, int maxTokens, string? effort, CancellationToken cancellationToken)
     {
         var request = new JsonObject
         {
@@ -29,12 +34,27 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
             ["system"] = system,
             ["messages"] = new JsonArray(UserMessage(user))
         };
+        if (!string.IsNullOrWhiteSpace(effort))
+        {
+            request["output_config"] = new JsonObject { ["effort"] = effort };
+        }
 
         using var response = await SendAsync(operation, model, request, cancellationToken);
-        var texts = response.RootElement.GetProperty("content").EnumerateArray()
+        var root = response.RootElement;
+        var text = string.Concat(root.GetProperty("content").EnumerateArray()
             .Where(block => block.GetProperty("type").GetString() == "text")
-            .Select(block => block.GetProperty("text").GetString());
-        return string.Concat(texts).Trim();
+            .Select(block => block.GetProperty("text").GetString())).Trim();
+
+        // Thinking counts toward max_tokens; when it uses them all, the answer is empty. Make that visible in the logs
+        // instead of silently searching with an empty query.
+        var stopReason = root.TryGetProperty("stop_reason", out var reason) ? reason.GetString() : null;
+        if (stopReason == "max_tokens")
+        {
+            logger.LogWarning(
+                "Claude {AiOperation} call to {Model} was cut off at max_tokens ({MaxTokens}); answer length {AnswerLength}",
+                operation, model, maxTokens, text.Length);
+        }
+        return text;
     }
 
     /// <summary>

@@ -207,7 +207,7 @@ Each conversation produces two traces, joined by the conversation id:
 
 | Trace | Steps in order |
 | --- | --- |
-| Customer message → draft | webhook or simulator call → `inbox.ingest` (store) → `draft.generate` (about 5 s later, after the wait for more messages) → `chat claude-haiku-4-5` (search query) → embeddings call to Ollama → `chat claude-sonnet-5-5` (the draft) |
+| Customer message → draft | webhook or simulator call → `inbox.ingest` (store) → `draft.generate` (about 5 s later, after the wait for more messages) → `chat claude-haiku-5-5` (search query) → embeddings call to Ollama → `chat claude-sonnet-5-5` (the draft) |
 | Operator approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one per attempt) → call to the channel's API |
 
 On the sample shop `draft.generate` takes about 4–5 s: Claude Sonnet ~3 s, Claude Haiku ~1 s, the Ollama embedding
@@ -219,7 +219,7 @@ On the sample shop `draft.generate` takes about 4–5 s: Claude Sonnet ~3 s, Cla
 Each draft costs about 1.2 cents on the sample shop, and the *AI usage and cost* dashboard shows where that goes, per
 day and per month.
 
-- **Two Claude calls per draft.** Claude Haiku 4.5 turns the conversation into a search query (about 1% of the cost).
+- **Two Claude calls per draft.** Claude Haiku 5.5 turns the conversation into a search query (about 1% of the cost).
   Claude Sonnet 5.5 writes the draft (the rest). The embeddings for search run locally in Ollama and cost nothing.
 - **Input is most of the bill.** An output token costs 5× an input token, but each draft sends about 3,300 input
   tokens (chat history plus five knowledge excerpts) and gets about 300 back.

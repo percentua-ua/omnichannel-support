@@ -12,7 +12,14 @@ public sealed class AnthropicOptions
     public string Model { get; set; } = "claude-sonnet-5-5";
 
     /// <summary>Cheap model for rewriting the conversation into a search query.</summary>
-    public string FastModel { get; set; } = "claude-haiku-4-5";
+    public string FastModel { get; set; } = "claude-haiku-5-5";
+
+    /// <summary>
+    /// <c>output_config.effort</c> for <see cref="FastModel"/>. Claude Haiku 5.5 thinks by default (effort
+    /// <c>medium</c>); <c>low</c> keeps the query rewrite fast and cheap. Set it empty for models without effort
+    /// support, such as <c>claude-haiku-4-5</c>.
+    /// </summary>
+    public string FastModelEffort { get; set; } = "low";
 
     /// <summary>Includes the model's thinking tokens (ADR 0007).</summary>
     public int MaxTokens { get; set; } = 8000;
