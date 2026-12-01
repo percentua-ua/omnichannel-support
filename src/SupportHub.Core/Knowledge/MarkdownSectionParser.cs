@@ -1,8 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using SupportHub.Core.Knowledge;
 
-namespace SupportHub.Integrations.Markdown;
+namespace SupportHub.Core.Knowledge;
 
 public sealed record MarkdownDocument(string? Title, IReadOnlyList<DocumentSection> Sections);
 
@@ -10,7 +9,7 @@ public sealed record MarkdownDocument(string? Title, IReadOnlyList<DocumentSecti
 /// Splits Markdown into heading-scoped sections. The first <c># H1</c> becomes the document title;
 /// headings inside fenced code blocks are ignored.
 /// </summary>
-internal static partial class MarkdownSectionParser
+public static partial class MarkdownSectionParser
 {
     public static MarkdownDocument Parse(string markdown)
     {

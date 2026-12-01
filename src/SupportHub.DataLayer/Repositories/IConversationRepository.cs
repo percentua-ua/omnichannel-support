@@ -25,7 +25,10 @@ public interface IConversationRepository
     /// <summary>Most recent activity first, paged by <paramref name="before"/>.</summary>
     Task<List<Conversation>> ListAsync(ConversationStatus? status, DateTime? before, int limit, CancellationToken cancellationToken);
 
-    /// <summary>Creates or updates the conversation of a chat: waiting for an operator, one more unread message, draft due.</summary>
+    /// <summary>
+    /// Creates or updates the conversation of a chat: waiting for an operator, one more unread message, draft due.
+    /// The preview changes only when this is the newest message of the conversation.
+    /// </summary>
     Task<Conversation> UpsertForInboundAsync(InboundActivity activity, IDbSession session, CancellationToken cancellationToken);
 
     /// <summary>An operator reply was queued: now waiting for the customer, nothing unread, no draft due.</summary>
@@ -33,12 +36,24 @@ public interface IConversationRepository
 
     /// <summary>
     /// Claims the conversation whose draft has been due longest and is not locked by another worker; clears its due time
-    /// and locks it for <paramref name="lease"/>.
+    /// and locks it to <paramref name="owner"/> for <paramref name="lockDuration"/>.
     /// </summary>
-    Task<Conversation?> ClaimDueDraftAsync(DateTime now, TimeSpan lease, CancellationToken cancellationToken);
+    Task<Conversation?> ClaimDueDraftAsync(DateTime now, TimeSpan lockDuration, string owner, CancellationToken cancellationToken);
 
-    /// <summary>Releases the draft lock and records the generation error, or clears it when <paramref name="error"/> is null.</summary>
-    Task ReleaseDraftLockAsync(string id, string? error, CancellationToken cancellationToken);
+    /// <summary>Extends the draft lock to <paramref name="lockedUntil"/> while <paramref name="owner"/> still holds it.</summary>
+    /// <param name="session">
+    /// Inside a transaction, the renewal doubles as a fencing check: it is a write, so a takeover committed at the same
+    /// time makes the transaction conflict and retry instead of passing unnoticed.
+    /// </param>
+    /// <returns>False when another worker holds the lock now.</returns>
+    Task<bool> RenewDraftLockAsync(
+        string id, string owner, DateTime lockedUntil, CancellationToken cancellationToken, IDbSession? session = null);
+
+    /// <summary>
+    /// Releases the draft lock and records the generation error (or clears it when <paramref name="error"/> is null),
+    /// only while <paramref name="owner"/> still holds the lock.
+    /// </summary>
+    Task ReleaseDraftLockAsync(string id, string owner, string? error, CancellationToken cancellationToken);
 
     /// <summary>Asks for a new draft at <paramref name="dueAt"/> and clears the last draft error.</summary>
     /// <returns>False when the conversation does not exist.</returns>

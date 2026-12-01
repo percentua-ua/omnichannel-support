@@ -2,7 +2,7 @@
 title: Knowledge sync and search
 prefix: KNW
 status: implemented
-version: 2
+version: 3
 ---
 
 # Knowledge sync and search
@@ -18,6 +18,9 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 - **KNW-001** A knowledge source shall list all documents in scope (id, version, title, URL, scope) and load a document as heading-scoped sections. A document not listed is considered deleted.
 - **KNW-002** Markdown source: every `*.md` file under `MarkdownKnowledge:Path` (recursive, relative to the content root). The first `# H1` is the title (file name otherwise), the version is a hash of the content, headings inside code fences are ignored.
 - **KNW-003** When the Markdown folder doesn't exist, the sync shall fail instead of deleting the index.
+- **KNW-005** Uploads source (`uploads`): Markdown files uploaded through `POST /api/knowledge/documents` or the admin UI, stored in `knowledge_documents`. Always enabled. The title is the first `# H1` (file name otherwise), the version is a hash of the content, and citations link to `/api/knowledge/documents/{id}/content`. See [ADR 0013](../../decisions/0013-uploaded-knowledge-and-daily-sync.md).
+- **KNW-006** An upload shall accept one or more `.md` files of at most 1 MB each, UTF-8 text, not empty, with distinct names; otherwise nothing is stored and the response is 400 naming the file. Only the file name is kept (no folders); a file with an existing name replaces that document.
+- **KNW-007** Every upload and delete shall queue an incremental sync (when an embeddings provider is configured), so the change is searchable without waiting for the daily sync.
 - **KNW-004** Confluence source: current pages of `Confluence:SpaceKeys` via REST API v2; the version is the page version number. Storage format is converted to text: headings define sections, lists become `- ` lines, table rows become `a | b`, panel and code macro bodies are kept, navigation macros (toc, children, jira, …) are dropped.
 
 ### Sync
@@ -27,7 +30,7 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 - **KNW-012** Re-indexing shall upsert chunks by deterministic id (`source:sourceId:chunkIndex`) and then delete leftover higher indexes, so a document is never missing from search.
 - **KNW-013** Sections shall be packed into chunks of at most 2,400 characters; small sections are merged, larger ones split by paragraph, sentence, then word, with ~300 characters overlap between pieces of one section. Empty sections are skipped.
 - **KNW-014** Each chunk shall be embedded as `"<title> > <heading path>\n\n<text>"` with the selected embeddings provider (KNW-017); Voyage gets `input_type: document` and `Voyage:Dimensions`.
-- **KNW-015** The sync shall run on startup and every `Knowledge:SyncInterval` (default 15 min) as a `knowledge_sync` job; only one sync may be queued or running at a time.
+- **KNW-015** The sync shall run as a `knowledge_sync` job on startup, after uploads and deletes (KNW-007), and on demand (`POST /api/knowledge/sync`). The daily run comes from the `knowledge-sync-cron` container, which calls that endpoint on `KNOWLEDGE_SYNC_CRON` (default `0 3 * * *`) in `KNOWLEDGE_SYNC_TZ` (default `UTC`). At most one sync may wait in the queue; a sync requested while another runs is queued behind it.
 - **KNW-016** Each sync shall record per source: last run, last success, documents seen/changed/deleted, chunks written, last error.
 
 ### Embeddings provider
@@ -48,6 +51,8 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 
 - **KNW-002.a** Given `# Shipping` / `## Prices` / `### Free shipping`, then the last section's heading path is `["Prices", "Free shipping"]` and the title is `Shipping`.
 - **KNW-003.a** Given a wrong `MarkdownKnowledge:Path`, when syncing, then the sync fails and existing chunks remain.
+- **KNW-006.a** Given `notes.txt`, when uploaded, then the response is 400 and nothing is stored.
+- **KNW-006.b** Given `shipping.md` is uploaded twice with different content, then one document remains, with the second content and the same id.
 - **KNW-010.a** Given an unchanged file, when syncing again, then `documentsChanged` is 0.
 - **KNW-011.a** Given a file is deleted, when syncing, then its chunks are gone.
 - **KNW-013.a** Given a 30-sentence section and max 100 characters, then every chunk is ≤ 100 characters.
@@ -59,17 +64,20 @@ Mirror the company's knowledge base into MongoDB and find the passages relevant 
 
 ## Interfaces
 
-- Config: `MarkdownKnowledge:Path`, `MarkdownKnowledge:BaseUrl`, `Confluence:BaseUrl|Email|ApiToken|SpaceKeys`, `Knowledge:SyncInterval`, `Embeddings:Provider`, `Voyage:*`, `Ollama:BaseUrl|EmbeddingModel|Dimensions|BatchSize`.
-- Collections: `knowledge_chunks` (search indexes `knowledge_vector`, `knowledge_text`), `sync_state`, `embedding_cache`.
+- Config: `MarkdownKnowledge:Path`, `MarkdownKnowledge:BaseUrl`, `Confluence:BaseUrl|Email|ApiToken|SpaceKeys`, `Embeddings:Provider`, `Voyage:*`, `Ollama:BaseUrl|EmbeddingModel|Dimensions|BatchSize`.
+- docker-compose: `knowledge-sync-cron` with `KNOWLEDGE_SYNC_CRON`, `KNOWLEDGE_SYNC_TZ`, `KNOWLEDGE_SYNC_URL`.
+- Collections: `knowledge_chunks` (search indexes `knowledge_vector`, `knowledge_text`), `sync_state`, `embedding_cache`, `knowledge_documents` (unique `fileName`).
+- `GET|POST /api/knowledge/documents`, `GET /api/knowledge/documents/{id}/content`, `DELETE /api/knowledge/documents/{id}`.
 
 ## Traceability
 
 | Req | Code | Tests |
 | --- | --- | --- |
 | KNW-001 | `Core/Knowledge/KnowledgeContracts.cs` | — |
-| KNW-002, KNW-003 | `Integrations/Markdown/*` | `MarkdownSectionParserTests` |
+| KNW-002, KNW-003 | `Integrations/Markdown/*`, `Core/Knowledge/MarkdownSectionParser.cs` | `MarkdownSectionParserTests` |
+| KNW-005..007 | `Core/Knowledge/UploadedKnowledgeSource.cs`, `KnowledgeDocumentService.cs`, `DataLayer/Repositories/KnowledgeDocumentRepository.cs`, `Api/Endpoints/KnowledgeEndpoints.cs` | `KnowledgeUploadRulesTests`, `KnowledgeDocumentTests` |
 | KNW-004 | `Integrations/Confluence/*` | `ConfluenceStorageConverterTests` |
-| KNW-010..016 | `Knowledge/KnowledgeSyncService.cs`, `KnowledgeSyncScheduler.cs`, `Core/Knowledge/TextChunker.cs` | `TextChunkerTests` |
+| KNW-010..016 | `Knowledge/KnowledgeSyncService.cs`, `KnowledgeStartupSync.cs`, `KnowledgeSyncTrigger.cs`, `Core/Knowledge/TextChunker.cs`, `docker/knowledge-sync-cron/*` | `TextChunkerTests` |
 | KNW-017..019 | `Knowledge/IEmbeddingClient.cs`, `OllamaClient.cs`, `VoyageClient.cs`, `Core/DependencyInjection.cs` | `EmbeddingProviderTests` |
 | KNW-020 | `DataLayer/Mongo/MongoIndexInitializer.cs`, `DataLayer/Mongo/SearchIndexes.cs` | `EmbeddingProviderTests` |
 | KNW-030..033 | `Knowledge/KnowledgeSearchService.cs`, `QueryEmbeddingCache.cs`, `Core/Knowledge/RankFusion.cs`, `DataLayer/Repositories/KnowledgeChunkRepository.cs` | `RankFusionTests` |

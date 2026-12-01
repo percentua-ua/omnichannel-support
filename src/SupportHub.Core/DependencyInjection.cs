@@ -94,12 +94,13 @@ public static class DependencyInjection
             .ForSingletonConsumers()
             .AddSlowApiResilienceHandler();
 
-        services.Configure<KnowledgeOptions>(configuration.GetSection(KnowledgeOptions.SectionName));
         services.AddSingleton<QueryEmbeddingCache>();
         services.AddSingleton<KnowledgeSearchService>();
         services.AddSingleton<KnowledgeSyncService>();
         services.AddSingleton<KnowledgeSyncTrigger>();
+        services.AddSingleton<KnowledgeDocumentService>();
+        services.AddSingleton<IKnowledgeSource, UploadedKnowledgeSource>();
         services.AddSingleton<IJobHandler, KnowledgeSyncJobHandler>();
-        services.AddHostedService<KnowledgeSyncScheduler>();
+        services.AddHostedService<KnowledgeStartupSync>();
     }
 }

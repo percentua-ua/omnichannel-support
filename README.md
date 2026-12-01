@@ -37,7 +37,7 @@ reply with citations. A human operator approves, edits or rejects every draft be
 
 | Area | State |
 | --- | --- |
-| Telegram bot (polling + webhook) | done |
+| Telegram bot (webhook) | done |
 | Simulator channel (development) | done |
 | Inbox, replies, delivery jobs | done |
 | AI drafts (Claude) with citations and `needs_human` | done |
@@ -54,7 +54,7 @@ infrastructure: data, vectors, full-text search, job queue, locks and change eve
 ([ADR 0001](specs/decisions/0001-mongodb-only.md)). Every worker is safe to run in several instances.
 
 ```
- Telegram ──webhook/polling──┐                                   ┌── Claude (Anthropic Messages API)
+ Telegram ──webhook──────────┐                                   ┌── Claude (Anthropic Messages API)
  Simulator ──HTTP────────────┤                                   │
                              ▼                                   │
                     ┌──────────────────── SupportHub.Api ────────┴──────────────┐
@@ -62,8 +62,8 @@ infrastructure: data, vectors, full-text search, job queue, locks and change eve
                     │ InboxIngestService   ReplyService   InboxQueries           │
                     │ DraftWorker ─► DraftService ─► KnowledgeSearchService ─────┼── Voyage or Ollama (embeddings), Voyage (rerank)
                     │ JobWorker  ─► send_reply / knowledge_sync handlers         │
-                    │ KnowledgeSyncScheduler ─► KnowledgeSyncService ◄───────────┼── Markdown folder / Confluence
-                    │ TelegramPollingService   InboxChangeNotifier (change stream)│
+                    │ KnowledgeStartupSync  ─► KnowledgeSyncService ◄───────────┼── Markdown folder / Confluence
+                    │ InboxChangeNotifier (change stream)   webhook registrars    │
                     └───────────────────────────────┬────────────────────────────┘
                                                     ▼
                                MongoDB 8.3+ (mongod + mongot, replica set)
@@ -76,9 +76,9 @@ Grafana reads both, and its dashboards and alerts are provisioned from files
 | Project | Responsibility | Depends on |
 | --- | --- | --- |
 | `SupportHub.Common` | Enums, API DTOs, helpers (PII masking, message splitting, webhook signatures), telemetry names | nothing |
-| `SupportHub.DataLayer` | Entities, MongoDB (the only project using the driver), repositories, leases, transactions (`IUnitOfWork`), change stream; `AddDataLayer()` | Common |
+| `SupportHub.DataLayer` | Entities, MongoDB (the only project using the driver), repositories, locks, transactions (`IUnitOfWork`), change stream; `AddDataLayer()` | Common |
 | `SupportHub.Core` | Business logic: inbox, replies, AI drafts, knowledge sync/search, jobs; contracts integrations implement (`IChannelAdapter`, `IKnowledgeSource`, `IMessageTemplateCatalog`); `AddCore()` | DataLayer, Common |
-| `SupportHub.Integrations` | Channels (Telegram, WhatsApp, Instagram, Viber, Simulator) and knowledge sources (Markdown, Confluence); `AddIntegrations()` | Core |
+| `SupportHub.Integrations` | Channels (Telegram, WhatsApp, Instagram, Viber, Simulator) and knowledge sources (Markdown folder, Confluence); `AddIntegrations()` | Core |
 | `SupportHub.Api` | Minimal API endpoints, entity → DTO mapping, SignalR, hosting, OpenAPI | all of the above |
 
 Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stack.md).
@@ -89,13 +89,13 @@ Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stac
    stores contact, conversation, raw payload and message in **one transaction**; duplicates (same channel +
    external id) are ignored. The conversation becomes `WaitingOperator` and gets `draftDueAt = now + 5 s`.
 2. **Debounce.** More messages within 5 s push `draftDueAt` forward, so a burst produces one draft.
-3. **Draft.** `DraftWorker` claims due conversations (3-minute lease). `DraftService`:
+3. **Draft.** `DraftWorker` claims due conversations (3-minute lock). `DraftService`:
    - takes the last 20 messages and masks personal data (`PiiMasker`);
    - rewrites them into one search query (`Anthropic:FastModel`);
    - retrieves the top 5 knowledge chunks (hybrid search, below);
    - calls Claude (`Anthropic:Model`) with a structured-output JSON schema → answer, cited source ids, confidence,
      `needs_human`, reason, language;
-   - stores the draft (older pending drafts become `Superseded`).
+   - stores the draft (older pending drafts become `Obsolete`).
 4. **Review.** The operator approves (as-is or edited), rejects, or regenerates. Approving or a manual reply creates
    an outbound message + a `send_reply` job in one transaction.
 5. **Delivery.** `JobWorker` runs `send_reply` through the channel adapter (Telegram splits > 4096 characters),
@@ -151,7 +151,7 @@ docker compose up -d mongodb
 cd src/SupportHub.Api
 dotnet user-secrets set "Anthropic:ApiKey" "<key>"
 dotnet user-secrets set "Voyage:ApiKey" "<key>"
-dotnet user-secrets set "Telegram:BotToken" "<token>"     # optional
+dotnet user-secrets set "Telegram:BotToken" "<token>"     # optional, with WebhookUrl and WebhookSecret (see "Live Telegram")
 
 # 3. Run API (Development: Markdown sample knowledge base + Simulator enabled)
 dotnet run
@@ -182,11 +182,11 @@ Without API keys the app still runs: drafts and search are disabled and logged a
 ## Run everything locally (step by step)
 
 The full stack on one Windows machine: MongoDB in Docker, the API and admin UI on the host, free local embeddings
-with Ollama, Claude for drafts and, optionally, a live Instagram account through a tunnel. Secrets live in
+with Ollama, Claude for drafts and, optionally, a live Instagram account or Telegram bot through a tunnel. Secrets live in
 .NET user secrets (`%APPDATA%\Microsoft\UserSecrets\supporthub-api\secrets.json`), never in the repo.
 
 **Prerequisites:** .NET SDK 10.0.400+, Docker Desktop, [Ollama](#local-ollama-setup) with `bge-m3`. For the admin
-UI either Node 22+ or Docker (step 4). For Instagram also `cloudflared` (`winget install Cloudflare.cloudflared`).
+UI either Node 22+ or Docker (step 4). For Instagram or Telegram also `cloudflared` (`winget install Cloudflare.cloudflared`).
 
 ### 1. Start MongoDB
 
@@ -226,6 +226,7 @@ dotnet user-secrets set "Instagram:AccessToken" "<system-user token>"
 dotnet user-secrets set "Instagram:AccountId" "<Instagram account id>"
 dotnet user-secrets set "Meta:AppSecret" "<Meta app secret>"
 dotnet user-secrets set "Meta:VerifyToken" "<any random string>"
+# Telegram (optional): token, webhook URL and secret, see step 8
 dotnet user-secrets list   # check what is set
 ```
 
@@ -253,8 +254,9 @@ dotnet run
 ```
 
 Open **http://localhost:5080**: the admin UI (inbox, drafts, knowledge). `GET /api/system/status` should show
-embeddings `bge-m3` and AI enabled. On startup the sample knowledge base is synced; after that every 2 minutes in
-Development (Knowledge page → *Sync now* / *Full re-index*, or `POST /api/knowledge/sync` with `{"full": false}`).
+embeddings `bge-m3` and AI enabled. On startup the sample knowledge base is synced; after that after every upload or delete, daily from the
+`knowledge-sync-cron` container (when it runs), and on
+demand (Knowledge page → *Sync now* / *Full re-index*, or `POST /api/knowledge/sync` with `{"full": false}`).
 
 ### 6. Try it without any messenger
 
@@ -325,7 +327,42 @@ The app must be running and reachable through the tunnel while you run it, becau
 - A single `The SSL connection could not be established` on sending is a network blip: the job retries after 5 s
   (visible as attempt 2 in the *Delivery* dashboard).
 
-### 8. Stop
+### 8. Live Telegram (optional)
+
+Telegram delivers messages only by webhook ([ADR 0012](specs/decisions/0012-telegram-webhook-only.md)), so it uses
+the same tunnel as Instagram:
+
+1. Create your own test bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy its token. Don't use a
+   bot that another environment uses: registering a webhook moves all of that bot's messages to your machine.
+2. Start the tunnel in a second terminal and keep it running:
+
+   ```powershell
+   cloudflared tunnel --url http://localhost:5080
+   ```
+
+3. Configure the bot with the address the tunnel printed:
+
+   ```powershell
+   cd src/SupportHub.Api
+   dotnet user-secrets set "Telegram:BotToken" "<token from BotFather>"
+   dotnet user-secrets set "Telegram:WebhookUrl" "https://<random>.trycloudflare.com/webhooks/telegram"
+   dotnet user-secrets set "Telegram:WebhookSecret" (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }))
+   ```
+
+   For the Docker stack put the same values in `.env` as `Telegram__BotToken`, `Telegram__WebhookUrl` and
+   `Telegram__WebhookSecret`.
+4. Start (or restart) the API. It registers the webhook on every start and logs `Telegram webhook registered at …`.
+
+Write to the bot from your phone; the conversation shows up in the inbox, the draft a few seconds later.
+
+**After a tunnel restart** the address is new: update `Telegram:WebhookUrl` and restart the API. To see what Telegram
+has saved, including the last delivery error:
+
+```powershell
+Invoke-RestMethod "https://api.telegram.org/bot<token>/getWebhookInfo" | Select-Object -ExpandProperty result
+```
+
+### 9. Stop
 
 `Ctrl+C` in the API and tunnel terminals, then `docker compose stop mongodb` (data is kept; `docker compose down -v`
 wipes it).
@@ -541,7 +578,7 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | --- | --- | --- |
 | `Mongo` | `ConnectionString`, `Database` (`supporthub`) | required; replica set needed |
 | `Inbox` | `DraftDebounce` (`00:00:05`) | wait after the last customer message |
-| `Telegram` | `BotToken`, `Mode` (`Polling`/`Webhook`), `WebhookUrl`, `WebhookSecret` | disabled without token |
+| `Telegram` | `BotToken`, `WebhookUrl`, `WebhookSecret` | enabled with a token; the webhook URL is registered at startup (locally a tunnel address) |
 | `Meta` | `AppSecret`, `VerifyToken`, `GraphApiVersion` (`v24.0`) | shared by WhatsApp and Instagram webhooks |
 | `WhatsApp` | `AccessToken`, `PhoneNumberId`, `BusinessAccountId` | enabled when all three are set; webhook `/webhooks/whatsapp` |
 | `Instagram` | `AccessToken`, `AccountId`, `GraphHost` (`graph.facebook.com`; `graph.instagram.com` for Instagram-login tokens) | enabled when token and account id are set; webhook `/webhooks/instagram` |
@@ -550,7 +587,6 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | `Embeddings` | `Provider` (`Voyage`/`Ollama`) | which service embeds chunks and queries |
 | `Voyage` | `ApiKey`, `EmbeddingModel` (`voyage-3.5`), `Dimensions` (1024), `RerankModel` (`rerank-2.5`), `MinRelevance` (0.3) | with the Voyage provider, search is disabled without key; reranking always needs the key |
 | `Ollama` | `BaseUrl` (`http://localhost:11434/`), `EmbeddingModel` (`bge-m3`), `Dimensions` (1024), `BatchSize` (32) | used when `Embeddings:Provider` is `Ollama`; no key |
-| `Knowledge` | `SyncInterval` (15 min; 2 min in Development) | |
 | `MarkdownKnowledge` | `Path`, `BaseUrl` | enabled when `Path` is set |
 | `Confluence` | `BaseUrl`, `Email`, `ApiToken`, `SpaceKeys` | enabled when configured |
 | `Simulator` | `Enabled` | Development only |
@@ -572,8 +608,17 @@ Every integration is optional (NFR-005): missing configuration disables the feat
 - **Markdown folder** — every `*.md` under `MarkdownKnowledge:Path`; first `# H1` is the title; version is a content
   hash. Best kept in git so changes are reviewed ([ADR 0005](specs/decisions/0005-markdown-knowledge-source.md)).
 - **Confluence Cloud** — pages of `Confluence:SpaceKeys` via REST API v2; storage XHTML converted to sections.
+- **Uploads** — `.md` files uploaded on the Knowledge page or with `POST /api/knowledge/documents`, stored in
+  `knowledge_documents`; always enabled. A file with an existing name replaces it; delete removes it from search
+  ([ADR 0013](specs/decisions/0013-uploaded-knowledge-and-daily-sync.md)). From a terminal:
 
-**Sync** (startup + every `SyncInterval`, one at a time via a lease): changed documents are chunked
+  ```powershell
+  curl.exe -F "files=@shipping.md" -F "files=@returns.md" http://localhost:5080/api/knowledge/documents
+  ```
+
+  Up to 1 MB per file, UTF-8. There is no sign-in yet: anyone who can reach the API can change the knowledge base.
+
+**Sync** (startup, after uploads and deletes, on demand, and daily from the `knowledge-sync-cron` container; at most one queued): changed documents are chunked
 (≤ 2,400 characters, ~300 overlap), embedded with the configured provider (Voyage or Ollama) and upserted with deterministic ids; removed documents
 are deleted. State per source is in `sync_state`.
 
@@ -603,8 +648,9 @@ Vector search needs MongoDB 8.3+ Community with `mongot` (free) or Atlas; the de
 | `knowledge_chunks` | chunk text, metadata, embedding | search indexes `knowledge_vector`, `knowledge_text` |
 | `sync_state` | per-source sync results | |
 | `embedding_cache` | query embeddings | TTL 30 days |
+| `knowledge_documents` | uploaded Markdown files (the `uploads` source) | unique `fileName` |
 | `jobs` | durable job queue; `traceParent` links every attempt to the request that queued it | TTL 7 days on completed |
-| `leases` | named locks | |
+| `locks` | named locks with an expiry | |
 
 Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are stored as strings, fields in camelCase.
 
@@ -612,11 +658,11 @@ Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are
 
 | Worker | What it does | Coordination |
 | --- | --- | --- |
-| `JobWorker` | runs `send_reply` and `knowledge_sync` jobs | atomic claim with lease; backoff `5 s × 2^(n−1)` capped at 10 min; dead-letter after max attempts |
-| `DraftWorker` | generates drafts for due conversations | per-conversation lease (`draftLockedUntil`) |
-| `KnowledgeSyncScheduler` | enqueues syncs on schedule | lease `knowledge-sync-scheduler` |
-| `TelegramPollingService` | long-polls `getUpdates` (polling mode) | lease `telegram-poller` |
-| `TelegramWebhookRegistrar` | registers the webhook (webhook mode) | — |
+| `JobWorker` | runs `send_reply` and `knowledge_sync` jobs | atomic claim with a lock; backoff `5 s × 2^(n−1)` capped at 10 min; dead-letter after max attempts |
+| `DraftWorker` | generates drafts for due conversations | per-conversation lock (`draftLockedUntil`) |
+| `KnowledgeStartupSync` | queues a sync when the API starts | lock `knowledge-sync-startup` |
+| `knowledge-sync-cron` (container) | calls `POST /api/knowledge/sync` on `KNOWLEDGE_SYNC_CRON` (03:00 daily) | one call, one job |
+| `TelegramWebhookRegistrar` | registers `Telegram:WebhookUrl` at startup | — |
 | `InboxChangeNotifier` | change stream (`InboxChangeFeed` in DataLayer) → SignalR | resumes with resume token |
 
 ## HTTP API and realtime
@@ -642,7 +688,7 @@ dotnet test --project tests/SupportHub.UnitTests                         # one l
 | --- | --- | --- |
 | `SupportHub.UnitTests` | pure logic; spec coverage check | nothing |
 | `SupportHub.ApiTests` | routing, validation, webhook auth, problem details | nothing (no database) |
-| `SupportHub.IntegrationTests` | ingestion, leases, … against real MongoDB | Docker, or `SUPPORTHUB_TEST_MONGO=<connection string>`; skipped otherwise |
+| `SupportHub.IntegrationTests` | ingestion, locks, … against real MongoDB | Docker, or `SUPPORTHUB_TEST_MONGO=<connection string>`; skipped otherwise |
 | `web/` (`npm test`) | admin UI behaviour against a fake backend (Vitest + Testing Library) | Node |
 
 - Tests are tagged with the requirement they verify: `[Trait("Req", "CHN-017")]`; web test titles start with the id (`it("UI-020.a …")`).
@@ -671,7 +717,7 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 
 - **Database:** MongoDB 8.3+ replica set with `mongot` 1.70+ (`mongodb/mongodb-community-server` +
   `mongodb/mongodb-community-search`), or MongoDB Atlas. `mongodb-atlas-local` is for development and CI only.
-- **App:** one container/process of `SupportHub.Api`; scale horizontally — leases and atomic claims prevent duplicate work.
+- **App:** one container/process of `SupportHub.Api`; scale horizontally — locks and atomic claims prevent duplicate work.
 - **Telegram:** use `Webhook` mode with a public HTTPS URL and a random `WebhookSecret` in production.
 - **Meta and Viber:** webhooks need a public HTTPS URL; subscribe the `messages` field in the Meta app and use a
   random `Meta:VerifyToken`.

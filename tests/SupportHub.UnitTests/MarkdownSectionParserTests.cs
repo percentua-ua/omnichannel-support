@@ -1,5 +1,5 @@
 using SupportHub.Core.Knowledge;
-using SupportHub.Integrations.Markdown;
+
 
 namespace SupportHub.UnitTests;
 

@@ -32,7 +32,7 @@ internal static class WebhookEndpoints
             CancellationToken ct) =>
         {
             var settings = options.Value;
-            if (!settings.IsEnabled || settings.Mode != TelegramMode.Webhook)
+            if (!settings.IsEnabled)
             {
                 return Results.NotFound();
             }

@@ -19,7 +19,7 @@ flowchart LR
   CH --> WH
   JW --> CH
   UI <--> IA
-  API <--> M[(MongoDB<br/>data, queue, leases, search)]
+  API <--> M[(MongoDB<br/>data, queue, locks, search)]
   DW --> CL[Claude API<br/>Haiku, Sonnet]
   DW --> EM[Ollama / Voyage<br/>embeddings, rerank]
   API -- logs --> ES[(Elasticsearch)]
@@ -64,7 +64,7 @@ sequenceDiagram
   DW->>DB: vector search + full-text search, rank fusion
   DW->>S: top 5 sources + transcript (structured output)
   S-->>DW: answer, source_ids, confidence, needs_human
-  DW->>DB: save draft (Pending, or Superseded if operator replied)
+  DW->>DB: save draft (Pending, or Obsolete if a newer message arrived)
   DB-->>UI: change stream, inbox refreshes
 ```
 
@@ -76,15 +76,15 @@ stateDiagram-v2
   Pending --> Approved: operator sends as is
   Pending --> Edited: operator edits and sends
   Pending --> Rejected: operator rejects
-  Pending --> Superseded: newer draft or operator reply
-  [*] --> Superseded: operator replied while drafting
+  Pending --> Obsolete: newer draft or operator reply
+  [*] --> Obsolete: newer message while drafting
 ```
 
 ## Business rules
 
 Nothing reaches a customer without an operator: the AI only drafts, and the operator sends, edits or rejects.
 
-- **Draft-first review.** After a burst of customer messages, one draft is made. The operator can approve it as is (status Approved), edit and send (Edited), reject it (Rejected) or ask for a new one (`drafts/regenerate`). Only one draft per conversation is pending; a newer draft, or any reply by the operator, marks older ones Superseded.
+- **Draft-first review.** After a burst of customer messages, one draft is made. The operator can approve it as is (status Approved), edit and send (Edited), reject it (Rejected) or ask for a new one (`drafts/regenerate`). Only one draft per conversation is pending; a newer draft, or any reply by the operator, marks older ones Obsolete.
 - **Needs human.** Claude sets `needs_human` for refunds, account actions, legal or medical questions, upset customers, counterfeit or damage claims, and answers the knowledge base does not cover. The app also sets it when no sources were found. The inbox shows the flag and the reason.
 - **Reply windows** (`ReplyWindow.cs`). Each channel decides when a free-form reply is allowed:
 
@@ -105,9 +105,9 @@ All slow or retryable work runs in background services inside the API process, c
 | Worker | What it does | Coordination | Timing |
 | --- | --- | --- | --- |
 | `DraftWorker` | Claims a conversation whose draft is due and generates the draft | Claim by `findOneAndUpdate`, lock of 3 minutes on the conversation | Waits 5 s after the last customer message (`Inbox:DraftDebounce`); polls every 1 s |
-| `JobWorker` | Runs queued jobs: `send_reply`, `knowledge_sync` | Job is leased for the handler timeout + 30 s | Polls every 1 s when idle |
-| `KnowledgeSyncScheduler` | Enqueues an incremental knowledge sync | Named lease in `leases`, so only one instance schedules | Every 15 minutes (`Knowledge:SyncInterval`) |
-| Telegram polling / webhook registrars | Keep Telegram, Viber connected at startup |  | Startup |
+| `JobWorker` | Runs queued jobs: `send_reply`, `knowledge_sync` | Job is locked for the handler timeout + 30 s | Polls every 1 s when idle |
+| `KnowledgeStartupSync` | Enqueues an incremental knowledge sync | Named lock in `locks`, so only one instance queues it | At startup; uploads, deletes and the daily `knowledge-sync-cron` call queue one too |
+| Telegram / Viber webhook registrars | Register the webhook URL with Telegram and Viber |  | Startup |
 
 **Job retries.** A failed job is retried after 5 s × 2^(attempt − 1), capped at 10 minutes: 5 s, 10 s, 20 s, 40 s. After the last attempt (5 for replies, 3 for knowledge sync), or on a permanent error such as a closed reply window, the job becomes **dead** and the message is marked as failed. Dead jobs trigger the *Dead job* alert in Grafana.
 
@@ -119,7 +119,7 @@ All slow or retryable work runs in background services inside the API process, c
 ```mermaid
 stateDiagram-v2
   [*] --> Pending: enqueued (same transaction as the message)
-  Pending --> Running: JobWorker leases it
+  Pending --> Running: JobWorker locks it
   Running --> Done: handler succeeded
   Running --> Pending: failed, retry after backoff
   Running --> Dead: attempts used up or permanent error
@@ -127,7 +127,7 @@ stateDiagram-v2
   Dead --> [*]: Dead job alert
 ```
 
-A draft that was being written when an operator replied is saved as Superseded, not shown. Messages that arrive while a draft is being written set a new due time, so the conversation gets a fresh draft afterwards.
+A draft that was being written when an operator replied or the customer wrote again is saved as Obsolete, not shown. Messages that arrive while a draft is being written set a new due time, so the conversation gets a fresh draft afterwards.
 
 ## Channels
 
@@ -135,13 +135,13 @@ Every channel is an adapter (`src/SupportHub.Integrations/<name>`) that turns th
 
 | Channel | Receives | Sends | Notes |
 | --- | --- | --- | --- |
-| Telegram | Webhook `/webhooks/telegram`, or long polling when no public URL | Bot API | Webhook registered at startup |
+| Telegram | Webhook `/webhooks/telegram` | Bot API | Webhook registered at startup ([ADR 0012](../specs/decisions/0012-telegram-webhook-only.md)) |
 | WhatsApp | Webhook `/webhooks/whatsapp` (Meta) | Graph API | Signed with the Meta app secret; 24-hour window, templates |
 | Instagram | Webhook `/webhooks/instagram` (Meta) | Graph API | Same signature check; 24-hour / 7-day window |
 | Viber | Webhook `/webhooks/viber` | Viber REST API | Webhook registered at startup |
 | Simulator | `/api/simulator` endpoints | Stored only | For demos and tests without real accounts |
 
-Meta webhooks answer the GET verification handshake with the verify token and reject POSTs whose signature does not match. Duplicate deliveries are detected by the provider's message id and ignored. Locally, Meta and Viber reach the API through a Cloudflare tunnel (see the README).
+Meta webhooks answer the GET verification handshake with the verify token and reject POSTs whose signature does not match. Duplicate deliveries are detected by the provider's message id and ignored. Locally, Meta, Telegram and Viber reach the API through a Cloudflare tunnel (see the README).
 
 ## Data model
 
@@ -158,7 +158,7 @@ Everything lives in one MongoDB database; no other database is used.
 | `knowledge_chunks` | Knowledge base chunks with embeddings; vector and full-text search indexes | Replaced at each sync |
 | `embedding_cache` | Embeddings of search queries | 30 days |
 | `sync_state` | Last knowledge sync per source | Forever |
-| `leases` | Named locks, such as the knowledge sync scheduler | Until they expire |
+| `locks` | Named locks, such as the knowledge sync scheduler | Until they expire |
 
 Indexes and TTLs are created at startup by `MongoIndexInitializer`. Transactions need a replica set, which the `mongodb` container provides.
 
@@ -169,12 +169,13 @@ Indexes and TTLs are created at startup by `MongoIndexInitializer`. Transactions
 | Container | Image | Port | Role |
 | --- | --- | --- | --- |
 | `api` | Built from `src/SupportHub.Api/Dockerfile` | 5080 | .NET 10 API, background workers, and the built React operator UI |
+| `knowledge-sync-cron` | Built from `docker/knowledge-sync-cron` (Alpine, crond, curl) | — | Calls `POST /api/knowledge/sync` daily (`KNOWLEDGE_SYNC_CRON`, default 03:00 in `KNOWLEDGE_SYNC_TZ`) |
 | `mongodb` | MongoDB Atlas Local (mongot) | 27017 | All data, vector and full-text search, transactions |
 | `elasticsearch` | Elasticsearch 9 | 9200 (localhost only) | Logs, 15 days |
 | `tempo` | Grafana Tempo | 3200, 4317 | Traces, 5 days |
 | `grafana` | Grafana | 3000 | Dashboards, alerts, playlist |
 
-Outside Docker: **Ollama** on the host (embeddings, model `bge-m3`), the **Anthropic API** (drafts), optionally **Voyage** (reranking), and a **Cloudflare tunnel** so Meta and Viber can reach the local API.
+Outside Docker: **Ollama** on the host (embeddings, model `bge-m3`), the **Anthropic API** (drafts), optionally **Voyage** (reranking), and a **Cloudflare tunnel** so Meta, Telegram and Viber can reach the local API.
 
 **Configuration and secrets.** Settings are in `appsettings.json`; secrets never are. Locally they live in .NET user secrets; for Docker in `.env` (template: `.env.example`): `Anthropic__ApiKey`, Meta app secret and verify token, channel tokens, `Voyage__ApiKey`, and the `ALERT_*` mail settings. Real-time inbox updates go to the UI over SignalR (`/hubs/inbox`), driven by MongoDB change streams.
 
@@ -187,4 +188,4 @@ Outside Docker: **Ollama** on the host (embeddings, model `bge-m3`), the **Anthr
 - Reranking is off until a Voyage key is set.
 - Personal data masking misses names, addresses and local phone numbers.
 - No metrics store; see [the Prometheus plan](prometheus-plan.md) for when to add one.
-- The local setup depends on a Cloudflare quick tunnel whose URL changes on every restart, so the Meta and Viber webhooks must be re-registered.
+- The local setup depends on a Cloudflare quick tunnel whose URL changes on every restart, so the Meta webhook must be updated and the API restarted with the new Telegram and Viber webhook URLs.

@@ -24,13 +24,13 @@
 **Steps:** Start the app; inspect indexes on `raw_events`.
 **Expected:** TTL index on `receivedAt` with 90 days.
 
-### TC-INB-004 — Manual reply is queued and supersedes the draft
+### TC-INB-004 — Manual reply is queued and makes the draft obsolete
 - **Refs:** INB-010
 - **Level:** integration · **Type:** functional · **Priority:** high
 - **Automation:** planned
 
 **Steps:** Conversation with a pending draft; send a manual reply.
-**Expected:** Outbound message `Pending`, a `send_reply` job, draft `Superseded`, conversation `WaitingCustomer`, unread 0.
+**Expected:** Outbound message `Pending`, a `send_reply` job, draft `Obsolete`, conversation `WaitingCustomer`, unread 0.
 
 ### TC-INB-005 — Empty reply is rejected
 - **Refs:** INB-011
@@ -71,3 +71,11 @@
 
 **Steps:** Create 120 conversations / messages; page with `limit=50` and `before`.
 **Expected:** Newest first, filter by status works, `limit` capped at 100, no duplicates across pages.
+
+### TC-INB-010 — Older message arriving late keeps the newer preview
+- **Refs:** INB-003
+- **Level:** integration · **Type:** functional · **Priority:** low
+- **Automation:** automated — `InboxIngestTests.Older_message_arriving_late_keeps_the_newer_preview`
+
+**Steps:** Ingest a message sent at 09:59:30, then one from the same chat sent at 09:59:00.
+**Expected:** The preview shows the 09:59:30 message; `lastMessageAt` is 09:59:30; unread 2.

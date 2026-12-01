@@ -11,10 +11,14 @@ public interface IJobRepository
     Task InsertAsync(Job job, IDbSession? session, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Claims the job due longest, including running jobs whose worker lease expired (crashed worker): marks it running,
-    /// owned by <paramref name="workerId"/> for <paramref name="lease"/>, and counts the attempt.
+    /// Claims the job due longest, including running jobs whose worker's lock expired (crashed worker): marks it running,
+    /// owned by <paramref name="workerId"/> for <paramref name="lockDuration"/>, and counts the attempt.
     /// </summary>
-    Task<Job?> ClaimNextAsync(string workerId, DateTime now, TimeSpan lease, CancellationToken cancellationToken);
+    Task<Job?> ClaimNextAsync(string workerId, DateTime now, TimeSpan lockDuration, CancellationToken cancellationToken);
+
+    /// <summary>Moves the job's lock expiry to <paramref name="lockedUntil"/>, if <paramref name="job"/>'s worker still owns it.</summary>
+    /// <returns>False when another worker owns the job now.</returns>
+    Task<bool> SetLockAsync(Job job, DateTime lockedUntil, CancellationToken cancellationToken);
 
     /// <summary>Marks the job done, if <paramref name="job"/>'s worker still owns it.</summary>
     Task CompleteAsync(Job job, DateTime completedAt, CancellationToken cancellationToken);
@@ -29,8 +33,8 @@ public interface IJobRepository
     /// <returns>False when the job is missing or not dead.</returns>
     Task<bool> RetryDeadAsync(string id, DateTime runAt, CancellationToken cancellationToken);
 
-    /// <summary>True when a job of <paramref name="type"/> is pending or running.</summary>
-    Task<bool> HasActiveAsync(string type, CancellationToken cancellationToken);
+    /// <summary>True when a job of <paramref name="type"/> is waiting in the queue (pending, not yet running).</summary>
+    Task<bool> HasPendingAsync(string type, CancellationToken cancellationToken);
 
     /// <summary>Newest first.</summary>
     Task<List<Job>> ListAsync(JobStatus? status, int limit, CancellationToken cancellationToken);

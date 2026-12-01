@@ -55,7 +55,6 @@ public static class DependencyInjection
                 new TelegramBotClient(new TelegramBotClientOptions(sp.GetRequiredService<IOptions<TelegramOptions>>().Value.BotToken), http));
         services.AddSingleton<IChannelAdapter, TelegramChannelAdapter>();
         services.AddHostedService<TelegramWebhookRegistrar>();
-        services.AddHostedService<TelegramPollingService>();
     }
 
     private static void AddMeta(IServiceCollection services, IConfiguration configuration) =>

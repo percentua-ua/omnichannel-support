@@ -98,6 +98,9 @@ services:
       Embeddings__Provider: ${Embeddings__Provider:-Voyage}
       Ollama__BaseUrl: ${Ollama__BaseUrl:-http://host.docker.internal:11434/}
       # Optional live channels (same keys as dotnet user-secrets, with __ instead of :).
+      Telegram__BotToken: ${Telegram__BotToken:-}
+      Telegram__WebhookUrl: ${Telegram__WebhookUrl:-}
+      Telegram__WebhookSecret: ${Telegram__WebhookSecret:-}
       Instagram__AccessToken: ${Instagram__AccessToken:-}
       Instagram__AccountId: ${Instagram__AccountId:-}
       Instagram__GraphHost: ${Instagram__GraphHost:-graph.facebook.com}
@@ -114,6 +117,22 @@ services:
         condition: service_started
       elasticsearch:
         condition: service_healthy
+
+  # Daily incremental knowledge sync: calls POST /api/knowledge/sync on a cron schedule (ADR 0013).
+  # For an API running on the host, set KNOWLEDGE_SYNC_URL=http://host.docker.internal:5080/api/knowledge/sync in .env
+  # and start it with: docker compose up -d --no-deps knowledge-sync-cron
+  knowledge-sync-cron:
+    build:
+      context: docker/knowledge-sync-cron
+    environment:
+      KNOWLEDGE_SYNC_CRON: ${KNOWLEDGE_SYNC_CRON:-0 3 * * *}
+      KNOWLEDGE_SYNC_URL: ${KNOWLEDGE_SYNC_URL:-http://api:8080/api/knowledge/sync}
+      TZ: ${KNOWLEDGE_SYNC_TZ:-UTC}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - api
+    restart: unless-stopped
 
 volumes:
   db:

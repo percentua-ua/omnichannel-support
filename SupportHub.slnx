@@ -11,4 +11,137 @@
     <Project Path="tests/SupportHub.IntegrationTests/SupportHub.IntegrationTests.csproj" />
     <Project Path="tests/SupportHub.ApiTests/SupportHub.ApiTests.csproj" />
   </Folder>
+  <Folder Name="/specs/">
+    <File Path="specs/README.md" />
+  </Folder>
+  <Folder Name="/specs/_templates/">
+    <File Path="specs/_templates/adr.md" />
+    <File Path="specs/_templates/design.md" />
+    <File Path="specs/_templates/spec.md" />
+    <File Path="specs/_templates/tasks.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/" />
+  <Folder Name="/specs/capabilities/admin-ui/">
+    <File Path="specs/capabilities/admin-ui/spec.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/api/">
+    <File Path="specs/capabilities/api/openapi.json" />
+    <File Path="specs/capabilities/api/spec.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/assistant-rules/">
+    <File Path="specs/capabilities/assistant-rules/spec.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/channels/">
+    <File Path="specs/capabilities/channels/instagram.md" />
+    <File Path="specs/capabilities/channels/meta.md" />
+    <File Path="specs/capabilities/channels/reply-window.md" />
+    <File Path="specs/capabilities/channels/spec.md" />
+    <File Path="specs/capabilities/channels/telegram.md" />
+    <File Path="specs/capabilities/channels/viber.md" />
+    <File Path="specs/capabilities/channels/whatsapp.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/drafts/">
+    <File Path="specs/capabilities/drafts/spec.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/inbox/">
+    <File Path="specs/capabilities/inbox/spec.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/jobs/">
+    <File Path="specs/capabilities/jobs/spec.md" />
+  </Folder>
+  <Folder Name="/specs/capabilities/knowledge/">
+    <File Path="specs/capabilities/knowledge/design.md" />
+    <File Path="specs/capabilities/knowledge/spec.md" />
+  </Folder>
+  <Folder Name="/specs/decisions/">
+    <File Path="specs/decisions/0001-mongodb-only.md" />
+    <File Path="specs/decisions/0002-telegram-bot-account.md" />
+    <File Path="specs/decisions/0003-draft-first.md" />
+    <File Path="specs/decisions/0004-claude-and-voyage.md" />
+    <File Path="specs/decisions/0005-markdown-knowledge-source.md" />
+    <File Path="specs/decisions/0006-ollama-local-embeddings.md" />
+    <File Path="specs/decisions/0007-structured-output-for-drafts.md" />
+    <File Path="specs/decisions/0008-opentelemetry-logs.md" />
+    <File Path="specs/decisions/0009-tracing-and-provisioned-dashboards.md" />
+    <File Path="specs/decisions/0010-elastic-stack-and-grafana.md" />
+    <File Path="specs/decisions/0011-tempo-for-traces.md" />
+    <File Path="specs/decisions/0012-telegram-webhook-only.md" />
+    <File Path="specs/decisions/0013-uploaded-knowledge-and-daily-sync.md" />
+    <File Path="specs/decisions/README.md" />
+  </Folder>
+  <Folder Name="/specs/product/">
+    <File Path="specs/product/glossary.md" />
+    <File Path="specs/product/non-functional.md" />
+    <File Path="specs/product/tech-stack.md" />
+    <File Path="specs/product/vision.md" />
+  </Folder>
+  <Folder Name="/web/">
+    <File Path="web/components.json" />
+    <File Path="web/index.html" />
+    <File Path="web/package.json" />
+    <File Path="web/tsconfig.json" />
+    <File Path="web/vite.config.ts" />
+  </Folder>
+  <Folder Name="/web/src/">
+    <File Path="web/src/App.test.tsx" />
+    <File Path="web/src/App.tsx" />
+    <File Path="web/src/index.css" />
+    <File Path="web/src/main.tsx" />
+  </Folder>
+  <Folder Name="/web/src/api/">
+    <File Path="web/src/api/ApiProvider.tsx" />
+    <File Path="web/src/api/client.ts" />
+    <File Path="web/src/api/queries.ts" />
+    <File Path="web/src/api/schema.ts" />
+  </Folder>
+  <Folder Name="/web/src/components/">
+    <File Path="web/src/components/Layout.tsx" />
+    <File Path="web/src/components/StatusBanner.test.ts" />
+    <File Path="web/src/components/StatusBanner.tsx" />
+  </Folder>
+  <Folder Name="/web/src/components/ui/">
+    <File Path="web/src/components/ui/alert.tsx" />
+    <File Path="web/src/components/ui/badge.tsx" />
+    <File Path="web/src/components/ui/button.tsx" />
+    <File Path="web/src/components/ui/card.tsx" />
+    <File Path="web/src/components/ui/input.tsx" />
+    <File Path="web/src/components/ui/textarea.tsx" />
+  </Folder>
+  <Folder Name="/web/src/features/" />
+  <Folder Name="/web/src/features/inbox/">
+    <File Path="web/src/features/inbox/ConversationList.tsx" />
+    <File Path="web/src/features/inbox/ConversationView.test.tsx" />
+    <File Path="web/src/features/inbox/ConversationView.tsx" />
+    <File Path="web/src/features/inbox/DraftCard.tsx" />
+    <File Path="web/src/features/inbox/DraftPanel.test.tsx" />
+    <File Path="web/src/features/inbox/DraftPanel.tsx" />
+    <File Path="web/src/features/inbox/InboxPage.test.tsx" />
+    <File Path="web/src/features/inbox/InboxPage.tsx" />
+    <File Path="web/src/features/inbox/MessageBubble.tsx" />
+    <File Path="web/src/features/inbox/ReplyBox.tsx" />
+    <File Path="web/src/features/inbox/ReplyWindow.test.tsx" />
+    <File Path="web/src/features/inbox/ReplyWindowNotice.tsx" />
+    <File Path="web/src/features/inbox/SimulatorForm.tsx" />
+    <File Path="web/src/features/inbox/TemplatePicker.tsx" />
+  </Folder>
+  <Folder Name="/web/src/features/jobs/">
+    <File Path="web/src/features/jobs/JobsPage.test.tsx" />
+    <File Path="web/src/features/jobs/JobsPage.tsx" />
+  </Folder>
+  <Folder Name="/web/src/features/knowledge/">
+    <File Path="web/src/features/knowledge/KnowledgePage.test.tsx" />
+    <File Path="web/src/features/knowledge/KnowledgePage.tsx" />
+  </Folder>
+  <Folder Name="/web/src/lib/">
+    <File Path="web/src/lib/format.ts" />
+    <File Path="web/src/lib/utils.ts" />
+  </Folder>
+  <Folder Name="/web/src/realtime/">
+    <File Path="web/src/realtime/useInboxEvents.test.ts" />
+    <File Path="web/src/realtime/useInboxEvents.ts" />
+  </Folder>
+  <Folder Name="/web/src/test/">
+    <File Path="web/src/test/fakeApi.tsx" />
+    <File Path="web/src/test/setup.ts" />
+  </Folder>
 </Solution>

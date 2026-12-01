@@ -20,7 +20,9 @@ public sealed class ConversationDtoTests
             LastInboundAt = now.AddDays(-2)
         };
 
-        var dto = conversation.ToDto(now);
+        DtoMapping.Configure();
+
+        var dto = conversation.AdaptAt<ConversationDto>(now);
 
         Assert.Equal(new ReplyWindowDto(ReplyWindowState.HumanAgent, now.AddDays(5)), dto.ReplyWindow);
     }

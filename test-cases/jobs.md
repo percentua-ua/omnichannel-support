@@ -13,7 +13,7 @@
 - **Level:** integration · **Type:** functional · **Priority:** high
 - **Automation:** planned
 
-**Steps:** Enqueue in a transaction; claim from two workers concurrently; let one lease expire.
+**Steps:** Enqueue in a transaction; claim from two workers concurrently; let one lock expire.
 **Expected:** Each job claimed by one worker; the expired one is claimable again.
 
 ### TC-JOB-003 — Dead-lettering
@@ -48,10 +48,10 @@
 **Steps:** Produce a dead `send_reply` job (no channel configured); POST `/api/jobs/{id}/retry`.
 **Expected:** 202; job `Pending` with attempts 0; retrying a non-dead job → 409.
 
-### TC-JOB-007 — Leases are exclusive until they expire
+### TC-JOB-007 — Locks are exclusive until they expire
 - **Refs:** JOB-010
 - **Level:** integration · **Type:** functional · **Priority:** high
-- **Automation:** automated — `LeaseRepositoryTests.Lease_is_exclusive_until_it_expires`
+- **Automation:** automated — `LockRepositoryTests.Lock_is_exclusive_until_it_expires`
 
 **Steps:** A acquires; B tries; A renews; time passes the TTL; B tries.
 **Expected:** B fails, A renews, B succeeds after expiry.

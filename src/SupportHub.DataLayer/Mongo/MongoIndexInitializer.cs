@@ -79,6 +79,10 @@ internal sealed class MongoIndexInitializer(
             Builders<KnowledgeChunk>.IndexKeys.Ascending(x => x.Source).Ascending(x => x.SourceId),
             new CreateIndexOptions { Name = "source_sourceId" }), cancellationToken: ct);
 
+        await context.KnowledgeDocuments.Indexes.CreateOneAsync(new CreateIndexModel<KnowledgeDocument>(
+            Builders<KnowledgeDocument>.IndexKeys.Ascending(x => x.FileName),
+            new CreateIndexOptions { Unique = true, Name = "fileName_unique" }), cancellationToken: ct);
+
         await context.EmbeddingCache.Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(
             Builders<BsonDocument>.IndexKeys.Ascending("createdAt"),
             new CreateIndexOptions { Name = "ttl_createdAt", ExpireAfter = TimeSpan.FromDays(30) }), cancellationToken: ct);

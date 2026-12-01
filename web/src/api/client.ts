@@ -12,6 +12,7 @@ export type Job = Schemas["JobDto"];
 export type JobStatus = Schemas["JobStatus"];
 export type KnowledgeStatus = Schemas["KnowledgeStatusDto"];
 export type KnowledgeHit = Schemas["KnowledgeHitDto"];
+export type KnowledgeDocument = Schemas["KnowledgeDocumentDto"];
 export type SyncState = Schemas["SyncStateDto"];
 export type SystemStatus = Schemas["SystemStatusDto"];
 export type ReplyWindow = Schemas["ReplyWindowDto"];
@@ -77,6 +78,18 @@ export function createApi(fetchImpl: typeof fetch = (...args) => globalThis.fetc
     knowledgeStatus: async () => unwrap(await client.GET("/api/knowledge/status")),
     syncKnowledge: async (full: boolean) => unwrap(await client.POST("/api/knowledge/sync", { body: { full } })),
     searchKnowledge: async (q: string) => unwrap(await client.GET("/api/knowledge/search", { params: { query: { q, limit: 5 } } })),
+    knowledgeDocuments: async () => unwrap(await client.GET("/api/knowledge/documents")),
+    /** KNW-006: one multipart request with every file under `files`. */
+    uploadKnowledgeDocuments: async (files: File[]) => {
+      const form = new FormData();
+      for (const file of files) {
+        form.append("files", file, file.name);
+      }
+      return unwrap(await client.POST("/api/knowledge/documents", { body: { files: [] }, bodySerializer: () => form }));
+    },
+    knowledgeDocumentContent: async (documentId: string) =>
+      unwrap(await client.GET("/api/knowledge/documents/{id}/content", { ...id(documentId), parseAs: "text" })),
+    deleteKnowledgeDocument: async (documentId: string) => unwrap(await client.DELETE("/api/knowledge/documents/{id}", id(documentId))),
 
     jobs: async (status?: JobStatus) => unwrap(await client.GET("/api/jobs", { params: { query: { status, limit: 100 } } })),
     retryJob: async (jobId: string) => unwrap(await client.POST("/api/jobs/{id}/retry", id(jobId))),
