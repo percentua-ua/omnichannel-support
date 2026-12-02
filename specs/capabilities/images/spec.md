@@ -165,7 +165,7 @@ query rewrite, the draft and the operator can all use it.
 | IMG-015..017 | `Images/DescribeImageJobHandler.cs`, `DataLayer/Repositories/MessageRepository.cs` | `DescribeImageJobTests`, `IntegrationTests/ImageTests` |
 | IMG-020, IMG-023 | `Ai/DraftPrompts.cs` | `UnitTests/ImageTests` |
 | IMG-021 | `Images/ImageDraftWait.cs`, `Ai/DraftService.cs` | `UnitTests/ImageTests` |
-| IMG-030, IMG-043 | `Common/Dtos/MessageDto.cs`, `web/src/features/inbox/MessageBubble.tsx` | `MessageBubble.test.tsx`, `IntegrationTests/ImageTests` |
+| IMG-030, IMG-043 | `Common/Dtos/MessageDto.cs`, `src/frontend/src/features/inbox/MessageBubble.tsx` | `MessageBubble.test.tsx`, `IntegrationTests/ImageTests` |
 | IMG-031 | `DataLayer/Mongo/InboxChangeFeed.cs` (unchanged: message updates are already pushed) | `IntegrationTests/ImageTests` |
 | IMG-040, IMG-041, IMG-044 | `Images/DescribeImageJobHandler.cs`, `DataLayer/Repositories/AttachmentImageRepository.cs`, `Mongo/MongoIndexInitializer.cs` | `DescribeImageJobTests` |
 | IMG-042 | `Api/Endpoints/InboxEndpoints.cs`, `Inbox/InboxQueries.cs` | `IntegrationTests/ImageTests` |

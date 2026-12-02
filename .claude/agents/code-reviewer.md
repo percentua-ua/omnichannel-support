@@ -31,7 +31,7 @@ validated and size-limited; SSRF on media downloads; injection into Mongo filter
 
 **3. Spec & contract drift** - behaviour differs from the spec or an approved ADR; requirement added without
 test/test-case/traceability update; `openapi.json` changed without `api/spec.md`; DTO changed without
-regenerating `web/src/api/schema.ts`; entity returned from the API instead of a DTO.
+regenerating `src/frontend/src/api/schema.ts`; entity returned from the API instead of a DTO.
 
 **4. Architecture** - dependency direction `Api → Integrations → Core → DataLayer → Common`; only DataLayer
 touches `MongoDB.Driver`; Core never uses `MongoContext`; no new infrastructure besides MongoDB (NFR-001);

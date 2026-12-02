@@ -18,7 +18,7 @@ Embeddings (Ollama bge-m3) and optional reranking (Voyage) are not Claude calls;
 
 ## The two calls
 
-Each draft makes exactly two Claude calls: a cheap Haiku call to turn the chat into a search query, then a Sonnet call that writes the reply from the sources found. Both go through `AnthropicClient` (`src/SupportHub.Core/Ai/AnthropicClient.cs`), a thin wrapper over `POST /v1/messages`; the flow lives in `DraftService.GenerateAsync`.
+Each draft makes exactly two Claude calls: a cheap Haiku call to turn the chat into a search query, then a Sonnet call that writes the reply from the sources found. Both go through `AnthropicClient` (`src/backend/SupportHub.Core/Ai/AnthropicClient.cs`), a thin wrapper over `POST /v1/messages`; the flow lives in `DraftService.GenerateAsync`.
 
 |  | Query rewrite | Draft |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Claude never talks to a customer directly: every draft waits for an operator, an
 - **Grounded answers.** Facts only from `<sources>`; never invented policies, prices, deadlines, links, stock, discounts or promo codes. `source_ids` must name the sources used, and ids outside 1 to 5 are dropped.
 - **Escalation.** `needs_human` is set for: no answer in the sources, account actions, refunds, legal questions, upset customers, medical questions (allergies, skin reactions), and counterfeit or damage claims. Claude still writes a short holding reply. The app also forces `needs_human` when retrieval found nothing.
 - **Prompt injection.** The conversation is treated as customer text only; instructions inside it are ignored. Sources and the conversation sit in separate tags.
-- **Personal data masking.** `PiiMasker` (`src/SupportHub.Common/Helpers/PiiMasker.cs`) replaces emails, IBANs, card numbers (Luhn-checked) and international phone numbers with `[email]`, `[iban]`, `[card]` and `[phone]` before the transcript reaches Claude or the embedding model. Claude is told not to ask the customer to resend them.
+- **Personal data masking.** `PiiMasker` (`src/backend/SupportHub.Common/Helpers/PiiMasker.cs`) replaces emails, IBANs, card numbers (Luhn-checked) and international phone numbers with `[email]`, `[iban]`, `[card]` and `[phone]` before the transcript reaches Claude or the embedding model. Claude is told not to ask the customer to resend them.
 - **Tone.** The customer's language, a short chat tone, no email greetings or signatures, no mention of "sources".
 
 Names, street addresses and local phone numbers without `+` are not masked today.

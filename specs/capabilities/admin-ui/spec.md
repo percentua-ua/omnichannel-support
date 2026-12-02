@@ -18,10 +18,10 @@ A web app where operators work the unified inbox: read conversations, review AI 
 
 ## Technical constraints
 
-- React 19 + TypeScript + Vite in `web/`; TanStack Query for server state; `@microsoft/signalr` for live updates.
-- Styling: Tailwind CSS v4 with shadcn/ui components (Radix primitives, copied into `web/src/components/ui`).
+- React 19 + TypeScript + Vite in `src/frontend/`; TanStack Query for server state; `@microsoft/signalr` for live updates.
+- Styling: Tailwind CSS v4 with shadcn/ui components (Radix primitives, copied into `src/frontend/src/components/ui`).
 - Tests: Vitest + Testing Library, one test per acceptance criterion, named with the criterion id (e.g. `UI-020.a …`).
-- Dev server proxies `/api` and `/hubs` to `http://localhost:5080`; production build goes to `src/SupportHub.Api/wwwroot` (API-012).
+- Dev server proxies `/api` and `/hubs` to `http://localhost:5080`; production build goes to `src/backend/SupportHub.Api/wwwroot` (API-012).
 - API types are generated from [`../api/openapi.json`](../api/openapi.json) (e.g. `openapi-typescript`), never hand-written; no business logic in the UI.
 
 ## Requirements
@@ -79,20 +79,20 @@ A web app where operators work the unified inbox: read conversations, review AI 
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| UI-001 | `web/src/App.tsx`, `web/src/components/Layout.tsx` | `App.test.tsx` |
-| UI-002 | `web/src/components/StatusBanner.tsx` | `StatusBanner.test.ts`, `App.test.tsx` |
-| UI-003 | `web/src/realtime/useInboxEvents.ts`, `web/src/components/Layout.tsx` | `useInboxEvents.test.ts`; UI-003.a manual (TC-UI-002) |
-| UI-010 | `web/src/features/inbox/ConversationList.tsx` | `InboxPage.test.tsx` |
-| UI-011 | `web/src/features/inbox/ConversationView.tsx`, `MessageBubble.tsx` | `InboxPage.test.tsx` |
-| UI-012 | `web/src/features/inbox/ReplyBox.tsx` | `ConversationView.test.tsx` |
-| UI-013 | `web/src/features/inbox/ConversationView.tsx` | `ConversationView.test.tsx` |
-| UI-014 | `web/src/features/inbox/ReplyWindowNotice.tsx`, `ReplyBox.tsx`, `DraftCard.tsx` | `ReplyWindow.test.tsx` |
-| UI-015 | `web/src/features/inbox/TemplatePicker.tsx` | `ReplyWindow.test.tsx` |
-| UI-020..023 | `web/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
-| UI-030..032 | `web/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
-| UI-040 | `web/src/features/jobs/JobsPage.tsx` | `JobsPage.test.tsx` |
-| UI-050 | `web/src/features/inbox/SimulatorForm.tsx` | `InboxPage.test.tsx` |
-| (all) | API types: `web/src/api/schema.ts` (`npm run gen:api`), client: `web/src/api/client.ts` | |
+| UI-001 | `src/frontend/src/App.tsx`, `src/frontend/src/components/Layout.tsx` | `App.test.tsx` |
+| UI-002 | `src/frontend/src/components/StatusBanner.tsx` | `StatusBanner.test.ts`, `App.test.tsx` |
+| UI-003 | `src/frontend/src/realtime/useInboxEvents.ts`, `src/frontend/src/components/Layout.tsx` | `useInboxEvents.test.ts`; UI-003.a manual (TC-UI-002) |
+| UI-010 | `src/frontend/src/features/inbox/ConversationList.tsx` | `InboxPage.test.tsx` |
+| UI-011 | `src/frontend/src/features/inbox/ConversationView.tsx`, `MessageBubble.tsx` | `InboxPage.test.tsx` |
+| UI-012 | `src/frontend/src/features/inbox/ReplyBox.tsx` | `ConversationView.test.tsx` |
+| UI-013 | `src/frontend/src/features/inbox/ConversationView.tsx` | `ConversationView.test.tsx` |
+| UI-014 | `src/frontend/src/features/inbox/ReplyWindowNotice.tsx`, `ReplyBox.tsx`, `DraftCard.tsx` | `ReplyWindow.test.tsx` |
+| UI-015 | `src/frontend/src/features/inbox/TemplatePicker.tsx` | `ReplyWindow.test.tsx` |
+| UI-020..023 | `src/frontend/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
+| UI-030..032 | `src/frontend/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
+| UI-040 | `src/frontend/src/features/jobs/JobsPage.tsx` | `JobsPage.test.tsx` |
+| UI-050 | `src/frontend/src/features/inbox/SimulatorForm.tsx` | `InboxPage.test.tsx` |
+| (all) | API types: `src/frontend/src/api/schema.ts` (`npm run gen:api`), client: `src/frontend/src/api/client.ts` | |
 
 ## Open questions
 

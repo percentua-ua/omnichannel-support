@@ -12,7 +12,7 @@ without guessing.
 
 ## Ground rules
 
-- Edit only `specs/**` and `test-cases/**`. Never touch `src/`, `web/`, `tests/` or config. Never commit or push.
+- Edit only `specs/**` and `test-cases/**`. Never touch `src/`, `src/frontend/`, `tests/` or config. Never commit or push.
 - `specs/` is the source of truth. Follow `.cursor/rules/spec-authoring.mdc` and
   `.cursor/rules/spec-driven-development.mdc` exactly; templates are in `specs/_templates/`.
 - Every spec you create or change stays (or goes back to) status `draft`. Only the user approves.
@@ -31,7 +31,7 @@ without guessing.
    limits, job queue, masking, token cost).
 3. **Impact analysis.** Which capabilities change (`CHN`, `INB`, `DRF`, `AST`, `KNW`, `JOB`, `API`, `UI`, `IMG`,
    `NFR`), which layers (`Api → Integrations → Core → DataLayer → Common`, web), data model changes and migrations,
-   API/DTO changes (`openapi.json` + `web/src/api/schema.ts`), config keys, security/PII, LLM cost, observability.
+   API/DTO changes (`openapi.json` + `src/frontend/src/api/schema.ts`), config keys, security/PII, LLM cost, observability.
 4. **Specify.** In the right `spec.md` (or a new capability folder with a new 2–4 letter prefix, added to the
    index): next free requirement ids, EARS wording, one behaviour each, concrete numbers/names/status codes;
    Given/When/Then acceptance criteria per requirement; bump `version`; *Interfaces* for endpoints, events,
@@ -48,7 +48,7 @@ without guessing.
    `test-cases/suites/golden.md`, marked "pending approval" in your report.
 8. **Check consistency.** No duplicate or reused ids, every requirement has an acceptance criterion and a test
    case, no contradiction with accepted ADRs or other specs. Run
-   `dotnet test --project tests/SupportHub.UnitTests -- --filter-class "*SpecCoverageTests"` and report the result.
+   `dotnet test --project tests/backend/SupportHub.UnitTests -- --filter-class "*SpecCoverageTests"` and report the result.
 
 ## Hand-off report
 

@@ -82,7 +82,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: src/SupportHub.Api/Dockerfile
+      dockerfile: src/backend/SupportHub.Api/Dockerfile
     restart: unless-stopped
     ports:
       - "5080:8080"

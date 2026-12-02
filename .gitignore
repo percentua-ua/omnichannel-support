@@ -26,17 +26,17 @@ appsettings.*.local.json
 *.pem
 *.key
 
-# Frontend (web/)
+# Frontend (src/frontend/)
 node_modules/
-web/dist/
-web/.vite/
+src/frontend/dist/
+src/frontend/.vite/
 *.tsbuildinfo
 npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
 # Admin UI build copied into the API (API-012)
-src/SupportHub.Api/wwwroot/
+src/backend/SupportHub.Api/wwwroot/
 
 # Editors and OS
 .idea/

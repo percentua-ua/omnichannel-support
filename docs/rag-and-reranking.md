@@ -113,7 +113,7 @@ Retrieval quality is checked at three levels: unit tests for the mechanics, an e
 
 | Level | What | How to run or see it |
 | --- | --- | --- |
-| Mechanics | Unit tests for chunking, Markdown and Confluence parsing, rank fusion and the embedding providers (`TextChunkerTests`, `MarkdownSectionParserTests`, `ConfluenceStorageConverterTests`, `RankFusionTests`, `EmbeddingProviderTests`) | `dotnet test --project tests/SupportHub.UnitTests` |
+| Mechanics | Unit tests for chunking, Markdown and Confluence parsing, rank fusion and the embedding providers (`TextChunkerTests`, `MarkdownSectionParserTests`, `ConfluenceStorageConverterTests`, `RankFusionTests`, `EmbeddingProviderTests`) | `dotnet test --project tests/backend/SupportHub.UnitTests` |
 | Answers | The assistant eval suite: 16 test conversations (`TC-AST-001` … `TC-AST-016`) with expected answers, sent through the simulator | `./samples/perfume-shop/simulate.ps1`, then compare with `samples/perfume-shop/test-conversations.md`; record pass/fail per case (`test-cases/suites/evals.md`) |
 | Live | Draft confidence, *needs human* share and failures; the time of the embedding call | Grafana *AI drafts* and *Performance* dashboards |
 | One draft | The search query Claude Haiku produced, the cited sources, and the trace with each step's timing | admin UI (draft and its citations), MongoDB `drafts.searchQuery`, the draft's trace in Grafana |
