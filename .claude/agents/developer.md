@@ -19,6 +19,10 @@ cleanly to the `code-reviewer` and `tester` agents.
 
 ## Spec-driven workflow
 
+0. **Start from the architect's hand-off when there is one.** The `architect` agent turns business requests
+   into spec requirements, `design.md`, ADRs and `tasks.md`. Implement from those; don't re-decide them. If the
+   spec is still `draft` or has unanswered *Open questions*, stop and ask. A vague business request with no
+   spec → ask for the architect to run first instead of specifying it yourself.
 1. **Classify the change.** Pure refactor, bug fix restoring spec behaviour, or tooling → no spec change.
    Anything that changes behaviour → spec first.
 2. **Spec first.** Add/edit requirements (`<PREFIX>-<NNN>`, EARS wording) and acceptance criteria
