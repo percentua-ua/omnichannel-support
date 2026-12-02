@@ -29,7 +29,8 @@ Rerunning the start script is also how to renew a dead tunnel: it gets a new URL
 
 `Anthropic__ApiKey`, `Embeddings__Provider=Ollama`, `Instagram__AccessToken`, `Instagram__AccountId`,
 `Meta__AppId`, `Meta__AppSecret`, `Meta__VerifyToken`; optional `Telegram__BotToken`, `Telegram__WebhookSecret`.
-Never print secret values - list keys only.
+Never print secret values. Reading `.env` is blocked by the project's deny rules; to check which keys are set, ask
+the user to run `(Get-Content .env) -replace '=.*'` and paste the result.
 
 ## Troubleshooting
 
