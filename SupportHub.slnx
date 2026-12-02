@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/.claude/" />
   <Folder Name="/.claude/agents/">
+    <File Path=".claude/agents/architect.md" />
     <File Path=".claude/agents/code-reviewer.md" />
     <File Path=".claude/agents/developer.md" />
     <File Path=".claude/agents/tester.md" />
