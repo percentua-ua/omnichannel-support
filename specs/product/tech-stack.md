@@ -4,7 +4,7 @@ Changing anything here needs a new decision record in `../decisions/`.
 
 | Area | Choice |
 | --- | --- |
-| Backend | .NET 10, ASP.NET Core minimal APIs, SignalR, `BackgroundService` workers |
+| Backend | .NET 10, ASP.NET Core MVC controllers, SignalR, `BackgroundService` workers |
 | Database | MongoDB 8.3+ Community with `mongot` (vector + full-text search), replica set; dev: `mongodb/mongodb-atlas-local` (`docker-compose.yml`) |
 | Driver | MongoDB.Driver 3.x |
 | Mapping | Mapster 10 (entity → API DTO, `Api/Mapping/DtoMappingRegister.cs`) |

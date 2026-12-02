@@ -20,11 +20,11 @@ specs/
 
 ## Workflow
 
-1. **Write or change the spec** (`/new-spec <idea>` in Cursor, or copy `_templates/spec.md`). Status `draft`.
+1. **Write or change the spec** (the `architect` agent, or copy `_templates/spec.md`). Status `draft`.
 2. **Review** the requirements and acceptance criteria. When agreed, set status `approved`.
-3. **Generate the code** (`/implement-spec specs/capabilities/<name>`). The agent implements only what the spec
+3. **Generate the code** (the `developer` agent). The agent implements only what the spec
    says, writes a test per acceptance criterion, and fills in the traceability table.
-4. **Verify** (`/verify-spec specs/capabilities/<name>`): every requirement maps to code and a passing test. Status `implemented`.
+4. **Verify** (the `code-reviewer` agent and `SpecCoverageTests`): every requirement maps to code and a passing test. Status `implemented`.
 5. Behaviour changes later? Back to step 1 — edit the spec, bump `version`, then regenerate.
 
 ## Conventions
@@ -48,10 +48,12 @@ specs/
 | [AI drafts](capabilities/drafts/spec.md) | DRF | implemented |
 | [Assistant rules](capabilities/assistant-rules/spec.md) · [eval cases](../test-cases/assistant-rules.md) | AST | implemented |
 | [Knowledge](capabilities/knowledge/spec.md) · [design](capabilities/knowledge/design.md) | KNW | implemented |
+| [Confluence webhook](capabilities/knowledge/confluence-webhook.md) · [tasks](capabilities/knowledge/tasks.md) | KNW | draft |
 | [Jobs and coordination](capabilities/jobs/spec.md) | JOB | implemented |
 | [API and realtime](capabilities/api/spec.md) · [openapi.json](capabilities/api/openapi.json) | API | implemented |
 | [Admin UI](capabilities/admin-ui/spec.md) | UI | implemented |
 | [Image descriptions](capabilities/images/spec.md) · [design](capabilities/images/design.md) | IMG | implemented |
+| [Tenants](capabilities/tenancy/spec.md) · [catalog](capabilities/tenancy/catalog.md) · [design](capabilities/tenancy/design.md) | TEN | implemented |
 
 Decisions: [decisions/README.md](decisions/README.md). `../omnichannel-support-plan.md` is the original planning
 document; these specs supersede it.

@@ -2,7 +2,7 @@
 title: Admin UI
 prefix: UI
 status: implemented
-version: 3
+version: 6
 ---
 
 # Admin UI
@@ -13,7 +13,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 
 ## Scope
 
-- In: inbox, conversation view with draft review, knowledge page, jobs page, system status banner, simulator panel (development).
+- In: tenant picker and switcher with tenant icons ([TEN-060..065](../tenancy/spec.md)), inbox, conversation view with draft review, knowledge page, jobs page, system status banner, simulator panel (development).
 - Out: login (no auth yet, NFR open question), mobile layout, dark mode.
 
 ## Technical constraints
@@ -21,16 +21,16 @@ A web app where operators work the unified inbox: read conversations, review AI 
 - React 19 + TypeScript + Vite in `src/frontend/`; TanStack Query for server state; `@microsoft/signalr` for live updates.
 - Styling: Tailwind CSS v4 with shadcn/ui components (Radix primitives, copied into `src/frontend/src/components/ui`).
 - Tests: Vitest + Testing Library, one test per acceptance criterion, named with the criterion id (e.g. `UI-020.a …`).
-- Dev server proxies `/api` and `/hubs` to `http://localhost:5080`; production build goes to `src/backend/SupportHub.Api/wwwroot` (API-012).
+- Dev server proxies `/api` and `/hubs` (all tenant-scoped, `/api/t/{tenantId}/…`) to `http://localhost:5080`; production build goes to `src/backend/SupportHub.Api/wwwroot` (API-012).
 - API types are generated from [`../api/openapi.json`](../api/openapi.json) (e.g. `openapi-typescript`), never hand-written; no business logic in the UI.
 
 ## Requirements
 
 ### Layout and status
 
-- **UI-001** The app shall have three pages: Inbox (default), Knowledge, Jobs, reachable from a top navigation bar.
-- **UI-002** The app shall show a warning banner when AI drafts or embeddings are disabled, or no channel / knowledge source is configured (`/api/system/status`).
-- **UI-003** The app shall connect to `/hubs/inbox`, refetch affected data on `inboxChanged`, refetch everything after a reconnect, and show a "live / reconnecting" indicator.
+- **UI-001** The app shall have three pages per tenant: Inbox (default), Knowledge, Jobs, at `/t/{tenantId}/inbox`, `/knowledge`, `/jobs` (TEN-060), reachable from a top navigation bar.
+- **UI-002** The app shall show a warning banner when AI drafts or embeddings are disabled, or no channel / knowledge source is configured (`/api/t/{tenantId}/system/status`).
+- **UI-003** The app shall connect to the current tenant's hub `/hubs/t/{tenantId}/inbox`, refetch affected data on `inboxChanged`, refetch everything after a reconnect, and show a "live / reconnecting" indicator.
 
 ### Inbox
 
@@ -60,7 +60,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 
 ### Simulator (development)
 
-- **UI-050** When the Simulator channel is enabled, the inbox shall show a "Simulate customer" form (name, message) that posts to `/api/simulator/messages`.
+- **UI-050** When the Simulator channel is enabled, the inbox shall show a "Simulate customer" form (name, message) that posts to `/api/t/{tenantId}/simulator/messages`.
 
 ## Acceptance criteria
 
@@ -79,7 +79,8 @@ A web app where operators work the unified inbox: read conversations, review AI 
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| UI-001 | `src/frontend/src/App.tsx`, `src/frontend/src/components/Layout.tsx` | `App.test.tsx` |
+| UI-001 | `src/frontend/src/App.tsx`, `src/frontend/src/components/Layout.tsx` (`TenantLayout`) | `App.test.tsx` |
+| (tenants, TEN-060..065) | `src/frontend/src/features/tenants/*`, `src/frontend/src/api/ApiProvider.tsx` (`TenantProvider`) | `App.test.tsx` |
 | UI-002 | `src/frontend/src/components/StatusBanner.tsx` | `StatusBanner.test.ts`, `App.test.tsx` |
 | UI-003 | `src/frontend/src/realtime/useInboxEvents.ts`, `src/frontend/src/components/Layout.tsx` | `useInboxEvents.test.ts`; UI-003.a manual (TC-UI-002) |
 | UI-010 | `src/frontend/src/features/inbox/ConversationList.tsx` | `InboxPage.test.tsx` |

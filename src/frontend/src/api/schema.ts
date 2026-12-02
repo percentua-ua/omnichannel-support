@@ -4,231 +4,7 @@
  */
 
 export interface paths {
-    "/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["HealthDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/system/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SystemStatusDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/channels/whatsapp/templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WhatsAppTemplateDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/messages/{id}/attachments/{index}/image": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    index: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "image/jpeg": string;
-                        "image/png": string;
-                    };
-                };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    status?: components["schemas"]["JobStatus"];
-                    limit?: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["JobDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/jobs/{id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Accepted */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/conversations": {
+    "/api/t/{tenantId}/conversations": {
         parameters: {
             query?: never;
             header?: never;
@@ -243,7 +19,9 @@ export interface paths {
                     limit?: number;
                 };
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -267,7 +45,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}": {
+    "/api/t/{tenantId}/conversations/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -280,6 +58,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -311,7 +90,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}/messages": {
+    "/api/t/{tenantId}/conversations/{id}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -327,6 +106,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -350,6 +130,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -383,7 +164,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}/draft": {
+    "/api/t/{tenantId}/conversations/{id}/draft": {
         parameters: {
             query?: never;
             header?: never;
@@ -396,6 +177,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -427,7 +209,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}/messages/template": {
+    "/api/t/{tenantId}/conversations/{id}/messages/template": {
         parameters: {
             query?: never;
             header?: never;
@@ -442,6 +224,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -475,7 +258,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}/read": {
+    "/api/t/{tenantId}/channels/whatsapp/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WhatsAppTemplateDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{tenantId}/conversations/{id}/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -490,6 +310,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -517,7 +338,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}/status": {
+    "/api/t/{tenantId}/conversations/{id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -532,6 +353,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -563,7 +385,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{id}/drafts/regenerate": {
+    "/api/t/{tenantId}/conversations/{id}/drafts/regenerate": {
         parameters: {
             query?: never;
             header?: never;
@@ -578,6 +400,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -605,7 +428,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/drafts/{id}/approve": {
+    "/api/t/{tenantId}/messages/{id}/attachments/{index}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    index: number;
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": string;
+                        "image/png": string;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{tenantId}/drafts/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -620,6 +490,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -653,7 +524,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/drafts/{id}/reject": {
+    "/api/t/{tenantId}/drafts/{id}/reject": {
         parameters: {
             query?: never;
             header?: never;
@@ -668,6 +539,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -699,7 +571,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/knowledge/status": {
+    "/api/t/{tenantId}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: components["schemas"]["JobStatus"];
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{tenantId}/jobs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{tenantId}/knowledge/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -710,7 +658,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -734,7 +684,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/knowledge/sync": {
+    "/api/t/{tenantId}/knowledge/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -747,7 +697,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody: {
@@ -771,7 +723,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/knowledge/search": {
+    "/api/t/{tenantId}/knowledge/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -785,7 +737,9 @@ export interface paths {
                     limit?: number;
                 };
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -809,7 +763,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/knowledge/documents": {
+    "/api/t/{tenantId}/knowledge/documents": {
         parameters: {
             query?: never;
             header?: never;
@@ -820,7 +774,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -841,7 +797,9 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody: {
@@ -878,7 +836,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/knowledge/documents/{id}/content": {
+    "/api/t/{tenantId}/knowledge/documents/{id}/content": {
         parameters: {
             query?: never;
             header?: never;
@@ -891,6 +849,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -922,7 +881,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/knowledge/documents/{id}": {
+    "/api/t/{tenantId}/knowledge/documents/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -938,6 +897,7 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    tenantId: string;
                 };
                 cookie?: never;
             };
@@ -964,40 +924,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/webhooks/telegram": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/webhooks/whatsapp": {
+    "/webhooks/meta/whatsapp": {
         parameters: {
             query?: never;
             header?: never;
@@ -1063,7 +990,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/webhooks/instagram": {
+    "/webhooks/meta/instagram": {
         parameters: {
             query?: never;
             header?: never;
@@ -1129,7 +1056,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/webhooks/viber": {
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/t/{tenantId}/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SystemStatusDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{id}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/svg+xml": string;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{tenantId}/telegram": {
         parameters: {
             query?: never;
             header?: never;
@@ -1142,7 +1220,44 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{tenantId}/viber": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1420,6 +1535,13 @@ export interface components {
             ai: components["schemas"]["AiStatusDto"];
             embeddings: components["schemas"]["EmbeddingsStatusDto"];
             knowledgeSources: string[];
+        };
+        /** @description A tenant in the picker and header. string TenantDto.IconUrl must only be shown as an image: the SVG is editable in MongoDB. */
+        TenantDto: {
+            id: string;
+            name: string;
+            description: string;
+            iconUrl: string;
         };
         TokenUsageDto: {
             /** Format: int32 */

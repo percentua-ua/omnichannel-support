@@ -44,12 +44,16 @@ public sealed class DtoMappingRegister : IRegister
 
 public static class DtoMapping
 {
-    /// <summary>Registers the rules on <see cref="TypeAdapterConfig.GlobalSettings"/> and compiles them, so a broken rule fails at startup.</summary>
-    public static void Configure()
+    /// <summary>Thread-safe and run once: test hosts start in parallel in one process and share the global settings.</summary>
+    private static readonly Lazy<bool> Configured = new(() =>
     {
         TypeAdapterConfig.GlobalSettings.Scan(typeof(DtoMappingRegister).Assembly);
         TypeAdapterConfig.GlobalSettings.Compile();
-    }
+        return true;
+    });
+
+    /// <summary>Registers the rules on <see cref="TypeAdapterConfig.GlobalSettings"/> and compiles them, so a broken rule fails at startup.</summary>
+    public static void Configure() => _ = Configured.Value;
 
     /// <summary>Maps with the current time as the <see cref="DtoMappingRegister.Now"/> parameter (conversations need it).</summary>
     public static TDestination AdaptAt<TDestination>(this object source, DateTime now) =>

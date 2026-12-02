@@ -8,7 +8,4 @@ public sealed class MongoOptions
 
     [Required]
     public string ConnectionString { get; set; } = "";
-
-    [Required]
-    public string Database { get; set; } = "supporthub";
 }

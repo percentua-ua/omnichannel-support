@@ -191,3 +191,75 @@
 
 **Steps:** Upload a `.md` file with a unique fact on the Knowledge page; wait for the sync (Sync state `uploads`); test-search the fact; delete the file and search again.
 **Expected:** The fact is found with a link to the file; after delete and the queued sync it is gone.
+
+### TC-KNW-025 — Confluence webhook is disabled without a secret or without Confluence
+- **Refs:** KNW-040
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** planned
+
+**Steps:** (1) Confluence configured, `Confluence:WebhookSecret` empty: POST `/webhooks/confluence` with any `X-Webhook-Secret`. (2) Secret set (32+ chars), `Confluence:ApiToken` empty: POST with the correct secret.
+**Expected:** 404 in both cases; no job queued.
+
+### TC-KNW-026 — Confluence webhook rejects a missing or wrong secret
+- **Refs:** KNW-041
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** planned
+
+**Steps:** Endpoint enabled. POST without the header; with a wrong secret of the same length; with a shorter one; with the correct secret in upper case.
+**Expected:** 401 each time; no `knowledge_sync` job is queued.
+
+### TC-KNW-027 — Confluence webhook queues an incremental sync
+- **Refs:** KNW-042
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** planned
+
+**Steps:** No sync queued. POST with the correct secret and an empty body. Clear the queue; repeat with body `not json` and `?full=true`; then with body `{"full": true}`.
+**Expected:** 202 each time; each queued `knowledge_sync` job has `full: false`.
+
+### TC-KNW-028 — Repeated Confluence webhook calls queue one sync
+- **Refs:** KNW-043
+- **Level:** integration · **Type:** functional · **Priority:** high
+- **Automation:** planned
+
+**Steps:** A pending `knowledge_sync` job exists. POST with the correct secret twice.
+**Expected:** Both 202; exactly one pending `knowledge_sync` job.
+
+### TC-KNW-029 — Confluence webhook without an embeddings provider
+- **Refs:** KNW-044
+- **Level:** api · **Type:** functional · **Priority:** medium
+- **Automation:** planned
+
+**Steps:** Confluence and secret configured, `Embeddings:Provider` Voyage, `Voyage:ApiKey` empty. POST with the correct secret.
+**Expected:** 409 problem details with the same message as `POST /api/knowledge/sync`; no job queued.
+
+### TC-KNW-030 — Oversized Confluence webhook body is rejected
+- **Refs:** KNW-045
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** planned
+
+**Steps:** Endpoint enabled. POST with the correct secret and a 65 KB body; then with a 1 KB body.
+**Expected:** 413 for 65 KB with no job queued; the 1 KB request is not rejected for size.
+
+### TC-KNW-031 — Confluence webhook never logs the payload or the secret
+- **Refs:** KNW-046
+- **Level:** integration · **Type:** security · **Priority:** high
+- **Automation:** planned
+
+**Steps:** Capture logs. POST with the correct secret and a body containing `SECRET-PAGE-TITLE-123`; POST once with a wrong secret.
+**Expected:** Neither `SECRET-PAGE-TITLE-123` nor either secret value appears in the log; one line with outcome `queued` and one with `unauthorized`.
+
+### TC-KNW-032 — Short webhook secret keeps the endpoint disabled
+- **Refs:** KNW-047
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** planned
+
+**Steps:** Confluence configured, `Confluence:WebhookSecret = short`. Start the API; POST with `X-Webhook-Secret: short`.
+**Expected:** Startup warning names `Confluence:WebhookSecret` without its value; the POST returns 404.
+
+### TC-KNW-033 — Confluence page edit is searchable after the Automation rule fires
+- **Refs:** KNW-042, KNW-043, KNW-010, KNW-011
+- **Level:** manual · **Type:** smoke · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Test Confluence space in `Confluence:SpaceKeys`; Automation rule set up as in `specs/capabilities/knowledge/design.md` (stable public URL). Add an invented fact to a page and publish; note the time; watch the Jobs page and test-search the fact. Then trash the page and search again; restore it and search again.
+**Expected:** The rule's audit log shows 202; a `knowledge_sync` job runs and the fact is found with a link to the page within the agreed time (proposed 5 minutes); after trash it is gone, after restore it is back.

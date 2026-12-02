@@ -1,4 +1,5 @@
 import { NavLink } from "react-router";
+import { useTenant } from "@/api/ApiProvider";
 import type { ConversationDto, ConversationStatus } from "@/api/client";
 import { useConversations } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +12,10 @@ const filters: { label: string; status?: ConversationStatus }[] = [
 ];
 
 function ConversationItem({ conversation: c }: { conversation: ConversationDto }) {
+  const tenant = useTenant();
   return (
     <NavLink
-      to={`/inbox/${c.id}`}
+      to={`/t/${tenant.id}/inbox/${c.id}`}
       className={({ isActive }) => cn("block border-b px-4 py-3 hover:bg-accent/60", isActive && "bg-accent")}
     >
       <div className="flex items-center gap-2">
@@ -38,7 +40,6 @@ function ConversationItem({ conversation: c }: { conversation: ConversationDto }
   );
 }
 
-/** UI-010 */
 export function ConversationList({ status, onStatusChange }: { status?: ConversationStatus; onStatusChange: (s?: ConversationStatus) => void }) {
   const { data: conversations = [], isLoading } = useConversations(status);
   return (

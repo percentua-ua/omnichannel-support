@@ -11,6 +11,8 @@ internal sealed class ViberChannelAdapter(ViberClient client, IOptions<ViberOpti
 
     public ChannelType Channel => ChannelType.Viber;
 
+    public bool IsEnabled => options.Value.IsEnabled;
+
     public async Task<SendResult> SendAsync(OutboundMessage message, CancellationToken cancellationToken)
     {
         string? lastToken = null;

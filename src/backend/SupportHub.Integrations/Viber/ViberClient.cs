@@ -1,12 +1,13 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using SupportHub.Common.Extensions;
 using SupportHub.Core.Integrations;
 
 namespace SupportHub.Integrations.Viber;
 
-/// <summary>Viber REST Bot API (<c>https://chatapi.viber.com/pa/</c>).</summary>
-public sealed class ViberClient(HttpClient http)
+/// <summary>Viber REST Bot API (<c>https://chatapi.viber.com/pa/</c>) with the current tenant's token.</summary>
+public sealed class ViberClient(HttpClient http, IOptions<ViberOptions> options)
 {
     /// <summary>receiverNotSubscribed (CHN-056).</summary>
     private const long ReceiverNotSubscribed = 6;
@@ -27,7 +28,9 @@ public sealed class ViberClient(HttpClient http)
 
     private async Task<JsonDocument> PostAsync(string path, object body, CancellationToken cancellationToken)
     {
-        using var response = await http.PostAsJsonAsync(path, body, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"https://chatapi.viber.com/pa/{path}") { Content = JsonContent.Create(body) };
+        request.Headers.Add("X-Viber-Auth-Token", options.Value.AuthToken);
+        using var response = await http.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
         var status = json.RootElement.Number("status");

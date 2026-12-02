@@ -30,6 +30,9 @@ public interface IChannelAdapter
 {
     ChannelType Channel { get; }
 
+    /// <summary>False when the current tenant hasn't configured the channel.</summary>
+    bool IsEnabled => true;
+
     Task<SendResult> SendAsync(OutboundMessage message, CancellationToken cancellationToken);
 }
 
@@ -41,6 +44,9 @@ public sealed record MediaContent(byte[] Bytes, string? MimeType);
 public interface IMediaDownloader
 {
     ChannelType Channel { get; }
+
+    /// <summary>False when the current tenant hasn't configured the channel.</summary>
+    bool IsEnabled => true;
 
     /// <exception cref="MediaTooLargeException">The file is larger than <paramref name="maxBytes"/>.</exception>
     Task<MediaContent> DownloadAsync(Attachment attachment, long maxBytes, CancellationToken cancellationToken);

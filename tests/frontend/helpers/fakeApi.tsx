@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { ApiProvider } from "@/api/ApiProvider";
-import { createApi, type ConversationDto, type Draft, type SystemStatus } from "@/api/client";
+import { ApiProvider, TenantProvider } from "@/api/ApiProvider";
+import { createApi, type ConversationDto, type Draft, type SystemStatus, type Tenant } from "@/api/client";
 
 /** `text` sends a plain body (e.g. a Markdown file) instead of JSON. */
 type Reply = { status?: number; body?: unknown; text?: string };
@@ -61,13 +61,31 @@ async function readBody(request: Request): Promise<unknown> {
   return text ? JSON.parse(text) : undefined;
 }
 
-export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeBackend>, path = "/") {
+export const tenant = (overrides: Partial<Tenant> = {}): Tenant => ({
+  id: "perfume",
+  name: "Aroma Lane",
+  description: "Online perfume shop",
+  iconUrl: "/api/tenants/perfume/icon",
+  ...overrides,
+});
+
+export const tenants = [tenant(), tenant({ id: "bags", name: "Mira Bags", description: "Online bag shop", iconUrl: "/api/tenants/bags/icon" })];
+
+/** Wraps a component in the given tenant, as the tenant pages do. */
+export function inTenant(value: Tenant = tenant()) {
+  return ({ children }: { children: ReactNode }) => <TenantProvider tenant={value}>{children}</TenantProvider>;
+}
+
+/** Feature components render inside `perfume` (the app shell resolves the tenant itself, from `GET /api/tenants`). */
+export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeBackend>, path = "/t/perfume/inbox") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const api = createApi(backend.fetch);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
+          <TenantProvider tenant={tenant()}>{children}</TenantProvider>
+        </MemoryRouter>
       </QueryClientProvider>
     </ApiProvider>
   );

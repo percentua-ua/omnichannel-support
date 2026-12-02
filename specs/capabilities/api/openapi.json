@@ -5,176 +5,7 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/health": {
-      "get": {
-        "tags": [
-          "System"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/system/status": {
-      "get": {
-        "tags": [
-          "System"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SystemStatusDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/channels/whatsapp/templates": {
-      "get": {
-        "tags": [
-          "Channels"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/WhatsAppTemplateDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/messages/{id}/attachments/{index}/image": {
-      "get": {
-        "tags": [
-          "Conversations"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "index",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "404": {
-            "description": "Not Found"
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "image/jpeg": {
-                "schema": {
-                  "type": "string",
-                  "format": "byte"
-                }
-              },
-              "image/png": {
-                "schema": {
-                  "type": "string",
-                  "format": "byte"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/jobs": {
-      "get": {
-        "tags": [
-          "Jobs"
-        ],
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/JobStatus"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/JobDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/jobs/{id}/retry": {
-      "post": {
-        "tags": [
-          "Jobs"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Accepted"
-          }
-        }
-      }
-    },
-    "/api/conversations": {
+    "/api/t/{tenantId}/conversations": {
       "get": {
         "tags": [
           "Conversations"
@@ -202,6 +33,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -221,7 +60,7 @@
         }
       }
     },
-    "/api/conversations/{id}": {
+    "/api/t/{tenantId}/conversations/{id}": {
       "get": {
         "tags": [
           "Conversations"
@@ -229,6 +68,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -253,7 +100,7 @@
         }
       }
     },
-    "/api/conversations/{id}/messages": {
+    "/api/t/{tenantId}/conversations/{id}/messages": {
       "get": {
         "tags": [
           "Conversations"
@@ -282,6 +129,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -307,6 +162,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -341,7 +204,7 @@
         }
       }
     },
-    "/api/conversations/{id}/draft": {
+    "/api/t/{tenantId}/conversations/{id}/draft": {
       "get": {
         "tags": [
           "Conversations"
@@ -349,6 +212,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -373,7 +244,7 @@
         }
       }
     },
-    "/api/conversations/{id}/messages/template": {
+    "/api/t/{tenantId}/conversations/{id}/messages/template": {
       "post": {
         "tags": [
           "Conversations"
@@ -381,6 +252,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -415,7 +294,39 @@
         }
       }
     },
-    "/api/conversations/{id}/read": {
+    "/api/t/{tenantId}/channels/whatsapp/templates": {
+      "get": {
+        "tags": [
+          "Channels"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WhatsAppTemplateDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/t/{tenantId}/conversations/{id}/read": {
       "post": {
         "tags": [
           "Conversations"
@@ -423,6 +334,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -440,7 +359,7 @@
         }
       }
     },
-    "/api/conversations/{id}/status": {
+    "/api/t/{tenantId}/conversations/{id}/status": {
       "post": {
         "tags": [
           "Conversations"
@@ -448,6 +367,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -475,7 +402,7 @@
         }
       }
     },
-    "/api/conversations/{id}/drafts/regenerate": {
+    "/api/t/{tenantId}/conversations/{id}/drafts/regenerate": {
       "post": {
         "tags": [
           "Conversations"
@@ -483,6 +410,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -500,7 +435,63 @@
         }
       }
     },
-    "/api/drafts/{id}/approve": {
+    "/api/t/{tenantId}/messages/{id}/attachments/{index}/image": {
+      "get": {
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/t/{tenantId}/drafts/{id}/approve": {
       "post": {
         "tags": [
           "Drafts"
@@ -508,6 +499,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -542,7 +541,7 @@
         }
       }
     },
-    "/api/drafts/{id}/reject": {
+    "/api/t/{tenantId}/drafts/{id}/reject": {
       "post": {
         "tags": [
           "Drafts"
@@ -550,6 +549,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -577,10 +584,97 @@
         }
       }
     },
-    "/api/knowledge/status": {
+    "/api/t/{tenantId}/jobs": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/JobStatus"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/t/{tenantId}/jobs/{id}/retry": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/api/t/{tenantId}/knowledge/status": {
       "get": {
         "tags": [
           "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -596,10 +690,20 @@
         }
       }
     },
-    "/api/knowledge/sync": {
+    "/api/t/{tenantId}/knowledge/sync": {
       "post": {
         "tags": [
           "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "content": {
@@ -618,7 +722,7 @@
         }
       }
     },
-    "/api/knowledge/search": {
+    "/api/t/{tenantId}/knowledge/search": {
       "get": {
         "tags": [
           "Knowledge"
@@ -639,6 +743,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -658,10 +770,20 @@
         }
       }
     },
-    "/api/knowledge/documents": {
+    "/api/t/{tenantId}/knowledge/documents": {
       "get": {
         "tags": [
           "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -682,6 +804,16 @@
       "post": {
         "tags": [
           "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "content": {
@@ -728,7 +860,7 @@
         }
       }
     },
-    "/api/knowledge/documents/{id}/content": {
+    "/api/t/{tenantId}/knowledge/documents/{id}/content": {
       "get": {
         "tags": [
           "Knowledge"
@@ -736,6 +868,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -760,7 +900,7 @@
         }
       }
     },
-    "/api/knowledge/documents/{id}": {
+    "/api/t/{tenantId}/knowledge/documents/{id}": {
       "delete": {
         "tags": [
           "Knowledge"
@@ -768,6 +908,14 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
             "in": "path",
             "required": true,
             "schema": {
@@ -785,19 +933,7 @@
         }
       }
     },
-    "/webhooks/telegram": {
-      "post": {
-        "tags": [
-          "Webhooks"
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/webhooks/whatsapp": {
+    "/webhooks/meta/whatsapp": {
       "get": {
         "tags": [
           "Webhooks"
@@ -832,7 +968,7 @@
         }
       }
     },
-    "/webhooks/instagram": {
+    "/webhooks/meta/instagram": {
       "get": {
         "tags": [
           "Webhooks"
@@ -867,10 +1003,144 @@
         }
       }
     },
-    "/webhooks/viber": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/t/{tenantId}/system/status": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenants": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TenantDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenants/{id}/icon": {
+      "get": {
+        "tags": [
+          "Tenants"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/{tenantId}/telegram": {
       "post": {
         "tags": [
           "Webhooks"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/webhooks/{tenantId}/viber": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -1877,6 +2147,30 @@
           }
         }
       },
+      "TenantDto": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "iconUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "iconUrl": {
+            "type": "string"
+          }
+        },
+        "description": "A tenant in the picker and header. string TenantDto.IconUrl must only be shown as an image: the SVG is editable in MongoDB."
+      },
       "TokenUsageDto": {
         "required": [
           "inputTokens",
@@ -1932,25 +2226,28 @@
   },
   "tags": [
     {
-      "name": "System"
+      "name": "Conversations"
     },
     {
       "name": "Channels"
     },
     {
-      "name": "Conversations"
+      "name": "Drafts"
     },
     {
       "name": "Jobs"
-    },
-    {
-      "name": "Drafts"
     },
     {
       "name": "Knowledge"
     },
     {
       "name": "Webhooks"
+    },
+    {
+      "name": "System"
+    },
+    {
+      "name": "Tenants"
     }
   ]
 }

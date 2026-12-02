@@ -14,7 +14,7 @@ support inbox with AI drafts). You review; you do not fix. Never edit, stage, co
    `git diff $(git merge-base HEAD origin/master)..HEAD`. Say which in the report.
 2. Read every changed file in full (not just hunks), plus the callers/callees a change affects.
 3. Read the governing spec: `specs/README.md` → `specs/capabilities/<area>/spec.md`, and any ADR in
-   `specs/decisions/` the change touches. Conventions: `.cursor/rules/*.mdc`.
+   `specs/decisions/` the change touches.
 
 ## What to look for (in priority order)
 

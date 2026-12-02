@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
+using SupportHub.Common.Tenancy;
 
 namespace SupportHub.Core.Http;
 
@@ -21,5 +22,18 @@ public static class HttpClientBuilderExtensions
             options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
             options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(180);
             options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(4);
+        });
+
+    /// <summary>
+    /// One pipeline (retry and circuit-breaker state) per tenant, for clients that call with the tenant's own key or
+    /// account: one tenant's bad key or exhausted quota doesn't open the circuit for the others.
+    /// The selector also runs once when the handler is built (often at startup, outside any tenant), so it must not
+    /// throw there; real requests always run inside a tenant.
+    /// </summary>
+    public static IHttpStandardResiliencePipelineBuilder PerTenant(this IHttpStandardResiliencePipelineBuilder builder) =>
+        builder.SelectPipelineBy(services =>
+        {
+            var tenantContext = services.GetRequiredService<ITenantContext>();
+            return _ => tenantContext.TryGetCurrent(out var tenant) ? tenant.Id : "(no tenant)";
         });
 }

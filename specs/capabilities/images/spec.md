@@ -168,7 +168,7 @@ query rewrite, the draft and the operator can all use it.
 | IMG-030, IMG-043 | `Common/Dtos/MessageDto.cs`, `src/frontend/src/features/inbox/MessageBubble.tsx` | `MessageBubble.test.tsx`, `IntegrationTests/ImageTests` |
 | IMG-031 | `DataLayer/Mongo/InboxChangeFeed.cs` (unchanged: message updates are already pushed) | `IntegrationTests/ImageTests` |
 | IMG-040, IMG-041, IMG-044 | `Images/DescribeImageJobHandler.cs`, `DataLayer/Repositories/AttachmentImageRepository.cs`, `Mongo/MongoIndexInitializer.cs` | `DescribeImageJobTests` |
-| IMG-042 | `Api/Endpoints/InboxEndpoints.cs`, `Inbox/InboxQueries.cs` | `IntegrationTests/ImageTests` |
+| IMG-042 | `Api/Controllers/InboxController.cs`, `Inbox/InboxQueries.cs` | `IntegrationTests/ImageTests` |
 
 ## Open questions
 

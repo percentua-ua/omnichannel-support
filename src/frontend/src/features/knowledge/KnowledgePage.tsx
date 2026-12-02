@@ -1,5 +1,6 @@
 import { Download, Eye, ExternalLink, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useTenant } from "@/api/ApiProvider";
 import type { KnowledgeDocument } from "@/api/client";
 import {
   useDeleteKnowledgeDocument,
@@ -16,7 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { dateTime } from "@/lib/format";
 
-/** UI-030 */
 function SyncStatus() {
   const { data } = useKnowledgeStatus();
   const sync = useSyncKnowledge();
@@ -75,8 +75,8 @@ function fileSize(bytes: number) {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-/** UI-032 */
 function UploadedDocuments() {
+  const tenant = useTenant();
   const { data } = useKnowledgeDocuments();
   const upload = useUploadKnowledgeDocuments();
   const remove = useDeleteKnowledgeDocument();
@@ -151,7 +151,7 @@ function UploadedDocuments() {
                         <Eye />
                       </Button>
                       <Button size="sm" variant="ghost" aria-label={`Download ${d.fileName}`} asChild>
-                        <a href={`/api/knowledge/documents/${d.id}/content`} download={d.fileName}>
+                        <a href={`/api/t/${tenant.id}/knowledge/documents/${d.id}/content`} download={d.fileName}>
                           <Download />
                         </a>
                       </Button>
@@ -188,7 +188,6 @@ function UploadedDocuments() {
   );
 }
 
-/** UI-031 */
 function TestSearch() {
   const [query, setQuery] = useState("");
   const search = useKnowledgeSearch();

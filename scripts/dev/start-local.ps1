@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-    Local run: Ollama + docker compose + Cloudflare quick tunnel, then points the Instagram (Meta) and
-    Telegram webhooks at the new tunnel URL. Reads .env (needs Meta__AppId, Meta__AppSecret, Meta__VerifyToken).
+    Local run: Ollama + docker compose + Cloudflare quick tunnel, then points perfume's Instagram (Meta) and bags's
+    Telegram webhooks at the new tunnel URL. Reads .env (Instagram needs Tenants__perfume__Meta__AppId, __AppSecret and
+    __VerifyToken; Telegram needs Tenants__bags__Telegram__BotToken).
 .EXAMPLE
     ./scripts/dev/start-local.ps1              # everything
     ./scripts/dev/start-local.ps1 -NoTunnel    # local only
@@ -36,9 +37,9 @@ if (-not $NoTunnel) {
     if (-not $tunnel) { throw 'No tunnel URL; see .local\cloudflared.log' }
     Write-Host "Tunnel: $tunnel" -ForegroundColor Green
 
-    if ($cfg.Telegram__BotToken) {
-        $lines = (Get-Content .env) -notmatch '^Telegram__WebhookUrl='
-        [IO.File]::WriteAllLines("$PWD\.env", [string[]]($lines + "Telegram__WebhookUrl=$tunnel/webhooks/telegram"))  # no BOM
+    if ($cfg.Tenants__bags__Telegram__BotToken) {
+        $lines = (Get-Content .env) -notmatch '^Tenants__bags__Telegram__WebhookUrl='
+        [IO.File]::WriteAllLines("$PWD\.env", [string[]]($lines + "Tenants__bags__Telegram__WebhookUrl=$tunnel/webhooks/bags/telegram"))  # no BOM
     }
 }
 
@@ -48,14 +49,16 @@ if (-not $NoTunnel) {
 if ($LASTEXITCODE) { throw 'docker compose up failed' }
 Wait-Up 'http://localhost:5080/health' 240
 
-# 4. Meta: Instagram webhook -> tunnel. Meta verifies the callback immediately, so the API must be reachable.
-if ($tunnel -and $cfg.Meta__AppId) {
+# 4. Meta: Instagram webhook (shared by all tenants, routed by account) -> tunnel. Uses perfume's Meta app.
+#    Meta verifies the callback immediately, so the API must be reachable.
+$metaAppId = $cfg.Tenants__perfume__Meta__AppId
+if ($tunnel -and $metaAppId) {
     Wait-Up "$tunnel/health" 90
-    $api = "https://graph.facebook.com/v24.0/$($cfg.Meta__AppId)/subscriptions"
-    $token = "$($cfg.Meta__AppId)|$($cfg.Meta__AppSecret)"
+    $api = "https://graph.facebook.com/v24.0/$metaAppId/subscriptions"
+    $token = "$metaAppId|$($cfg.Tenants__perfume__Meta__AppSecret)"
     Invoke-RestMethod -Method Post $api -Body @{
-        object = 'instagram'; callback_url = "$tunnel/webhooks/instagram"; fields = 'messages,messaging_postbacks'
-        verify_token = $cfg.Meta__VerifyToken; access_token = $token
+        object = 'instagram'; callback_url = "$tunnel/webhooks/meta/instagram"; fields = 'messages,messaging_postbacks'
+        verify_token = $cfg.Tenants__perfume__Meta__VerifyToken; access_token = $token
     } | Out-Null
     (Invoke-RestMethod "$api`?access_token=$token").data | Format-Table object, callback_url, active
 }

@@ -15,7 +15,34 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "Shops (labels.TenantId). All also matches log lines written outside any tenant (startup, health checks).",
+        "datasource": {
+          "type": "elasticsearch",
+          "uid": "es-logs"
+        },
+        "query": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "definition": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "* OR *:*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
   },
   "panels": [
     {
@@ -39,7 +66,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "message:\"failed\" AND metadata.Attempt:* AND labels.JobType:*",
+          "query": "(message:\"failed\" AND metadata.Attempt:* AND labels.JobType:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -121,7 +148,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "message:\"is dead\" OR message:\"could not be delivered\"",
+          "query": "(message:\"is dead\" OR message:\"could not be delivered\") AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -192,7 +219,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "message:\"sent on\" AND metadata.Attempt:*",
+          "query": "(message:\"sent on\" AND metadata.Attempt:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -267,7 +294,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "message:\"queued for conversation\"",
+          "query": "(message:\"queued for conversation\") AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {

@@ -1,7 +1,12 @@
+using System.Diagnostics;
+using OpenTelemetry;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 using SupportHub.Common.Observability;
+using SupportHub.Common.Tenancy;
 
 namespace SupportHub.Api.Observability;
 
@@ -12,12 +17,15 @@ namespace SupportHub.Api.Observability;
 /// <c>Elastic.Serilog.Sinks</c>. Each line carries the current trace and span id (<c>trace.id</c>, <c>span.id</c>).</item>
 /// <item>Traces: OpenTelemetry (section <c>Tracing</c>) records requests, outgoing HTTP calls and SupportHub's own
 /// spans and sends them over OTLP to Grafana Tempo.</item>
+/// <item>Both carry the current tenant: log property <c>TenantId</c>, span attribute <c>supporthub.tenant</c>.</item>
 /// </list>
 /// </summary>
 internal static class ObservabilityExtensions
 {
     public static WebApplicationBuilder AddSupportHubObservability(this WebApplicationBuilder builder)
     {
+        // ReadFrom.Services picks up enrichers registered in the container.
+        builder.Services.AddSingleton<ILogEventEnricher, TenantLogEnricher>();
         builder.Services.AddSerilog((services, logger) => logger
             .ReadFrom.Configuration(builder.Configuration)
             .ReadFrom.Services(services));
@@ -35,6 +43,7 @@ internal static class ObservabilityExtensions
                 .AddAttributes([new("deployment.environment.name", builder.Environment.EnvironmentName)]))
             .WithTracing(traces => traces
                 .AddSource(Telemetry.SourceName)
+                .AddProcessor(services => new TenantSpanProcessor(services.GetRequiredService<ITenantContext>()))
                 .AddAspNetCoreInstrumentation(options =>
                 {
                     // Trace what changes state: every webhook (incl. Meta's GET verification) and every non-GET API
@@ -49,6 +58,30 @@ internal static class ObservabilityExtensions
                 .AddOtlpExporter(options => options.Endpoint = endpoint));
 
         return builder;
+    }
+}
+
+/// <summary><c>TenantId</c> on every log entry written inside a tenant.</summary>
+internal sealed class TenantLogEnricher(ITenantContext tenantContext) : ILogEventEnricher
+{
+    public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
+    {
+        if (tenantContext.TryGetCurrent(out var tenant))
+        {
+            logEvent.AddPropertyIfAbsent(propertyFactory.CreateProperty("TenantId", tenant.Id));
+        }
+    }
+}
+
+/// <summary><c>supporthub.tenant</c> on every span started inside a tenant.</summary>
+internal sealed class TenantSpanProcessor(ITenantContext tenantContext) : BaseProcessor<Activity>
+{
+    public override void OnStart(Activity data)
+    {
+        if (tenantContext.TryGetCurrent(out var tenant))
+        {
+            data.SetTag("supporthub.tenant", tenant.Id);
+        }
     }
 }
 

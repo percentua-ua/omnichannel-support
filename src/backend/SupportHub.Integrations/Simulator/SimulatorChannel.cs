@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
 using SupportHub.Core.Integrations;
 
@@ -12,9 +13,11 @@ public sealed class SimulatorOptions
 }
 
 /// <summary>Fake messenger: customer messages come from an API call, replies are only logged.</summary>
-internal sealed class SimulatorChannelAdapter(TimeProvider clock, ILogger<SimulatorChannelAdapter> logger) : IChannelAdapter
+internal sealed class SimulatorChannelAdapter(IOptions<SimulatorOptions> options, TimeProvider clock, ILogger<SimulatorChannelAdapter> logger) : IChannelAdapter
 {
     public ChannelType Channel => ChannelType.Simulator;
+
+    public bool IsEnabled => options.Value.Enabled;
 
     public Task<SendResult> SendAsync(OutboundMessage message, CancellationToken cancellationToken)
     {

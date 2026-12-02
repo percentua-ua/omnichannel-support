@@ -7,7 +7,7 @@ import { KnowledgePage } from "@/features/knowledge/KnowledgePage";
 describe("knowledge page", () => {
   it("UI-030 shows sync state per source and triggers a sync and a full re-index", async () => {
     const backend = fakeBackend({
-      "GET /api/knowledge/status": () => ({
+      "GET /api/t/perfume/knowledge/status": () => ({
         body: {
           chunkCount: 340,
           sources: [
@@ -24,7 +24,7 @@ describe("knowledge page", () => {
           ],
         },
       }),
-      "POST /api/knowledge/sync": () => ({ status: 202 }),
+      "POST /api/t/perfume/knowledge/sync": () => ({ status: 202 }),
     });
     renderWithApi(<KnowledgePage />, backend);
     const user = userEvent.setup();
@@ -37,14 +37,14 @@ describe("knowledge page", () => {
     await user.click(screen.getByRole("button", { name: /sync now/i }));
     await user.click(screen.getByRole("button", { name: /full re-index/i }));
     await expect
-      .poll(() => backend.calls.filter((c) => c.path === "/api/knowledge/sync").map((c) => c.body))
+      .poll(() => backend.calls.filter((c) => c.path === "/api/t/perfume/knowledge/sync").map((c) => c.body))
       .toEqual([{ full: false }, { full: true }]);
   });
 
   it("UI-031 shows test search results with title, heading path, score, text and link", async () => {
     const backend = fakeBackend({
-      "GET /api/knowledge/status": () => ({ body: { chunkCount: 1, sources: [] } }),
-      "GET /api/knowledge/search": ({ url }) => ({
+      "GET /api/t/perfume/knowledge/status": () => ({ body: { chunkCount: 1, sources: [] } }),
+      "GET /api/t/perfume/knowledge/search": ({ url }) => ({
         body:
           url.searchParams.get("q") === "refund"
             ? [{ chunkId: "k1", title: "Refund policy", headingPath: ["Orders", "Refunds"], url: "https://kb/refunds", text: "Refunds take 5 days.", score: 0.91234 }]
@@ -69,15 +69,15 @@ describe("knowledge page", () => {
       { id: "k1", fileName: "shipping.md", title: "Shipping", sizeBytes: 2048, createdAt: "2026-12-01T09:00:00Z", updatedAt: "2026-12-01T09:00:00Z" },
     ];
     const backend = fakeBackend({
-      "GET /api/knowledge/status": () => ({ body: { chunkCount: 1, sources: [] } }),
-      "GET /api/knowledge/documents": () => ({ body: documents }),
-      "POST /api/knowledge/documents": () => {
+      "GET /api/t/perfume/knowledge/status": () => ({ body: { chunkCount: 1, sources: [] } }),
+      "GET /api/t/perfume/knowledge/documents": () => ({ body: documents }),
+      "POST /api/t/perfume/knowledge/documents": () => {
         const uploaded = { id: "k2", fileName: "returns.md", title: "Returns", sizeBytes: 100, createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z" };
         documents = [...documents, uploaded];
         return { body: [uploaded] };
       },
-      "GET /api/knowledge/documents/:id/content": () => ({ text: "# Shipping\n\nWe ship in 2 days." }),
-      "DELETE /api/knowledge/documents/:id": ({ params }) => {
+      "GET /api/t/perfume/knowledge/documents/:id/content": () => ({ text: "# Shipping\n\nWe ship in 2 days." }),
+      "DELETE /api/t/perfume/knowledge/documents/:id": ({ params }) => {
         documents = documents.filter((d) => d.id !== params.id);
         return { status: 204 };
       },
@@ -91,7 +91,7 @@ describe("knowledge page", () => {
     await user.upload(screen.getByLabelText("Markdown files"), new File(["# Returns"], "returns.md", { type: "text/markdown" }));
     expect(await screen.findByText("returns.md")).toBeInTheDocument();
     // One multipart part under `files`. jsdom's File reaches Node's Request as a nameless blob, so the name isn't checked here.
-    expect(backend.calls.find((c) => c.method === "POST" && c.path === "/api/knowledge/documents")?.body).toEqual({
+    expect(backend.calls.find((c) => c.method === "POST" && c.path === "/api/t/perfume/knowledge/documents")?.body).toEqual({
       files: [expect.any(String)],
     });
 
@@ -101,6 +101,6 @@ describe("knowledge page", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Delete shipping.md" }));
     await expect.poll(() => screen.queryByText("shipping.md")).toBeNull();
-    expect(backend.calls.some((c) => c.method === "DELETE" && c.path === "/api/knowledge/documents/k1")).toBe(true);
+    expect(backend.calls.some((c) => c.method === "DELETE" && c.path === "/api/t/perfume/knowledge/documents/k1")).toBe(true);
   });
 });

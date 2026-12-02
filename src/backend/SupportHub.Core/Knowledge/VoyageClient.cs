@@ -1,7 +1,9 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
+using SupportHub.Common.Extensions;
 
 namespace SupportHub.Core.Knowledge;
 
@@ -46,7 +48,13 @@ public sealed class VoyageClient(HttpClient http, IOptions<VoyageOptions> option
 
     private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, TRequest request, CancellationToken cancellationToken)
     {
-        using var response = await http.PostAsJsonAsync(path, request, cancellationToken);
+        var settings = options.Value;
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(settings.BaseUrl.WithTrailingSlash()), path))
+        {
+            Content = JsonContent.Create(request),
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey) }
+        };
+        using var response = await http.SendAsync(message, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken);

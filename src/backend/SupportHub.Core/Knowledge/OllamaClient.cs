@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
+using SupportHub.Common.Extensions;
 
 namespace SupportHub.Core.Knowledge;
 
@@ -20,7 +21,8 @@ public sealed class OllamaClient(HttpClient http, IOptions<OllamaOptions> option
 
         foreach (var batch in inputs.Chunk(Math.Max(1, settings.BatchSize)))
         {
-            using var response = await http.PostAsJsonAsync("api/embed", new EmbedRequest(settings.EmbeddingModel, batch, Truncate: true), cancellationToken);
+            using var response = await http.PostAsJsonAsync(
+                new Uri(new Uri(settings.BaseUrl.WithTrailingSlash()), "api/embed"), new EmbedRequest(settings.EmbeddingModel, batch, Truncate: true), cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);

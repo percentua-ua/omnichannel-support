@@ -13,8 +13,6 @@ cleanly to the `code-reviewer` and `tester` agents.
 
 - `specs/README.md` (layout, statuses, index) → the capability's `spec.md`, `design.md` and sub-specs.
 - `specs/product/*` and `specs/decisions/` - don't contradict an accepted ADR; propose a new one instead.
-- Conventions: `.cursor/rules/spec-driven-development.mdc`, `.cursor/rules/dotnet-backend.mdc`,
-  `.cursor/rules/spec-authoring.mdc`. They are binding here too.
 - Existing code in the area you touch. Follow its patterns before inventing new ones.
 
 ## Spec-driven workflow

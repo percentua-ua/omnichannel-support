@@ -1,11 +1,7 @@
 using System.Net;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SupportHub.Common.Enums;
-using SupportHub.Core;
 using SupportHub.Core.Integrations;
-using SupportHub.DataLayer;
-using SupportHub.Integrations;
 using SupportHub.Integrations.Instagram;
 using SupportHub.Integrations.WhatsApp;
 
@@ -17,20 +13,20 @@ public sealed class MetaGraphClientTests
     private static IChannelAdapter Adapter<TClient>(
         ChannelType channel, StubHttpHandler handler, string? instagramGraphHost = null) where TClient : class
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var services = TestTenants.Services(new Dictionary<string, string?>
         {
             ["Instagram:GraphHost"] = instagramGraphHost,
-            ["Mongo:ConnectionString"] = "mongodb://localhost:1",
             ["Meta:GraphApiVersion"] = "v24.0",
+            ["Meta:AppSecret"] = "invented-app-secret",
+            ["Meta:VerifyToken"] = "invented-verify",
             ["WhatsApp:AccessToken"] = "wa-token",
             ["WhatsApp:PhoneNumberId"] = "106540352242922",
             ["WhatsApp:BusinessAccountId"] = "WABA",
             ["Instagram:AccessToken"] = "ig-token",
             ["Instagram:AccountId"] = "17841400000000000"
-        }).Build();
-        var services = new ServiceCollection().AddLogging().AddDataLayer(configuration).AddCore(configuration).AddIntegrations(configuration);
+        });
         services.AddHttpClient<TClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
-        return services.BuildServiceProvider().GetServices<IChannelAdapter>().Single(a => a.Channel == channel);
+        return services.BuildAndEnter().GetServices<IChannelAdapter>().Single(a => a.Channel == channel);
     }
 
     [Fact]

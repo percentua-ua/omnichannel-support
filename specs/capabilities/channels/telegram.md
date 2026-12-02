@@ -32,8 +32,8 @@ webhook only — see [ADR 0012](../../decisions/0012-telegram-webhook-only.md). 
 
 ## Interfaces
 
-- Config: `Telegram:BotToken`, `Telegram:WebhookUrl` (public HTTPS URL of `/webhooks/telegram`; locally the tunnel address), `Telegram:WebhookSecret`.
-- `POST /webhooks/telegram` — header `X-Telegram-Bot-Api-Secret-Token`.
+- Config: `Tenants:<id>:Telegram:BotToken`, `Telegram:WebhookUrl` (public HTTPS URL of `/webhooks/{tenantId}/telegram`; locally the tunnel address), `Telegram:WebhookSecret`.
+- `POST /webhooks/{tenantId}/telegram` — header `X-Telegram-Bot-Api-Secret-Token`.
 
 ## Traceability
 
@@ -41,7 +41,7 @@ webhook only — see [ADR 0012](../../decisions/0012-telegram-webhook-only.md). 
 | --- | --- | --- |
 | CHN-010..012 | `Integrations/Telegram/TelegramUpdateMapper.cs` | `TelegramTests` |
 | CHN-015 | `Integrations/Telegram/TelegramWebhookRegistrar.cs` | — |
-| CHN-016 | `Api/Endpoints/WebhookEndpoints.cs` | `TelegramWebhookTests` |
+| CHN-016 | `Api/Controllers/WebhooksController.cs` | `TelegramWebhookTests` |
 | CHN-017 | `Integrations/Telegram/TelegramChannelAdapter.cs` | `TelegramTests.Splits_long_replies_under_telegram_limit` |
 
 ## Open questions

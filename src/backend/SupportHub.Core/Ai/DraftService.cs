@@ -25,6 +25,7 @@ public sealed class DraftService(
     KnowledgeSearchService search,
     IOptions<AnthropicOptions> options,
     IOptions<ImageOptions> imageOptions,
+    PromptCatalog prompts,
     TimeProvider clock,
     ILogger<DraftService> logger)
 {
@@ -60,7 +61,7 @@ public sealed class DraftService(
 
         var settings = options.Value;
         var transcript = DraftPrompts.Transcript(history);
-        var query = await claude.CompleteTextAsync("query_rewrite", settings.FastModel, DraftPrompts.QueryRewriteSystem, transcript, QueryMaxTokens, settings.FastModelEffort, cancellationToken);
+        var query = await claude.CompleteTextAsync("query_rewrite", settings.FastModel, prompts.Get(PromptCatalog.QueryRewriteSystem), transcript, QueryMaxTokens, settings.FastModelEffort, cancellationToken);
         var hits = string.IsNullOrWhiteSpace(query)
             ? []
             : await search.SearchAsync(query, SourceCount, cancellationToken);
@@ -77,7 +78,7 @@ public sealed class DraftService(
         var result = await claude.CompleteJsonAsync(
             "draft",
             settings.Model,
-            DraftPrompts.DraftSystem,
+            DraftPrompts.DraftSystemBlocks(prompts),
             DraftPrompts.DraftUser(transcript, hits),
             DraftPrompts.DraftSchema,
             settings.MaxTokens,

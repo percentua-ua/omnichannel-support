@@ -18,3 +18,4 @@ Decisions are never edited after acceptance — a new record supersedes an old o
 | [0011](0011-tempo-for-traces.md) | Traces in Grafana Tempo with OpenTelemetry; logs stay in Elasticsearch | accepted |
 | [0012](0012-telegram-webhook-only.md) | Telegram updates by webhook only, locally through a tunnel | accepted |
 | [0013](0013-uploaded-knowledge-and-daily-sync.md) | Uploaded knowledge files in MongoDB; knowledge sync once a day | accepted |
+| [0014](0014-multi-tenancy.md) | Tenants: one app with an ambient tenant context, a database per tenant, tenant in the URL path | accepted |

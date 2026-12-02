@@ -31,7 +31,7 @@ public sealed class KnowledgeSyncService(
                 $"The {embeddingsOptions.Value.Provider} embeddings provider is not configured (Voyage needs Voyage:ApiKey)");
         }
 
-        foreach (var source in sources)
+        foreach (var source in sources.Where(s => s.IsEnabled))
         {
             await SyncSourceAsync(source, full, cancellationToken);
         }

@@ -1,12 +1,19 @@
-using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using SupportHub.Common.Tenancy;
 using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.DataLayer.Mongo;
 
-public sealed class MongoContext
+/// <summary>
+/// Collections of the current tenant's database: <see cref="Database"/> is resolved from
+/// <see cref="ITenantContext.Current"/> on every access, so it throws when no tenant is set.
+/// </summary>
+public sealed class MongoContext(IMongoClient client, ITenantContext tenantContext)
 {
+    /// <summary>The shared catalog database; the only database besides the tenant databases.</summary>
+    public const string SystemDatabase = "supporthub_system";
+
     public static class Collections
     {
         public const string Contacts = "contacts";
@@ -23,14 +30,11 @@ public sealed class MongoContext
         public const string AttachmentImages = "attachment_images";
     }
 
-    public MongoContext(IMongoClient client, IOptions<MongoOptions> options)
-    {
-        Client = client;
-        Database = client.GetDatabase(options.Value.Database);
-    }
+    public IMongoClient Client => client;
+    public IMongoDatabase Database => client.GetDatabase(tenantContext.Current.Database);
 
-    public IMongoClient Client { get; }
-    public IMongoDatabase Database { get; }
+    /// <summary>Used only by <see cref="Tenancy.TenantCatalog"/>.</summary>
+    public IMongoDatabase System => client.GetDatabase(SystemDatabase);
 
     public IMongoCollection<Contact> Contacts => Database.GetCollection<Contact>(Collections.Contacts);
     public IMongoCollection<Conversation> Conversations => Database.GetCollection<Conversation>(Collections.Conversations);

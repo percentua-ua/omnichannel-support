@@ -1,59 +1,79 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConversationStatus, JobStatus } from "./client";
-import { useApi } from "./ApiProvider";
+import { useApi, useRootApi, useTenant } from "./ApiProvider";
 
-export const queryKeys = {
-  system: ["system"] as const,
-  conversations: ["conversations"] as const,
-  conversationList: (status?: ConversationStatus) => ["conversations", status ?? "all"] as const,
-  conversation: (id: string) => ["conversation", id] as const,
-  messages: (id: string) => ["messages", id] as const,
-  draft: (id: string) => ["draft", id] as const,
-  whatsAppTemplates: ["whatsapp-templates"] as const,
-  knowledge: ["knowledge"] as const,
-  knowledgeDocuments: ["knowledge-documents"] as const,
-  knowledgeDocument: (id: string) => ["knowledge-document", id] as const,
-  jobs: ["jobs"] as const,
-  jobList: (status?: JobStatus) => ["jobs", status ?? "all"] as const,
-};
+/** Query keys of one tenant: each starts with the tenant id, so tenants never share cached data (TEN-064). */
+export function tenantKeys(tenantId: string) {
+  return {
+    system: [tenantId, "system"] as const,
+    conversations: [tenantId, "conversations"] as const,
+    conversationList: (status?: ConversationStatus) => [tenantId, "conversations", status ?? "all"] as const,
+    conversation: (id: string) => [tenantId, "conversation", id] as const,
+    messages: (id: string) => [tenantId, "messages", id] as const,
+    draft: (id: string) => [tenantId, "draft", id] as const,
+    whatsAppTemplates: [tenantId, "whatsapp-templates"] as const,
+    knowledge: [tenantId, "knowledge"] as const,
+    knowledgeDocuments: [tenantId, "knowledge-documents"] as const,
+    knowledgeDocument: (id: string) => [tenantId, "knowledge-document", id] as const,
+    jobs: [tenantId, "jobs"] as const,
+    jobList: (status?: JobStatus) => [tenantId, "jobs", status ?? "all"] as const,
+  };
+}
+
+/** The current tenant's query keys. */
+function useKeys() {
+  return tenantKeys(useTenant().id);
+}
+
+/** Every configured tenant, for the picker, the switcher and resolving the tenant in the path (TEN-061). */
+export function useTenants() {
+  const api = useRootApi();
+  return useQuery({ queryKey: ["tenants"], queryFn: api.tenants, staleTime: 5 * 60_000 });
+}
 
 export function useSystemStatus() {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.system, queryFn: api.systemStatus, staleTime: 60_000 });
+  return useQuery({ queryKey: keys.system, queryFn: api.systemStatus, staleTime: 60_000 });
 }
 
 export function useConversations(status?: ConversationStatus) {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.conversationList(status), queryFn: () => api.conversations(status) });
+  return useQuery({ queryKey: keys.conversationList(status), queryFn: () => api.conversations(status) });
 }
 
 export function useConversation(id: string) {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.conversation(id), queryFn: () => api.conversation(id) });
+  return useQuery({ queryKey: keys.conversation(id), queryFn: () => api.conversation(id) });
 }
 
 export function useMessages(id: string) {
+  const keys = useKeys();
   const api = useApi();
   return useQuery({
-    queryKey: queryKeys.messages(id),
+    queryKey: keys.messages(id),
     queryFn: async () => (await api.messages(id)).slice().reverse(),
   });
 }
 
 export function usePendingDraft(id: string) {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.draft(id), queryFn: () => api.draft(id) });
+  return useQuery({ queryKey: keys.draft(id), queryFn: () => api.draft(id) });
 }
 
 /** Refreshes everything that a reply or draft review can change for one conversation. */
 function useInvalidateConversation() {
+  const keys = useKeys();
   const queryClient = useQueryClient();
   return (id: string) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.conversation(id) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.messages(id) }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.draft(id) }),
+      queryClient.invalidateQueries({ queryKey: keys.conversations }),
+      queryClient.invalidateQueries({ queryKey: keys.conversation(id) }),
+      queryClient.invalidateQueries({ queryKey: keys.messages(id) }),
+      queryClient.invalidateQueries({ queryKey: keys.draft(id) }),
     ]);
 }
 
@@ -67,8 +87,9 @@ export function useSendMessage(conversationId: string) {
 }
 
 export function useWhatsAppTemplates() {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.whatsAppTemplates, queryFn: api.whatsAppTemplates, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: keys.whatsAppTemplates, queryFn: api.whatsAppTemplates, staleTime: 5 * 60_000 });
 }
 
 export function useSendTemplate(conversationId: string) {
@@ -81,11 +102,12 @@ export function useSendTemplate(conversationId: string) {
 }
 
 export function useMarkRead() {
+  const keys = useKeys();
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (conversationId: string) => api.markRead(conversationId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
   });
 }
 
@@ -126,29 +148,32 @@ export function useRejectDraft(conversationId: string) {
 }
 
 export function useKnowledgeStatus() {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.knowledge, queryFn: api.knowledgeStatus, refetchInterval: 10_000 });
+  return useQuery({ queryKey: keys.knowledge, queryFn: api.knowledgeStatus, refetchInterval: 10_000 });
 }
 
 export function useSyncKnowledge() {
+  const keys = useKeys();
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (full: boolean) => api.syncKnowledge(full),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.knowledge }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.knowledge }),
   });
 }
 
-/** UI-032 */
 export function useKnowledgeDocuments() {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.knowledgeDocuments, queryFn: api.knowledgeDocuments });
+  return useQuery({ queryKey: keys.knowledgeDocuments, queryFn: api.knowledgeDocuments });
 }
 
 export function useKnowledgeDocumentContent(documentId: string | undefined) {
+  const keys = useKeys();
   const api = useApi();
   return useQuery({
-    queryKey: queryKeys.knowledgeDocument(documentId ?? ""),
+    queryKey: keys.knowledgeDocument(documentId ?? ""),
     queryFn: () => api.knowledgeDocumentContent(documentId!),
     enabled: documentId !== undefined,
   });
@@ -156,12 +181,13 @@ export function useKnowledgeDocumentContent(documentId: string | undefined) {
 
 /** Uploads and deletes change the documents and queue a sync (KNW-007), so both lists refresh. */
 function useKnowledgeDocumentMutation<TValue, TResult>(mutationFn: (value: TValue) => Promise<TResult>) {
+  const keys = useKeys();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.knowledgeDocuments });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.knowledge });
+      await queryClient.invalidateQueries({ queryKey: keys.knowledgeDocuments });
+      await queryClient.invalidateQueries({ queryKey: keys.knowledge });
     },
   });
 }
@@ -182,24 +208,27 @@ export function useKnowledgeSearch() {
 }
 
 export function useJobs(status?: JobStatus) {
+  const keys = useKeys();
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.jobList(status), queryFn: () => api.jobs(status), refetchInterval: 10_000 });
+  return useQuery({ queryKey: keys.jobList(status), queryFn: () => api.jobs(status), refetchInterval: 10_000 });
 }
 
 export function useRetryJob() {
+  const keys = useKeys();
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (jobId: string) => api.retryJob(jobId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.jobs }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.jobs }),
   });
 }
 
 export function useSimulateCustomer() {
+  const keys = useKeys();
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ customerName, text }: { customerName: string; text: string }) => api.simulateCustomer(customerName, text),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
   });
 }

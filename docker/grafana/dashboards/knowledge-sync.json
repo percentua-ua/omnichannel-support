@@ -15,7 +15,34 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "Shops (labels.TenantId). All also matches log lines written outside any tenant (startup, health checks).",
+        "datasource": {
+          "type": "elasticsearch",
+          "uid": "es-logs"
+        },
+        "query": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "definition": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "* OR *:*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
   },
   "panels": [
     {
@@ -39,7 +66,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "metadata.Chunks:* AND labels.Source:*",
+          "query": "(metadata.Chunks:* AND labels.Source:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -127,7 +154,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "metadata.Chunks:* AND labels.Source:*",
+          "query": "(metadata.Chunks:* AND labels.Source:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {

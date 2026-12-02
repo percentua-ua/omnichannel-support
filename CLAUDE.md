@@ -1,11 +1,11 @@
 # SupportHub - instructions for Claude
 
 Omnichannel support inbox: customer messages from Instagram, Telegram, WhatsApp and Viber land in one inbox, and
-Claude drafts replies from a knowledge base for a human operator to approve. .NET 10 minimal API + MongoDB +
+Claude drafts replies from a knowledge base for a human operator to approve. .NET 10 ASP.NET Core API (MVC controllers, no minimal-API mapping) + MongoDB +
 React admin UI. Product overview: `README.md`; architecture: `docs/architecture.md`.
 
-> Keep this file under ~150 lines - it is read on every turn. Longer guidance goes in `docs/` or `.cursor/rules/`
-> and is imported or linked from here.
+> Keep this file under ~150 lines - it is read on every turn. Longer guidance goes in `docs/` and is imported
+> or linked from here.
 
 ## Layout
 
@@ -13,6 +13,8 @@ React admin UI. Product overview: `README.md`; architecture: `docs/architecture.
 - `src/frontend/` - React + Vite admin UI; its build lands in `src/backend/SupportHub.Api/wwwroot`.
 - `tests/backend/` - `SupportHub.{UnitTests,IntegrationTests,ApiTests}`; `tests/frontend/` - vitest tests.
 - `specs/` - source of truth for behaviour; `test-cases/` - how each requirement is checked.
+- `workspace/` (`SupportHub.Workspace`) - non-building project that shows specs, docs, config and frontend in Visual Studio via
+  wildcards; new files appear automatically, so don't add solution folders to `SupportHub.slnx`.
 - `docker-compose.yml` - MongoDB, Elasticsearch, Tempo, Grafana, API, knowledge-sync cron.
 
 ## Commands (repo root, PowerShell)
@@ -83,11 +85,6 @@ they also block harmless checks such as `Test-Path .env` - that is intended. Als
 - Never copy real customer messages, names, phone numbers, Instagram/Telegram ids or photos into tests, specs,
   samples, commit messages or logs - use invented data. Real conversations stay in the local database.
 - Logs and traces mask PII (`PiiMasker`); new log lines with customer text must go through it.
-
-## Conventions
-
-@.cursor/rules/spec-driven-development.mdc
-@.cursor/rules/dotnet-backend.mdc
 
 ## Subagents - keep the main context clean
 

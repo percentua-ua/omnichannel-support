@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using MongoDB.Driver;
 using SupportHub.DataLayer.Mongo;
 using SupportHub.DataLayer.Repositories;
+using SupportHub.DataLayer.Tenancy;
 using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.DataLayer;
@@ -11,8 +12,8 @@ namespace SupportHub.DataLayer;
 public static class DependencyInjection
 {
     /// <summary>
-    /// MongoDB client, repositories, transactions and the index initializer. The initializer needs an
-    /// <see cref="IVectorIndexSettings"/>, registered by the core.
+    /// MongoDB client, repositories, transactions, the index initializer and the tenant catalog. Needs an
+    /// <see cref="IVectorIndexSettings"/> and an <see cref="Common.Tenancy.ITenantContext"/>, registered by the core.
     /// </summary>
     public static IServiceCollection AddDataLayer(this IServiceCollection services, IConfiguration configuration)
     {
@@ -24,7 +25,8 @@ public static class DependencyInjection
         services.AddSingleton<IMongoClient>(sp => new MongoClient(sp.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString));
         services.AddSingleton<MongoContext>();
         services.AddSingleton<IUnitOfWork, MongoUnitOfWork>();
-        services.AddHostedService<MongoIndexInitializer>();
+        services.AddSingleton<MongoIndexInitializer>();
+        services.AddSingleton<TenantCatalog>();
         services.AddSingleton<IInboxChangeFeed, MongoInboxChangeFeed>();
 
         services.AddSingleton<IContactRepository, ContactRepository>();

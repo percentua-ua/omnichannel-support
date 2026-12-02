@@ -5,6 +5,7 @@ Start with the architecture doc, then pick the topic you need. Diagrams are Merm
 | Doc | Read it to learn |
 | --- | --- |
 | [architecture.md](architecture.md) | Components, life of a customer message, draft and job states, business rules, channels, data model, infrastructure |
+| [multi-tenancy.md](multi-tenancy.md) | Serving several shops from one app (ADR 0014): tenant in the URL, database per tenant, per-tenant settings, prompts and workers |
 | [rag-and-reranking.md](rag-and-reranking.md) | How the knowledge base is indexed and searched, rank fusion, reranking, tuning knobs, quality checks |
 | [llm-usage.md](llm-usage.md) | Which Claude model does what, prompts and safety rules, tokens and cost per draft, caching, changing models |
 | [observability-guide.md](observability-guide.md) | What to check in Grafana: logs, traces, dashboards, alerts, queries and p50/p95 |

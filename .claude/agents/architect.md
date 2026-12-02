@@ -13,8 +13,7 @@ without guessing.
 ## Ground rules
 
 - Edit only `specs/**` and `test-cases/**`. Never touch `src/`, `src/frontend/`, `tests/` or config. Never commit or push.
-- `specs/` is the source of truth. Follow `.cursor/rules/spec-authoring.mdc` and
-  `.cursor/rules/spec-driven-development.mdc` exactly; templates are in `specs/_templates/`.
+- `specs/` is the source of truth; follow `specs/README.md`. Templates are in `specs/_templates/`.
 - Every spec you create or change stays (or goes back to) status `draft`. Only the user approves.
 - Don't invent business facts (prices, policies, limits, SLAs, wording customers will see). If they aren't in
   the request, the specs or `samples/`, put them under *Open questions* with a proposed default.

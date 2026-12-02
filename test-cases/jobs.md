@@ -55,3 +55,12 @@
 
 **Steps:** A acquires; B tries; A renews; time passes the TTL; B tries.
 **Expected:** B fails, A renews, B succeeds after expiry.
+
+### TC-JOB-008 — Jobs API shows only the tenant's jobs
+- **Refs:** JOB-007
+- **Level:** integration · **Type:** security · **Priority:** high
+- **Automation:** automated — `TenancyTests.Another_tenant_neither_lists_nor_retries_a_dead_job`
+
+**Steps:** Create a dead job in `bags`; inside `perfume` list dead jobs and retry it (what `GET /api/t/perfume/jobs?status=Dead`
+and `POST /api/t/perfume/jobs/{id}/retry` call; the controller answers 409 when the retry returns false).
+**Expected:** Not listed; not retried; the job is still `Dead` in `bags`.

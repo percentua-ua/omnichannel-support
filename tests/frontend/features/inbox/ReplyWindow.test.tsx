@@ -7,9 +7,9 @@ import { ConversationView } from "@/features/inbox/ConversationView";
 
 function renderInWindow(replyWindow: ReplyWindow, routes: Parameters<typeof fakeBackend>[0] = {}) {
   const backend = fakeBackend({
-    "GET /api/conversations/:id": () => ({ body: { conversation: conversation({ channel: "WhatsApp", replyWindow }), contact: null } }),
-    "GET /api/conversations/:id/messages": () => ({ body: [] }),
-    "GET /api/conversations/:id/draft": () => ({ status: 204 }),
+    "GET /api/t/perfume/conversations/:id": () => ({ body: { conversation: conversation({ channel: "WhatsApp", replyWindow }), contact: null } }),
+    "GET /api/t/perfume/conversations/:id/messages": () => ({ body: [] }),
+    "GET /api/t/perfume/conversations/:id/draft": () => ({ status: 204 }),
     ...routes,
   });
   renderWithApi(<ConversationView conversationId="c1" />, backend);
@@ -35,8 +35,8 @@ describe("reply window", () => {
     renderInWindow(
       { state: "TemplateOnly", endsAt: null },
       {
-        "GET /api/conversations/:id/draft": () => ({ body: draft() }),
-        "GET /api/channels/whatsapp/templates": () => ({ body: [] }),
+        "GET /api/t/perfume/conversations/:id/draft": () => ({ body: draft() }),
+        "GET /api/t/perfume/channels/whatsapp/templates": () => ({ body: [] }),
       },
     );
 
@@ -49,10 +49,10 @@ describe("reply window", () => {
     const backend = renderInWindow(
       { state: "TemplateOnly", endsAt: null },
       {
-        "GET /api/channels/whatsapp/templates": () => ({
+        "GET /api/t/perfume/channels/whatsapp/templates": () => ({
           body: [{ name: "order_update", language: "uk", body: "Hi {{1}}, order {{2}} is on its way", parameterCount: 2 }],
         }),
-        "POST /api/conversations/:id/messages/template": () => ({ status: 202, body: {} }),
+        "POST /api/t/perfume/conversations/:id/messages/template": () => ({ status: 202, body: {} }),
       },
     );
     const user = userEvent.setup();
@@ -66,7 +66,7 @@ describe("reply window", () => {
     await user.click(send);
 
     await expect
-      .poll(() => backend.calls.find((c) => c.path === "/api/conversations/c1/messages/template")?.body)
+      .poll(() => backend.calls.find((c) => c.path === "/api/t/perfume/conversations/c1/messages/template")?.body)
       .toEqual({ name: "order_update", language: "uk", parameters: ["Olena", "#1042"] });
   });
 });

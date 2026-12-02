@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Mira Bags">
+  <rect width="64" height="64" rx="14" fill="#FDECE4"/>
+  <path d="M23 26v-5a9 9 0 0 1 18 0v5" fill="none" stroke="#9A3412" stroke-width="3" stroke-linecap="round"/>
+  <path d="M14 26h36l-3 24a4 4 0 0 1-4 3.5H21A4 4 0 0 1 17 50z" fill="#EA8A62" stroke="#9A3412" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M15.5 33h33" stroke="#9A3412" stroke-width="2"/>
+  <rect x="28.5" y="31" width="7" height="5" rx="1.5" fill="#FCD34D" stroke="#9A3412" stroke-width="1.5"/>
+</svg>

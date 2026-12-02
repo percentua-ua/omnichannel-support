@@ -208,6 +208,7 @@ public sealed class DescribeImageJobTests : IDisposable
             _images,
             downloaders ?? [_downloader],
             claude,
+            TestTenants.DefaultPrompts(),
             Options.Create(new ImageOptions { Enabled = true, StoreForOperators = store, RetentionDays = retentionDays }),
             anthropic,
             new FakeTimeProvider(new DateTimeOffset(Now)),

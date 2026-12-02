@@ -42,7 +42,7 @@ the 24-hour rule and templates follow [Reply window](reply-window.md). Ids conti
 | --- | --- | --- |
 | CHN-030..032 | `Integrations/WhatsApp/WhatsAppWebhookMapper.cs` | `WhatsAppTests`, `ChannelReplyTests.Location_message_is_previewed_by_its_type` |
 | CHN-033, CHN-035 | `Integrations/WhatsApp/WhatsAppChannelAdapter.cs`, `Common/Helpers/MessageSplitter.cs` | `WhatsAppTests` |
-| CHN-034 | `Integrations/WhatsApp/WhatsAppTemplateCatalog.cs`, `WhatsAppClient.ListApprovedTemplatesAsync`, `Api/Endpoints/InboxEndpoints.cs` | `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`, TC-CHN-025 (manual) |
+| CHN-034 | `Integrations/WhatsApp/WhatsAppTemplateCatalog.cs`, `WhatsAppClient.ListApprovedTemplatesAsync`, `Api/Controllers/InboxController.cs` | `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`, TC-CHN-025 (manual) |
 | CHN-036 | `Integrations/WhatsApp/WhatsAppClient.cs` | `WhatsAppTests`, `ChannelReplyTests.Re_engagement_error_from_whatsapp_fails_after_one_attempt` |
 
 ## Open questions

@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using SupportHub.Common.Enums;
+using SupportHub.Common.Tenancy;
 using SupportHub.Core.Jobs;
+using SupportHub.Core.Tenancy;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Repositories;
 using SupportHub.DataLayer.Transactions;
@@ -71,7 +73,7 @@ public sealed class JobWorkerLockTests
         var sendReply = new Handler(JobTypes.SendReply, TimeSpan.FromSeconds(60));
         var knowledgeSync = new Handler(JobTypes.KnowledgeSync, TimeSpan.FromMinutes(30));
         var worker = new JobWorker(
-            new JobQueue(repository, new FakeTimeProvider(Now)), [sendReply, knowledgeSync], NullLogger<JobWorker>.Instance);
+            new JobQueue(repository, new FakeTimeProvider(Now)), [sendReply, knowledgeSync], TenantSettings.None, new TenantContext(), NullLogger<JobWorker>.Instance);
 
         Assert.True(await worker.RunNextAsync(TestContext.Current.CancellationToken));
 

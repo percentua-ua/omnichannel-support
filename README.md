@@ -58,7 +58,7 @@ infrastructure: data, vectors, full-text search, job queue, locks and change eve
  Simulator ──HTTP────────────┤                                   │
                              ▼                                   │
                     ┌──────────────────── SupportHub.Api ────────┴──────────────┐
-                    │ Endpoints (REST)   SignalR /hubs/inbox   OpenAPI           │
+                    │ Controllers (REST)   SignalR /hubs/t/…/inbox   OpenAPI     │
                     │ InboxIngestService   ReplyService   InboxQueries           │
                     │ DraftWorker ─► DraftService ─► KnowledgeSearchService ─────┼── Voyage or Ollama (embeddings), Voyage (rerank)
                     │ JobWorker  ─► send_reply / knowledge_sync handlers         │
@@ -79,7 +79,7 @@ Grafana reads both, and its dashboards and alerts are provisioned from files
 | `SupportHub.DataLayer` | Entities, MongoDB (the only project using the driver), repositories, locks, transactions (`IUnitOfWork`), change stream; `AddDataLayer()` | Common |
 | `SupportHub.Core` | Business logic: inbox, replies, AI drafts, knowledge sync/search, jobs; contracts integrations implement (`IChannelAdapter`, `IKnowledgeSource`, `IMessageTemplateCatalog`); `AddCore()` | DataLayer, Common |
 | `SupportHub.Integrations` | Channels (Telegram, WhatsApp, Instagram, Viber, Simulator) and knowledge sources (Markdown folder, Confluence); `AddIntegrations()` | Core |
-| `SupportHub.Api` | Minimal API endpoints, entity → DTO mapping, SignalR, hosting, OpenAPI | all of the above |
+| `SupportHub.Api` | MVC controllers, tenant resolution, entity → DTO mapping, SignalR, hosting, OpenAPI | all of the above |
 
 Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stack.md).
 
@@ -117,7 +117,7 @@ src/
     SupportHub.DataLayer/       Entities/ Mongo/ Repositories/ Transactions/
     SupportHub.Core/            Inbox/ Ai/ Knowledge/ Jobs/ Integrations/ (contracts) Http/
     SupportHub.Integrations/    Telegram/ WhatsApp/ Instagram/ Viber/ Meta/ Simulator/ Confluence/ Markdown/
-    SupportHub.Api/             Endpoints/ Mapping/ Realtime/ Observability/ Program.cs
+    SupportHub.Api/             Controllers/ Mapping/ Realtime/ Observability/ Program.cs
   frontend/                     admin UI: React 19, Vite, Tailwind + shadcn/ui, TanStack Query, SignalR
 tests/
   backend/
@@ -128,7 +128,6 @@ tests/
 specs/                          product context, capability specs, decisions (ADRs), templates
 test-cases/                     TestRail-style cases + suites (smoke, regression, evals)
 samples/perfume-shop/           demo knowledge base, test conversations, simulate.ps1
-.cursor/rules, .cursor/commands agent rules and /new-spec, /implement-spec, /verify-spec
 docker/grafana/                 Grafana data sources, dashboards (JSON) and alert rules, loaded at startup
 docker/elasticsearch/operator/  settings.json: Elasticsearch file-based settings (log retention policy + logs template)
 docker/tempo/                   tempo.yaml: trace store settings (OTLP receiver, local storage, retention)
@@ -144,7 +143,7 @@ docker-compose.yml              full local stack: MongoDB, API (+ built UI), Ela
 
 **One command (Windows):** `./scripts/dev/start-local.ps1` starts Ollama, a Cloudflare tunnel and the Compose stack,
 then points the Instagram (Meta) and Telegram webhooks at the new tunnel URL (`-NoTunnel` for local only). Stop with
-`./scripts/dev/stop-local.ps1`. Needs `Meta__AppId` in `.env`. Claude Code: the `run-local` skill drives the same scripts.
+`./scripts/dev/stop-local.ps1`. Needs `Tenants__perfume__Meta__AppId` in `.env`. Claude Code: the `run-local` skill drives the same scripts.
 
 **Local dev (API/UI on the host):** prerequisites — .NET SDK 10.0.400+, Docker (for MongoDB), Node 22+,
 PowerShell 7 (sample script). Optional: Anthropic and Voyage API keys (or [Ollama](#local-ollama-setup) for free local embeddings), Telegram bot token from
@@ -154,17 +153,17 @@ PowerShell 7 (sample script). Optional: Anthropic and Voyage API keys (or [Ollam
 # 1. MongoDB with Vector Search (mongod + mongot) — skip if already running
 docker compose up -d mongodb
 
-# 2. Secrets (never in appsettings files)
+# 2. Secrets (never in appsettings files); every tenant (perfume, bags) has its own
 cd src/backend/SupportHub.Api
-dotnet user-secrets set "Anthropic:ApiKey" "<key>"
-dotnet user-secrets set "Voyage:ApiKey" "<key>"
-dotnet user-secrets set "Telegram:BotToken" "<token>"     # optional, with WebhookUrl and WebhookSecret (see "Live Telegram")
+dotnet user-secrets set "Tenants:perfume:Anthropic:ApiKey" "<key>"
+dotnet user-secrets set "Tenants:perfume:Voyage:ApiKey" "<key>"
+dotnet user-secrets set "Tenants:bags:Telegram:BotToken" "<token>"     # optional, with WebhookUrl and WebhookSecret (see "Live Telegram")
 
 # 3. Run API (Development: Markdown sample knowledge base + Simulator enabled)
 dotnet run
 ```
 
-The API listens on `http://localhost:5080`. Check `GET /health` and `GET /api/system/status`.
+The API listens on `http://localhost:5080`. Check `GET /health`, `GET /api/tenants` and `GET /api/t/perfume/system/status`.
 
 Admin UI, in a second terminal:
 
@@ -183,7 +182,7 @@ Try the demo shop (Aroma Lane perfume store):
 ./samples/perfume-shop/simulate.ps1 -Only 9,10 # selected ones
 ```
 
-Then read conversations and drafts via `GET /api/conversations` and `GET /api/conversations/{id}/draft`.
+Then read conversations and drafts via `GET /api/t/perfume/conversations` and `GET /api/t/perfume/conversations/{id}/draft`.
 Without API keys the app still runs: drafts and search are disabled and logged as such.
 
 ## Run everything locally (step by step)
@@ -260,10 +259,10 @@ cd src/backend/SupportHub.Api
 dotnet run
 ```
 
-Open **http://localhost:5080**: the admin UI (inbox, drafts, knowledge). `GET /api/system/status` should show
+Open **http://localhost:5080**: the shop picker, then each shop's admin UI (inbox, drafts, knowledge). `GET /api/t/perfume/system/status` should show
 embeddings `bge-m3` and AI enabled. On startup the sample knowledge base is synced; after that after every upload or delete, daily from the
 `knowledge-sync-cron` container (when it runs), and on
-demand (Knowledge page → *Sync now* / *Full re-index*, or `POST /api/knowledge/sync` with `{"full": false}`).
+demand (Knowledge page → *Sync now* / *Full re-index*, or `POST /api/t/perfume/knowledge/sync` with `{"full": false}`).
 
 ### 6. Try it without any messenger
 
@@ -282,8 +281,8 @@ cloudflared tunnel --url http://localhost:5080
 It prints a `https://<random>.trycloudflare.com` address; the address changes on every start. Then in the Meta app
 (*Use cases → Instagram API → API setup with Unified login*):
 
-1. **Configure webhooks:** callback `https://<random>.trycloudflare.com/webhooks/instagram`, verify token = the
-   `Meta:VerifyToken` you set → *Verify and save*. Subscribe the `messages` and `messaging_postbacks` fields.
+1. **Configure webhooks:** callback `https://<random>.trycloudflare.com/webhooks/meta/instagram`, verify token = the
+   `Tenants:perfume:Meta:VerifyToken` you set → *Verify and save*. Subscribe the `messages` and `messaging_postbacks` fields.
 2. **Generate access tokens:** the Instagram account has *Webhook Subscription* on.
 3. While the app is unpublished, Meta only delivers DMs from accounts with a role on the app: add the sending
    account under *App roles → Roles* as **Instagram Tester** and accept the invite in Instagram
@@ -296,7 +295,7 @@ sends the reply to the real customer.
 
 **Updating the webhook without the Meta website.** After a tunnel restart you can point Meta at the new address with
 the Graph API instead of the *Configure webhooks* form (which makes you retype the verify token). It uses the app's own
-credentials from **`.env` in the repository root** (`Meta__AppSecret`, `Meta__VerifyToken`; for a host-run API the
+credentials from **`.env` in the repository root** (`Tenants__perfume__Meta__AppSecret`, `Tenants__perfume__Meta__VerifyToken`; for a host-run API the
 same values live in the user secrets, `%APPDATA%\Microsoft\UserSecrets\supporthub-api\secrets.json`). From the
 repository root in PowerShell:
 
@@ -305,17 +304,17 @@ $cfg    = Get-Content .env | Where-Object { $_ -match '^[A-Za-z_]+=' } | Out-Str
 $appId  = "1790706962009897"                              # Meta app id (App settings → Basic)
 $tunnel = "https://<random>.trycloudflare.com"            # the address cloudflared printed
 
-# Meta calls GET $tunnel/webhooks/instagram with the verify token first and only saves the URL if the API answers.
+# Meta calls GET $tunnel/webhooks/meta/instagram with the verify token first and only saves the URL if the API answers.
 Invoke-RestMethod -Method Post "https://graph.facebook.com/v23.0/$appId/subscriptions" -Body @{
     object       = "instagram"
-    callback_url = "$tunnel/webhooks/instagram"
+    callback_url = "$tunnel/webhooks/meta/instagram"
     fields       = "messages,messaging_postbacks"
-    verify_token = $cfg.Meta__VerifyToken
-    access_token = "$appId|$($cfg.Meta__AppSecret)"       # app access token: proves the request comes from the app
+    verify_token = $cfg.Tenants__perfume__Meta__VerifyToken
+    access_token = "$appId|$($cfg.Tenants__perfume__Meta__AppSecret)"       # app access token: proves the request comes from the app
 }                                                         # → success: True
 
 # Check what Meta has saved:
-(Invoke-RestMethod "https://graph.facebook.com/v23.0/$appId/subscriptions?access_token=$appId|$($cfg.Meta__AppSecret)").data
+(Invoke-RestMethod "https://graph.facebook.com/v23.0/$appId/subscriptions?access_token=$appId|$($cfg.Tenants__perfume__Meta__AppSecret)").data
 ```
 
 The app must be running and reachable through the tunnel while you run it, because Meta verifies the URL on the spot.
@@ -351,18 +350,18 @@ the same tunnel as Instagram:
 
    ```powershell
    cd src/backend/SupportHub.Api
-   dotnet user-secrets set "Telegram:BotToken" "<token from BotFather>"
-   dotnet user-secrets set "Telegram:WebhookUrl" "https://<random>.trycloudflare.com/webhooks/telegram"
-   dotnet user-secrets set "Telegram:WebhookSecret" (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }))
+   dotnet user-secrets set "Tenants:bags:Telegram:BotToken" "<token from BotFather>"
+   dotnet user-secrets set "Tenants:bags:Telegram:WebhookUrl" "https://<random>.trycloudflare.com/webhooks/bags/telegram"
+   dotnet user-secrets set "Tenants:bags:Telegram:WebhookSecret" (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }))
    ```
 
-   For the Docker stack put the same values in `.env` as `Telegram__BotToken`, `Telegram__WebhookUrl` and
-   `Telegram__WebhookSecret`.
+   For the Docker stack put the same values in `.env` as `Tenants__bags__Telegram__BotToken`,
+   `Tenants__bags__Telegram__WebhookUrl` and `Tenants__bags__Telegram__WebhookSecret`.
 4. Start (or restart) the API. It registers the webhook on every start and logs `Telegram webhook registered at …`.
 
 Write to the bot from your phone; the conversation shows up in the inbox, the draft a few seconds later.
 
-**After a tunnel restart** the address is new: update `Telegram:WebhookUrl` and restart the API. To see what Telegram
+**After a tunnel restart** the address is new: update `Tenants:bags:Telegram:WebhookUrl` and restart the API. To see what Telegram
 has saved, including the last delivery error:
 
 ```powershell
@@ -383,8 +382,8 @@ MongoDB is already up from a previous `docker compose up`, Compose reuses it. Th
 ```powershell
 # Settings for the containers
 copy .env.example .env
-# edit .env → Anthropic__ApiKey, Voyage__ApiKey or Embeddings__Provider=Ollama;
-# optionally Instagram__*/Meta__* (live Instagram) and ALERT_* (alert emails)
+# edit .env → per tenant: Tenants__<id>__Anthropic__ApiKey, Tenants__<id>__Voyage__ApiKey or …__Embeddings__Provider=Ollama;
+# optionally Tenants__perfume__Instagram__*/…__Meta__* (live Instagram), Tenants__bags__Telegram__* and ALERT_* (alert emails)
 
 docker compose up -d --build
 ```
@@ -400,10 +399,10 @@ docker compose up -d --build
 Elasticsearch, Tempo and Grafana listen on `127.0.0.1` only and run without login (local development).
 
 The containers don't read `dotnet user-secrets`; everything comes from `.env` with `__` instead of `:` in key names
-(`Instagram:AccessToken` → `Instagram__AccessToken`). After changing `.env`, recreate what uses it:
+(`Tenants:perfume:Instagram:AccessToken` → `Tenants__perfume__Instagram__AccessToken`). After changing `.env`, recreate what uses it:
 `docker compose up -d api` or `docker compose up -d grafana`.
 
-Sample knowledge is mounted from `samples/perfume-shop/knowledge`. Simulator is enabled.
+The shops' icons, prompts files and the perfume sample knowledge are mounted read-only from `samples/`. Simulator is enabled.
 
 ```powershell
 docker compose logs -f api
@@ -466,11 +465,11 @@ conversation produces two kinds of trace:
 
 | Trace | Spans |
 | --- | --- |
-| Customer message → draft | `POST /webhooks/<channel>` → `inbox.ingest` → `draft.generate` → embeddings call, `chat claude-haiku-5-5` (query rewrite), `chat claude-sonnet-5-5` (draft) |
-| Operator approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one span per attempt) → call to the channel API |
+| Customer message → draft | `POST /webhooks/…` → `inbox.ingest` → `draft.generate` → embeddings call, `chat claude-haiku-5-5` (query rewrite), `chat claude-sonnet-5-5` (draft) |
+| Operator approval → delivery | `POST /api/t/{tenantId}/drafts/{id}/approve` → `job send_reply` (one span per attempt) → call to the channel API |
 
 The background steps join the right trace because the trace context is stored with the work in MongoDB
-(`conversations.draftTraceParent`, `jobs.traceParent`; `/api/jobs` shows it).
+(`conversations.draftTraceParent`, `jobs.traceParent`; `/api/t/{tenantId}/jobs` shows it).
 
 **Charts from traces.** Tempo computes numbers from spans (TraceQL metrics, `metrics_generator` with the local-blocks
 processor in `docker/tempo/tempo.yaml`, no Prometheus). The *Performance* dashboard uses it for Claude response time
@@ -562,7 +561,7 @@ dotnet user-secrets set "Embeddings:Provider" "Ollama"
 dotnet run
 ```
 
-With Docker Compose, set `Embeddings__Provider=Ollama` in `.env`. Then sync: `POST /api/knowledge/sync` with
+With Docker Compose, set `Tenants__<id>__Embeddings__Provider=Ollama` in `.env`. Then sync: `POST /api/t/<id>/knowledge/sync` with
 `{ "full": true }` (switching provider changes the model name, so every document is re-embedded anyway).
 
 - Reranking still needs `Voyage:ApiKey`; without it results are returned in rank-fusion order.
@@ -579,16 +578,18 @@ curl http://localhost:11434/api/embed -d "{\"model\":\"bge-m3\",\"input\":\"test
 ## Configuration
 
 All settings live in `appsettings.json` (defaults) and `appsettings.Development.json`; secrets come from user
-secrets or environment variables (`Anthropic__ApiKey=…`).
+secrets or environment variables. Every section below except `Mongo:ConnectionString`, `Simulator` and `Serilog` is set
+**per tenant**, under `Tenants:<id>:` (`Tenants__bags__Telegram__BotToken=…`), together with the tenant's `Name`,
+`Description`, `IconFile`, `Mongo:Database` and `Assistant:PromptsFile`; see [docs/multi-tenancy.md](docs/multi-tenancy.md).
 
 | Section | Key settings | Notes |
 | --- | --- | --- |
-| `Mongo` | `ConnectionString`, `Database` (`supporthub`) | required; replica set needed |
+| `Mongo` | `ConnectionString` (global); `Database` per tenant | required; replica set needed |
 | `Inbox` | `DraftDebounce` (`00:00:05`) | wait after the last customer message |
 | `Telegram` | `BotToken`, `WebhookUrl`, `WebhookSecret` | enabled with a token; the webhook URL is registered at startup (locally a tunnel address) |
-| `Meta` | `AppSecret`, `VerifyToken`, `GraphApiVersion` (`v24.0`) | shared by WhatsApp and Instagram webhooks |
-| `WhatsApp` | `AccessToken`, `PhoneNumberId`, `BusinessAccountId` | enabled when all three are set; webhook `/webhooks/whatsapp` |
-| `Instagram` | `AccessToken`, `AccountId`, `GraphHost` (`graph.facebook.com`; `graph.instagram.com` for Instagram-login tokens) | enabled when token and account id are set; webhook `/webhooks/instagram` |
+| `Meta` | `AppId`, `AppSecret`, `VerifyToken`, `GraphApiVersion` (`v24.0`) | for the tenant's WhatsApp and Instagram (shared webhooks `/webhooks/meta/…`, routed by recipient) |
+| `WhatsApp` | `AccessToken`, `PhoneNumberId`, `BusinessAccountId` | enabled when all three are set; webhook `/webhooks/meta/whatsapp` |
+| `Instagram` | `AccessToken`, `AccountId`, `GraphHost` (`graph.facebook.com`; `graph.instagram.com` for Instagram-login tokens) | enabled when token and account id are set; webhook `/webhooks/meta/instagram` |
 | `Viber` | `AuthToken`, `SenderName` (`Support`), `WebhookUrl` | enabled with a token; the webhook URL is registered at startup |
 | `Anthropic` | `ApiKey`, `Model` (`claude-sonnet-5-5`), `FastModel` (`claude-haiku-5-5`), `FastModelEffort` (`low`; empty for models without effort, e.g. `claude-haiku-4-5`), `MaxTokens` (8000, includes thinking) | drafts disabled without key |
 | `Images` | `Enabled` (true; needs `Anthropic:ApiKey`), `MaxPerMessage` (3), `MaxDownloadBytes` (20 MB), `MaxLongEdge` (1568), `DraftWait` (30 s), `StoreForOperators` (true), `RetentionDays` (7); `Anthropic:VisionModel` / `VisionModelEffort` (default: the fast model) | photo descriptions for drafts and operators, see `specs/capabilities/images` |
@@ -596,8 +597,9 @@ secrets or environment variables (`Anthropic__ApiKey=…`).
 | `Voyage` | `ApiKey`, `EmbeddingModel` (`voyage-3.5`), `Dimensions` (1024), `RerankModel` (`rerank-2.5`), `MinRelevance` (0.3) | with the Voyage provider, search is disabled without key; reranking always needs the key |
 | `Ollama` | `BaseUrl` (`http://localhost:11434/`), `EmbeddingModel` (`bge-m3`), `Dimensions` (1024), `BatchSize` (32) | used when `Embeddings:Provider` is `Ollama`; no key |
 | `MarkdownKnowledge` | `Path`, `BaseUrl` | enabled when `Path` is set |
-| `Confluence` | `BaseUrl`, `Email`, `ApiToken`, `SpaceKeys` | enabled when configured |
-| `Simulator` | `Enabled` | Development only |
+| `Confluence` | `BaseUrl`, `Email`, `ApiToken`, `SpaceKeys` | enabled when configured; `BaseUrl` ends with `/`: the site for a classic token, `https://api.atlassian.com/ex/confluence/{cloudId}/` for a scoped one (see `.env.example`) |
+| `Simulator` | `Enabled` | global; Development only |
+| `Assistant` | `PromptsFile` | optional YAML overriding the prompts in `Core/Ai/prompts.yaml`; its `shop_rules` are the shop's assistant rules |
 | `Serilog` | `MinimumLevel`, `Enrich`, `WriteTo` (`Console`; `Elasticsearch` with `nodes`, `dataStream` `logs-supporthub-default`) | logging; the Elasticsearch sink is added in Development and Docker |
 | `Tracing` | `OtlpEndpoint` (empty = off; `http://localhost:4317` in Development), `ServiceName` (`SupportHub`), `IgnoredHosts` | traces over OTLP to Tempo |
 | `Anthropic:Prices` | USD per 1M tokens per model (`Input`, `Output`, `CacheRead`, `CacheWrite`) | estimated cost in the token-usage logs |
@@ -616,12 +618,12 @@ Every integration is optional (NFR-005): missing configuration disables the feat
 - **Markdown folder** — every `*.md` under `MarkdownKnowledge:Path`; first `# H1` is the title; version is a content
   hash. Best kept in git so changes are reviewed ([ADR 0005](specs/decisions/0005-markdown-knowledge-source.md)).
 - **Confluence Cloud** — pages of `Confluence:SpaceKeys` via REST API v2; storage XHTML converted to sections.
-- **Uploads** — `.md` files uploaded on the Knowledge page or with `POST /api/knowledge/documents`, stored in
+- **Uploads** — `.md` files uploaded on the Knowledge page or with `POST /api/t/{tenantId}/knowledge/documents`, stored in
   `knowledge_documents`; always enabled. A file with an existing name replaces it; delete removes it from search
   ([ADR 0013](specs/decisions/0013-uploaded-knowledge-and-daily-sync.md)). From a terminal:
 
   ```powershell
-  curl.exe -F "files=@shipping.md" -F "files=@returns.md" http://localhost:5080/api/knowledge/documents
+  curl.exe -F "files=@shipping.md" -F "files=@returns.md" http://localhost:5080/api/t/perfume/knowledge/documents
   ```
 
   Up to 1 MB per file, UTF-8. There is no sign-in yet: anyone who can reach the API can change the knowledge base.
@@ -669,7 +671,7 @@ Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are
 | `JobWorker` | runs `send_reply` and `knowledge_sync` jobs | atomic claim with a lock; backoff `5 s × 2^(n−1)` capped at 10 min; dead-letter after max attempts |
 | `DraftWorker` | generates drafts for due conversations | per-conversation lock (`draftLockedUntil`) |
 | `KnowledgeStartupSync` | queues a sync when the API starts | lock `knowledge-sync-startup` |
-| `knowledge-sync-cron` (container) | calls `POST /api/knowledge/sync` on `KNOWLEDGE_SYNC_CRON` (03:00 daily) | one call, one job |
+| `knowledge-sync-cron` (container) | lists `GET /api/tenants`, then calls `POST /api/t/{id}/knowledge/sync` for each on `KNOWLEDGE_SYNC_CRON` (03:00 daily) | one call and one job per tenant |
 | `TelegramWebhookRegistrar` | registers `Telegram:WebhookUrl` at startup | — |
 | `InboxChangeNotifier` | change stream (`InboxChangeFeed` in DataLayer) → SignalR | resumes with resume token |
 
@@ -678,10 +680,12 @@ Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are
 - REST endpoints: [`specs/capabilities/api/spec.md`](specs/capabilities/api/spec.md).
 - Machine-readable contract: [`specs/capabilities/api/openapi.json`](specs/capabilities/api/openapi.json),
   **regenerated on every build** — a diff in it is an API change. Served at runtime on `/openapi/v1.json`.
-- SignalR hub `/hubs/inbox`, event `inboxChanged { entity, id, conversationId }`.
-- Telegram webhook `POST /webhooks/telegram` with header `X-Telegram-Bot-Api-Secret-Token`.
-- Meta webhooks `GET|POST /webhooks/whatsapp` and `/webhooks/instagram` (verify token handshake, `X-Hub-Signature-256`);
-  Viber `POST /webhooks/viber` (`X-Viber-Content-Signature`).
+- Tenant routes: `/api/t/{tenantId}/…`; tenant list `GET /api/tenants`, icons `GET /api/tenants/{id}/icon`.
+- SignalR hub `/hubs/t/{tenantId}/inbox`, event `inboxChanged { entity, id, conversationId }`.
+- Telegram webhook `POST /webhooks/{tenantId}/telegram` with header `X-Telegram-Bot-Api-Secret-Token`.
+- Meta webhooks `GET|POST /webhooks/meta/whatsapp` and `/webhooks/meta/instagram`, shared by all tenants and routed by
+  recipient (verify token handshake, `X-Hub-Signature-256` with each routed tenant's app secret);
+  Viber `POST /webhooks/{tenantId}/viber` (`X-Viber-Content-Signature`).
 - Errors are RFC 7807 problem details; ids must be 24-hex ObjectIds (otherwise 404).
 
 ## Testing
@@ -705,13 +709,12 @@ dotnet test --project tests/backend/SupportHub.UnitTests                        
 
 ## Development workflow
 
-1. **Spec first** — change or create `specs/capabilities/<name>/spec.md` (`/new-spec` in Cursor). Status `draft`.
+1. **Spec first** — change or create `specs/capabilities/<name>/spec.md` (the `architect` agent). Status `draft`.
 2. **Approve** — review requirements and acceptance criteria; set `approved`.
-3. **Implement** — `/implement-spec specs/capabilities/<name>`: code, tests tagged with requirement ids, traceability table.
-4. **Verify** — `/verify-spec specs/capabilities/<name>`; status `implemented`.
+3. **Implement** — the `developer` agent: code, tests tagged with requirement ids, traceability table.
+4. **Verify** — the `code-reviewer` agent and `SpecCoverageTests`; status `implemented`.
 
-Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decisions/README.md). Agent rules in
-`.cursor/rules/` enforce spec-first changes and the backend conventions.
+Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decisions/README.md)..
 
 ## Code quality
 
@@ -736,7 +739,7 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - **Docker image:** `src/backend/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
   `.editorconfig` because the analyzer severities live there.
 - **Backups:** regular MongoDB backups; knowledge chunks can always be rebuilt with a full re-index
-  (`POST /api/knowledge/sync { "full": true }`).
+  (`POST /api/t/{tenantId}/knowledge/sync { "full": true }`).
 
 ## Security and privacy
 

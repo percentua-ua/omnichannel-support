@@ -2,7 +2,7 @@
 title: HTTP API and realtime events
 prefix: API
 status: implemented
-version: 3
+version: 7
 ---
 
 # HTTP API and realtime events
@@ -11,16 +11,21 @@ version: 3
 
 The contract between the backend and the [admin UI](../admin-ui/spec.md). Enums are serialized as strings; dates are UTC ISO 8601.
 The exact request/response schemas are in [`openapi.json`](openapi.json), generated from the code on every build (API-004).
+The endpoints are ASP.NET Core MVC controllers with attribute routing, one per area (`Api/Controllers`); actions return
+typed results, so the OpenAPI document lists every response.
 
 ## Requirements
 
 - **API-001** Routes with `{id}` shall accept only 24-character hex ObjectIds; anything else returns 404.
-- **API-002** Errors shall be returned as RFC 7807 problem details.
+- **API-002** Errors shall be returned as RFC 7807 problem details (`application/problem+json`).
 - **API-003** The endpoints below shall exist with the listed results.
+- **API-006** Every route in the table below except `/health`, `/api/tenants` and `/api/tenants/{id}/icon` shall be served under the tenant prefix: `/api/system/status` is `/api/t/{tenantId}/system/status`, and so on ([TEN-020](../tenancy/spec.md)); an unknown tenant returns 404 (TEN-021) and the routes without the prefix return 404.
 
 | Method | Route | Result |
 | --- | --- | --- |
 | GET | `/health` | 200 `{ status }` |
+| GET | `/api/tenants` | `TenantDto[]` `{ id, name, description, iconUrl }` ordered by id (TEN-023) |
+| GET | `/api/tenants/{id}/icon` | `image/svg+xml` with CSP `default-src 'none'; style-src 'unsafe-inline'` and `nosniff` / 404 (TEN-028) |
 | GET | `/api/system/status` | `SystemStatusDto` `{ channels, ai, embeddings, knowledgeSources }` |
 | GET | `/api/conversations?status&before&limit` | `ConversationDto[]` |
 | GET | `/api/conversations/{id}` | `{ conversation, contact }` / 404 |
@@ -46,21 +51,25 @@ The exact request/response schemas are in [`openapi.json`](openapi.json), genera
 
 `ConversationDto`: `id, contactId, channel, title, status, lastMessageAt, lastMessagePreview, unreadCount, isDrafting, lastDraftError, replyWindow { state, endsAt }` (CHN-061). `Message` has `template { name, language, parameters[] }` (null for normal messages).
 
-Channel webhooks (`/webhooks/telegram`, `/webhooks/whatsapp`, `/webhooks/instagram`, `/webhooks/viber`) are called by the
+Channel webhooks (`/webhooks/{tenantId}/telegram`, `/webhooks/{tenantId}/viber` per tenant, TEN-041; the shared Meta `/webhooks/meta/whatsapp`, `/webhooks/meta/instagram`, CHN-029) are called by the
 channels, not the admin UI; their contract is in the [channel specs](../channels/spec.md).
+The Confluence webhook `POST /webhooks/confluence` (header `X-Webhook-Secret`; body ignored, ≤ 64 KB) is called by a
+Confluence Automation rule (not implemented yet: that spec is a draft) and answers 202 (sync queued or already queued) / 401 / 404 (disabled) / 409 (sync disabled) /
+413; its contract is in [knowledge/confluence-webhook.md](../knowledge/confluence-webhook.md) (KNW-040..047).
 
 - **API-004** Every build shall regenerate the OpenAPI 3.1 document `openapi.json` in this folder. A change to it is an API change: it must come with a matching change to this spec (or be reverted). Development-only endpoints (simulator) are excluded.
 - **API-005** Every `/api/*` endpoint shall declare its responses with named schemas, so the admin UI's types can be generated: every `GET` declares a JSON body for 200 (file downloads declare their media type instead, e.g. `text/markdown`), numbers are plain JSON numbers (strings like `"5"` are not accepted), and every property of a schema is listed as required (null when absent).
 
 ### Realtime
 
-- **API-010** The SignalR hub `/hubs/inbox` shall emit `inboxChanged` `{ entity: "conversation" | "message" | "draft", id, conversationId }` for every insert, update or replace in `conversations`, `messages` and `drafts`, sourced from a MongoDB change stream.
+- **API-010** The SignalR hub `/hubs/t/{tenantId}/inbox` shall emit `inboxChanged` `{ entity: "conversation" | "message" | "draft", id, conversationId }` for every insert, update or replace in `conversations`, `messages` and `drafts`, sourced from that tenant's MongoDB change stream (TEN-053).
 - **API-011** The change stream shall resume after transient errors and restart from "now" when its resume point is lost.
 - **API-012** The built admin UI shall be served from `wwwroot` with fallback to `index.html`.
 
 ## Acceptance criteria
 
-- **API-001.a** `GET /api/conversations/not-an-id` returns 404.
+- **API-001.a** `GET /api/t/perfume/conversations/not-an-id` returns 404.
+- **API-006.a** Given tenant `perfume`, then `GET /api/t/perfume/jobs` is 200 and `GET /api/jobs` is 404.
 - **API-005.a** Every `/api/*` GET operation in `/openapi/v1.json` has a 200 `application/json` response schema, or `text/markdown` for a file download; no schema is anonymous and no number is typed as a string.
 - **API-010.a** Given a connected client, when a customer message is ingested, then the client receives `inboxChanged` for the message and the conversation.
 
@@ -68,13 +77,14 @@ channels, not the admin UI; their contract is in the [channel specs](../channels
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| API-001 | `Api/Endpoints/ObjectIdRouteConstraint.cs` | — |
-| API-002, API-012 | `Api/Program.cs` | — |
-| API-003 | `Api/Endpoints/*` | — |
+| API-001 | `Api/Controllers/ObjectIdRouteConstraint.cs` | `RoutingTests.Malformed_ids_and_unknown_api_routes_return_404` |
+| API-006 | `Api/Controllers/*` (`[Route("api/t/{tenantId}/…")]`), `Api/TenantResolution.cs` | `RoutingTests.Api_routes_are_served_only_under_the_tenant_prefix`, `TenantRoutingTests` |
+| API-002, API-012 | `Api/Program.cs` | `ReplyTests.Empty_reply_is_rejected_with_problem_details` |
+| API-003 | `Api/Controllers/*` | `RoutingTests.Health_returns_ok` and the other API tests |
 | API-004 | `Api/SupportHub.Api.csproj` (`OpenApiGenerateDocuments`), `Api/Program.cs` | build |
-| API-005 | `Api/Endpoints/*` (typed results), `Common/Dtos/*`, `Api/Mapping/DtoMappingRegister.cs` (Mapster), `Api/Program.cs` | `OpenApiTests`, `DtoMappingTests` |
-| API-010, API-011 | `Api/Realtime/*`, `DataLayer/Mongo/InboxChangeFeed.cs` | — |
+| API-005 | `Api/Controllers/*` (typed results), `Common/Dtos/*`, `Api/Mapping/DtoMappingRegister.cs` (Mapster), `Api/Program.cs` | `OpenApiTests`, `DtoMappingTests` |
+| API-010, API-011 | `Api/Realtime/*` (`InboxChangeNotifier`: one watch per tenant), `DataLayer/Mongo/InboxChangeFeed.cs` | TC-API-005, TC-API-006 (planned) |
 
 ## Open questions
 
-- Endpoints have no summaries yet (`WithSummary`).
+- Endpoints have no summaries yet.

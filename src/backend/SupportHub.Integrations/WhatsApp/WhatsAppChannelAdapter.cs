@@ -1,14 +1,17 @@
+using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
 using SupportHub.Common.Helpers;
 using SupportHub.Core.Integrations;
 
 namespace SupportHub.Integrations.WhatsApp;
 
-internal sealed class WhatsAppChannelAdapter(WhatsAppClient client, TimeProvider clock) : IChannelAdapter
+internal sealed class WhatsAppChannelAdapter(WhatsAppClient client, IOptions<WhatsAppOptions> options, TimeProvider clock) : IChannelAdapter
 {
     internal const int MaxMessageLength = 4096;
 
     public ChannelType Channel => ChannelType.WhatsApp;
+
+    public bool IsEnabled => options.Value.IsEnabled;
 
     public async Task<SendResult> SendAsync(OutboundMessage message, CancellationToken cancellationToken)
     {

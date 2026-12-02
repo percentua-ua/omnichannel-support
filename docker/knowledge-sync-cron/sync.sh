@@ -1,16 +1,36 @@
 #!/bin/sh
-# Queues an incremental knowledge sync. 202 = queued, 409 = one is already queued; both are fine.
+# Queues an incremental knowledge sync for every tenant. 202 = queued, 409 = one is already queued or the tenant has no
+# knowledge source; both are fine. A failing tenant doesn't stop the others; the run exits 1 if any failed.
 set -u
 
-url="$1"
-status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
-  -X POST -H 'Content-Type: application/json' -d '{"full":false}' "$url") || status="unreachable"
+api="$1"
+now() { date -Iseconds; }
 
-case "$status" in
-  202) echo "$(date -Iseconds) knowledge sync queued" ;;
-  409) echo "$(date -Iseconds) knowledge sync already queued" ;;
-  *)
-    echo "$(date -Iseconds) knowledge sync request failed: $status ($url)"
-    exit 1
-    ;;
-esac
+json=$(curl -sS --fail --max-time 30 "$api/api/tenants") || {
+  echo "$(now) knowledge sync: could not list tenants ($api/api/tenants)" >&2
+  exit 1
+}
+tenants=$(printf '%s' "$json" | jq -r '.[].id') || {
+  echo "$(now) knowledge sync: the tenant list is not valid JSON ($api/api/tenants)" >&2
+  exit 1
+}
+if [ -z "$tenants" ]; then
+  echo "$(now) knowledge sync: the tenant list is empty ($api/api/tenants)" >&2
+  exit 1
+fi
+
+failed=0
+for tenant in $tenants; do
+  url="$api/api/t/$tenant/knowledge/sync"
+  status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+    -X POST -H 'Content-Type: application/json' -d '{"full":false}' "$url") || status="unreachable"
+  case "$status" in
+    202) echo "$(now) knowledge sync queued for $tenant" ;;
+    409) echo "$(now) knowledge sync not queued for $tenant (already queued, or no knowledge source)" ;;
+    *)
+      echo "$(now) knowledge sync request failed for $tenant: $status ($url)" >&2
+      failed=1
+      ;;
+  esac
+done
+exit "$failed"

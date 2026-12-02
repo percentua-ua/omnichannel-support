@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ImageOff, Loader2, Paperclip } from "lucide-react";
+import { useTenant } from "@/api/ApiProvider";
 import type { Message } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -9,12 +10,13 @@ const authorLabels = { Customer: "Customer", Operator: "Operator", Ai: "AI (appr
 type Attachment = Message["attachments"][number];
 
 /** IMG-042: the stored image of an attachment. */
-export function attachmentImageUrl(messageId: string, index: number) {
-  return `/api/messages/${messageId}/attachments/${index}/image`;
+export function attachmentImageUrl(tenantId: string, messageId: string, index: number) {
+  return `/api/t/${tenantId}/messages/${messageId}/attachments/${index}/image`;
 }
 
 /** UI-011: customer on the left, support on the right, delivery status for outbound messages. */
 export function MessageBubble({ message }: { message: Message }) {
+  const tenant = useTenant();
   const outbound = message.direction === "Outbound";
   return (
     <div className={cn("flex flex-col gap-1", outbound ? "items-end" : "items-start")} data-direction={message.direction}>
@@ -23,7 +25,7 @@ export function MessageBubble({ message }: { message: Message }) {
         {message.attachments.length > 0 && (
           <ul className={cn("flex flex-col gap-2 text-xs", message.text && "mt-1")}>
             {message.attachments.map((a, i) => (
-              <AttachmentItem key={i} attachment={a} imageUrl={attachmentImageUrl(message.id, i)} />
+              <AttachmentItem key={i} attachment={a} imageUrl={attachmentImageUrl(tenant.id, message.id, i)} />
             ))}
           </ul>
         )}

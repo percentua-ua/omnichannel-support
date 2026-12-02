@@ -17,6 +17,32 @@
   "templating": {
     "list": [
       {
+        "type": "query",
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "Shops (labels.TenantId). All also matches log lines written outside any tenant (startup, health checks).",
+        "datasource": {
+          "type": "elasticsearch",
+          "uid": "es-logs"
+        },
+        "query": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "definition": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "* OR *:*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
         "type": "textbox",
         "name": "conversation",
         "label": "Conversation id",
@@ -50,7 +76,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "message:\"stored in conversation\"",
+          "query": "(message:\"stored in conversation\") AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -132,7 +158,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "message:\"sent on\" AND labels.MessageId:*",
+          "query": "(message:\"sent on\" AND labels.MessageId:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -214,7 +240,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "log.level:(Warning OR Error OR Fatal OR Critical)",
+          "query": "(log.level:(Warning OR Error OR Fatal OR Critical)) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -295,7 +321,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.ConversationId:\"$conversation\"",
+          "query": "(labels.ConversationId:\"$conversation\") AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -314,7 +340,11 @@
         "showTime": true,
         "wrapLogMessage": true,
         "sortOrder": "Descending",
-        "enableLogDetails": true
+        "enableLogDetails": true,
+        "displayedFields": [
+          "labels.TenantId",
+          "___LOG_LINE_BODY___"
+        ]
       },
       "id": 4
     },
@@ -338,7 +368,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "log.level:(Warning OR Error OR Fatal OR Critical)",
+          "query": "(log.level:(Warning OR Error OR Fatal OR Critical)) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -357,7 +387,11 @@
         "showTime": true,
         "wrapLogMessage": true,
         "sortOrder": "Descending",
-        "enableLogDetails": true
+        "enableLogDetails": true,
+        "displayedFields": [
+          "labels.TenantId",
+          "___LOG_LINE_BODY___"
+        ]
       },
       "id": 5
     }

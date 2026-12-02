@@ -3,9 +3,11 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
+using SupportHub.Common.Tenancy;
 using SupportHub.Core.Integrations;
 using SupportHub.DataLayer.Entities;
 using SupportHub.Integrations.Instagram;
+using SupportHub.Integrations.Meta;
 
 namespace SupportHub.UnitTests;
 
@@ -46,9 +48,12 @@ public sealed class InstagramTests
     public async Task Failed_profile_lookup_keeps_the_igsid_as_name()
     {
         var handler = new StubHttpHandler(_ => (HttpStatusCode.BadRequest, """{ "error": { "code": 100, "message": "Unsupported get request" } }"""));
-        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.instagram.com/v24.0/") };
+        using var http = new HttpClient(handler);
+        var tenantContext = new TenantContext();
+        using var tenant = tenantContext.Enter(new TenantInfo("test", "Test shop", "", "supporthub_unit", "rules"));
         var profiles = new InstagramProfiles(
-            new InstagramClient(http, Options.Create(new InstagramOptions { AccountId = AccountId })), TimeProvider.System, NullLogger<InstagramProfiles>.Instance);
+            new InstagramClient(http, Options.Create(new InstagramOptions { AccountId = AccountId }), Options.Create(new MetaOptions())),
+            tenantContext, TimeProvider.System, NullLogger<InstagramProfiles>.Instance);
         var message = Assert.Single(InstagramWebhookMapper.Map(Webhook(Event("""{ "mid": "m1", "text": "hi" }""")), AccountId));
 
         var profile = await profiles.GetAsync(Igsid, TestContext.Current.CancellationToken);

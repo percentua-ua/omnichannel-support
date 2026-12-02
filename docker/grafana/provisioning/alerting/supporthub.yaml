@@ -1,5 +1,8 @@
 # Alert rules, the email contact point and the notification policy for SupportHub (Grafana file provisioning).
 # The recipients come from ALERT_EMAIL_TO; SMTP is configured through GF_SMTP_* in docker-compose.yml.
+# Every rule is split by tenant: a terms bucket on labels.TenantId ("none" for log lines outside a tenant), copied
+# into the TenantId label that the notification policy groups by and the summary names. Thresholds count per tenant.
+# The label template uses .Labels, not $labels: Grafana expands $names in provisioned labels as environment variables.
 # JSON is valid YAML, so this file is written as JSON for exactness.
 {
   "apiVersion": 1,
@@ -24,7 +27,8 @@
       "orgId": 1,
       "receiver": "SupportHub email",
       "group_by": [
-        "alertname"
+        "alertname",
+        "TenantId"
       ],
       "group_wait": "30s",
       "group_interval": "5m",
@@ -47,10 +51,11 @@
           "execErrState": "Error",
           "labels": {
             "severity": "error",
-            "service": "supporthub"
+            "service": "supporthub",
+            "TenantId": "{{ index .Labels \"labels.TenantId\" }}"
           },
           "annotations": {
-            "summary": "A job ran out of attempts or failed permanently; a reply may not have reached the customer.",
+            "summary": "[{{ index $labels \"labels.TenantId\" }}] A job ran out of attempts or failed permanently; a reply may not have reached the customer.",
             "description": "{{ $values.B }} matching log events in the last 5 minutes. Query: message:\"is dead\" OR message:\"could not be delivered\"",
             "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
           },
@@ -73,6 +78,18 @@
                   }
                 ],
                 "bucketAggs": [
+                  {
+                    "id": "3",
+                    "type": "terms",
+                    "field": "labels.TenantId",
+                    "settings": {
+                      "min_doc_count": "1",
+                      "order": "desc",
+                      "orderBy": "_count",
+                      "size": "20",
+                      "missing": "none"
+                    }
+                  },
                   {
                     "id": "2",
                     "type": "date_histogram",
@@ -129,10 +146,11 @@
           "execErrState": "Error",
           "labels": {
             "severity": "error",
-            "service": "supporthub"
+            "service": "supporthub",
+            "TenantId": "{{ index .Labels \"labels.TenantId\" }}"
           },
           "annotations": {
-            "summary": "AI drafts are failing; agents will see no suggestions.",
+            "summary": "[{{ index $labels \"labels.TenantId\" }}] AI drafts are failing; agents will see no suggestions.",
             "description": "{{ $values.B }} matching log events in the last 10 minutes. Query: message:\"Draft generation failed\" OR message:\"Draft loop failed\"",
             "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
           },
@@ -155,6 +173,18 @@
                   }
                 ],
                 "bucketAggs": [
+                  {
+                    "id": "3",
+                    "type": "terms",
+                    "field": "labels.TenantId",
+                    "settings": {
+                      "min_doc_count": "1",
+                      "order": "desc",
+                      "orderBy": "_count",
+                      "size": "20",
+                      "missing": "none"
+                    }
+                  },
                   {
                     "id": "2",
                     "type": "date_histogram",
@@ -211,10 +241,11 @@
           "execErrState": "Error",
           "labels": {
             "severity": "warning",
-            "service": "supporthub"
+            "service": "supporthub",
+            "TenantId": "{{ index .Labels \"labels.TenantId\" }}"
           },
           "annotations": {
-            "summary": "The inbox change stream keeps failing; the admin UI stops updating live.",
+            "summary": "[{{ index $labels \"labels.TenantId\" }}] The inbox change stream keeps failing; the admin UI stops updating live.",
             "description": "{{ $values.B }} matching log events in the last 5 minutes. Query: message:\"Inbox change stream failed\"",
             "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
           },
@@ -237,6 +268,18 @@
                   }
                 ],
                 "bucketAggs": [
+                  {
+                    "id": "3",
+                    "type": "terms",
+                    "field": "labels.TenantId",
+                    "settings": {
+                      "min_doc_count": "1",
+                      "order": "desc",
+                      "orderBy": "_count",
+                      "size": "20",
+                      "missing": "none"
+                    }
+                  },
                   {
                     "id": "2",
                     "type": "date_histogram",
@@ -293,10 +336,11 @@
           "execErrState": "Error",
           "labels": {
             "severity": "error",
-            "service": "supporthub"
+            "service": "supporthub",
+            "TenantId": "{{ index .Labels \"labels.TenantId\" }}"
           },
           "annotations": {
-            "summary": "More than 20 errors in 5 minutes.",
+            "summary": "[{{ index $labels \"labels.TenantId\" }}] More than 20 errors in 5 minutes.",
             "description": "{{ $values.B }} matching log events in the last 5 minutes. Query: log.level:(Error OR Fatal OR Critical)",
             "dashboard": "$GF_SERVER_ROOT_URL/d/supporthub-overview"
           },
@@ -319,6 +363,18 @@
                   }
                 ],
                 "bucketAggs": [
+                  {
+                    "id": "3",
+                    "type": "terms",
+                    "field": "labels.TenantId",
+                    "settings": {
+                      "min_doc_count": "1",
+                      "order": "desc",
+                      "orderBy": "_count",
+                      "size": "20",
+                      "missing": "none"
+                    }
+                  },
                   {
                     "id": "2",
                     "type": "date_histogram",

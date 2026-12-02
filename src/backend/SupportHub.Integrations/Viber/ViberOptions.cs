@@ -10,7 +10,7 @@ public sealed class ViberOptions
     /// <summary>Shown as the sender of replies (max 28 characters).</summary>
     public string SenderName { get; set; } = "Support";
 
-    /// <summary>Public HTTPS URL ending in <c>/webhooks/viber</c>.</summary>
+    /// <summary>Public HTTPS URL ending in <c>/webhooks/{tenantId}/viber</c>.</summary>
     public string WebhookUrl { get; set; } = "";
 
     public bool IsEnabled => !string.IsNullOrWhiteSpace(AuthToken);

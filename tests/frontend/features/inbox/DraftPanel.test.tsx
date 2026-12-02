@@ -16,7 +16,7 @@ describe("draft review", () => {
         { chunkId: "k2", title: "Shipping", url: "https://kb/shipping" },
       ],
     });
-    renderWithApi(<DraftPanel conversation={conversation} />, fakeBackend({ "GET /api/conversations/:id/draft": () => ({ body: pending }) }));
+    renderWithApi(<DraftPanel conversation={conversation} />, fakeBackend({ "GET /api/t/perfume/conversations/:id/draft": () => ({ body: pending }) }));
 
     const card = await screen.findByLabelText("AI draft");
     expect(within(card).getByText("Needs human")).toBeInTheDocument();
@@ -30,8 +30,8 @@ describe("draft review", () => {
 
   it("UI-021.a approves with the edited text as finalText", async () => {
     const backend = fakeBackend({
-      "GET /api/conversations/:id/draft": () => ({ body: draft() }),
-      "POST /api/drafts/:id/approve": () => ({ status: 202, body: {} }),
+      "GET /api/t/perfume/conversations/:id/draft": () => ({ body: draft() }),
+      "POST /api/t/perfume/drafts/:id/approve": () => ({ status: 202, body: {} }),
     });
     renderWithApi(<DraftPanel conversation={conversation} />, backend);
     const user = userEvent.setup();
@@ -41,28 +41,28 @@ describe("draft review", () => {
     await user.type(text, "Your order ships on Monday.");
     await user.click(screen.getByRole("button", { name: /approve & send/i }));
 
-    await expect.poll(() => backend.calls.find((c) => c.path === "/api/drafts/d1/approve")?.body).toEqual({
+    await expect.poll(() => backend.calls.find((c) => c.path === "/api/t/perfume/drafts/d1/approve")?.body).toEqual({
       finalText: "Your order ships on Monday.",
     });
   });
 
   it("UI-021 approves an unchanged draft with finalText null", async () => {
     const backend = fakeBackend({
-      "GET /api/conversations/:id/draft": () => ({ body: draft() }),
-      "POST /api/drafts/:id/approve": () => ({ status: 202, body: {} }),
+      "GET /api/t/perfume/conversations/:id/draft": () => ({ body: draft() }),
+      "POST /api/t/perfume/drafts/:id/approve": () => ({ status: 202, body: {} }),
     });
     renderWithApi(<DraftPanel conversation={conversation} />, backend);
 
     await userEvent.click(await screen.findByRole("button", { name: /approve & send/i }));
 
-    await expect.poll(() => backend.calls.find((c) => c.path === "/api/drafts/d1/approve")?.body).toEqual({ finalText: null });
+    await expect.poll(() => backend.calls.find((c) => c.path === "/api/t/perfume/drafts/d1/approve")?.body).toEqual({ finalText: null });
   });
 
   it("UI-023.a tells the operator when another operator already handled the draft", async () => {
     let handled = false;
     const backend = fakeBackend({
-      "GET /api/conversations/:id/draft": () => (handled ? { status: 204 } : { body: draft() }),
-      "POST /api/drafts/:id/approve": () => {
+      "GET /api/t/perfume/conversations/:id/draft": () => (handled ? { status: 204 } : { body: draft() }),
+      "POST /api/t/perfume/drafts/:id/approve": () => {
         handled = true;
         return { status: 409, body: { title: "Conflict", detail: "The draft was already reviewed or is obsolete." } };
       },
@@ -76,7 +76,7 @@ describe("draft review", () => {
   });
 
   it("UI-022 shows Drafting… while a draft is generated and the error with Regenerate after a failure", async () => {
-    const backend = fakeBackend({ "GET /api/conversations/:id/draft": () => ({ status: 204 }) });
+    const backend = fakeBackend({ "GET /api/t/perfume/conversations/:id/draft": () => ({ status: 204 }) });
     const { rerender } = renderWithApi(<DraftPanel conversation={{ ...conversation, isDrafting: true }} />, backend);
     expect(screen.getByText("Drafting…")).toBeInTheDocument();
 

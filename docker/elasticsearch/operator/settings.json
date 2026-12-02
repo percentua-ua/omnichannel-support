@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "version": "2",
+    "version": "3",
     "compatibility": "9.5.0"
   },
   "state": {
@@ -138,10 +138,26 @@
                   }
                 }
               }
+            },
+            "mappings": {
+              "_meta": {
+                "description": "labels.TenantId (Serilog property TenantId, TEN-054) is pinned to keyword so dashboards and alerts can filter and group by tenant. Applies to backing indices created after this change (next daily rollover)."
+              },
+              "properties": {
+                "labels": {
+                  "type": "object",
+                  "properties": {
+                    "TenantId": {
+                      "type": "keyword",
+                      "ignore_above": 1024
+                    }
+                  }
+                }
+              }
             }
           },
           "_meta": {
-            "description": "SupportHub logs: the Serilog sink's ECS mappings plus the supporthub-logs retention policy"
+            "description": "SupportHub logs: the Serilog sink's ECS mappings, labels.TenantId as keyword, plus the supporthub-logs retention policy"
           }
         }
       }

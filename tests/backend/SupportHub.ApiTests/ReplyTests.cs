@@ -13,7 +13,7 @@ public sealed class ReplyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         using var client = factory.CreateClient();
 
         using var response = await client.PostAsJsonAsync(
-            new Uri("/api/conversations/6740a1b2c3d4e5f601234567/messages", UriKind.Relative),
+            new Uri("/api/t/perfume/conversations/6740a1b2c3d4e5f601234567/messages", UriKind.Relative),
             new { text = "   " },
             TestContext.Current.CancellationToken);
 

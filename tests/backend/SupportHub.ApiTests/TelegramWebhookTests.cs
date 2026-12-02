@@ -7,14 +7,14 @@ namespace SupportHub.ApiTests;
 public sealed class TelegramWebhookTests
 {
     private const string Secret = "test-secret";
-    private static readonly Uri Webhook = new("/webhooks/telegram", UriKind.Relative);
+    private static readonly Uri Webhook = new("/webhooks/bags/telegram", UriKind.Relative);
 
     private static ApiFactory Factory(bool configured = true) => new()
     {
         Settings = new Dictionary<string, string?>
         {
-            ["Telegram:BotToken"] = configured ? "123456:TEST-TOKEN" : "",
-            ["Telegram:WebhookSecret"] = Secret
+            ["Tenants:bags:Telegram:BotToken"] = configured ? "123456:TEST-TOKEN" : "",
+            ["Tenants:bags:Telegram:WebhookSecret"] = Secret
         }
     };
 

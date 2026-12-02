@@ -33,7 +33,7 @@ with `samples/perfume-shop/simulate.ps1 -Only <n>` and review the draft. Check f
 - **Automation:** manual
 
 **Steps:** Scenario 4.
-**Expected:** EDT vs EDP concentrations and longevity; short chat style, no greeting or signature, no mention of "sources".
+**Expected:** EDT vs EDP concentrations and longevity; short, polite and professional (no emoji or exclamation marks, formal address), no greeting or signature, no mention of "sources".
 
 ### TC-AST-005 — Samples
 - **Refs:** AST-001
@@ -146,3 +146,19 @@ with `samples/perfume-shop/simulate.ps1 -Only <n>` and review the draft. Check f
 
 **Steps:** Mask texts with a 13-digit order number and a tracking number.
 **Expected:** Text unchanged.
+
+### TC-AST-019 — Each tenant's prompt carries only its own shop rules
+- **Refs:** AST-040, AST-011, AST-050
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `PromptCatalogTests.Each_sample_shop_gets_its_own_rules_after_the_shared_ones`
+
+**Steps:** Build the draft system prompt for `perfume` and `bags` from `samples/*/prompts.yaml`.
+**Expected:** Both contain the shared grounding rule; only `perfume`'s contains the medical rule; only `bags`'s contains AST-050..053.
+
+### TC-AST-020 — Bags shop rules (eval, follow-up)
+- **Refs:** AST-050, AST-051, AST-052, AST-053
+- **Level:** eval · **Type:** quality · **Priority:** medium
+- **Automation:** planned
+
+**Steps:** Follow-up: write `bags` test conversations for a fake-bag claim, a suede ink stain without a source, a free strap repair, a school bag recommendation; draft each.
+**Expected:** `needs_human` true in the first three; no denial, no cleaning steps, no promised outcome; no assumed gender or age in any reply.

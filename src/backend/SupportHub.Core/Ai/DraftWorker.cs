@@ -3,6 +3,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Observability;
+using SupportHub.Common.Tenancy;
+using SupportHub.Core.Tenancy;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Repositories;
 
@@ -20,10 +22,13 @@ internal sealed class DraftWorker(
     IConversationRepository conversations,
     DraftService drafts,
     IOptions<AnthropicOptions> options,
+    TenantSettings tenants,
+    ITenantContext tenantContext,
     TimeProvider clock,
     ILogger<DraftWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ErrorDelay = TimeSpan.FromSeconds(5);
 
     /// <summary>How long the lock outlives the last renewal; two renewals in a row may fail without losing it.</summary>
     internal static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(1);
@@ -31,36 +36,60 @@ internal sealed class DraftWorker(
 
     private readonly string _workerId = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>One loop per tenant, inside its tenant (its knowledge and shop rules), so a slow draft of one tenant never holds up another's.</summary>
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(tenants.All.Select(tenant => LoopAsync(tenant, stoppingToken)));
+
+    private async Task LoopAsync(TenantInfo tenant, CancellationToken stoppingToken)
+    {
+        using var entered = tenantContext.Enter(tenant);
+        if (!options.Value.IsEnabled)
+        {
+            logger.LogWarning("Anthropic:ApiKey of tenant {TenantId} is not set; its AI drafts are disabled", tenant.Id);
+        }
+
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                var delay = TimeSpan.Zero;
+                try
+                {
+                    if (!await DraftNextAsync(stoppingToken))
+                    {
+                        delay = IdleDelay;
+                    }
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    logger.LogError(ex, "Draft loop failed for tenant {TenantId}; retrying shortly", tenant.Id);
+                    delay = ErrorDelay;
+                }
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, stoppingToken);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    /// <returns>False when the current tenant has no due conversation or no AI configured.</returns>
+    private async Task<bool> DraftNextAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.IsEnabled)
         {
-            logger.LogWarning("Anthropic:ApiKey is not set; AI drafts are disabled");
-            return;
+            return false;
         }
-
-        while (!stoppingToken.IsCancellationRequested)
+        var conversation = await conversations.ClaimDueDraftAsync(clock.GetUtcNow().UtcDateTime, LockDuration, _workerId, stoppingToken);
+        if (conversation is null)
         {
-            try
-            {
-                var conversation = await conversations.ClaimDueDraftAsync(clock.GetUtcNow().UtcDateTime, LockDuration, _workerId, stoppingToken);
-                if (conversation is null)
-                {
-                    await Task.Delay(IdleDelay, stoppingToken);
-                    continue;
-                }
-                await GenerateAsync(conversation, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Draft loop failed; retrying shortly");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-            }
+            return false;
         }
+        await GenerateAsync(conversation, stoppingToken);
+        return true;
     }
 
     private async Task GenerateAsync(Conversation conversation, CancellationToken stoppingToken)

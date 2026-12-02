@@ -40,7 +40,7 @@ internal sealed class SendReplyJobHandler(
         {
             throw new PermanentDeliveryException(WindowClosedError);
         }
-        if (!_adapters.TryGetValue(message.Channel, out var adapter))
+        if (!_adapters.TryGetValue(message.Channel, out var adapter) || !adapter.IsEnabled)
         {
             throw new InvalidOperationException($"Channel {message.Channel} is not configured");
         }

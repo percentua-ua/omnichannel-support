@@ -272,10 +272,30 @@ shows "No data".
 
 The *Search* tab next to *TraceQL* builds the same queries from drop-downs, if you'd rather click than type.
 
+## Tenants
+
+Every log line and span written while handling a shop's request, job or draft carries the shop's tenant id (TEN-054,
+[multi-tenancy](multi-tenancy.md)).
+
+| Where | Field | Example filter |
+| --- | --- | --- |
+| Logs (Elasticsearch) | `labels.TenantId` (keyword) | `labels.TenantId:bags`, or `NOT _exists_:labels.TenantId` for lines outside any shop |
+| Traces (Tempo) | span attribute `supporthub.tenant` | `{ span.supporthub.tenant = "bags" }` |
+
+- **Dashboards:** every dashboard has a **Tenant** drop-down at the top (multi-select, values from the logs).
+  *All* also includes log lines written outside a shop (startup, health checks); on *Performance (from traces)* it
+  means every span that carries a tenant. The log panels on *Overview* show the tenant before each line, and the
+  *Cost per day / month* tables have one row per tenant (`none` = outside a shop).
+- **Alerts** count per tenant: a rule fires for each shop over the threshold, the email summary names it
+  (`[bags] …`), and emails are grouped by rule and tenant.
+- **Mapping:** the logs template pins `labels.TenantId` to `keyword`. Existing backing indices are not remapped; the
+  setting applies from the next daily rollover, and older indices age out with the normal 15-day retention. Until then
+  the field is still keyword through the dynamic mapping of `labels.*`, so filters already work.
+
 ## Alerts and emails
 
 Four rules check the logs every minute and email the address in `ALERT_EMAIL_TO` (`.env`) when one fires, at most
-once per rule every 15 minutes while it keeps firing.
+once per rule and tenant every 15 minutes while it keeps firing. Thresholds count per tenant ([Tenants](#tenants)).
 
 | Alert | Fires when (log lines matching) | Means | First thing to do |
 | --- | --- | --- | --- |

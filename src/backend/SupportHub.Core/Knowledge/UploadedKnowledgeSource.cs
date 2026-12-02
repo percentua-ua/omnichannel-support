@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using SupportHub.Common.Tenancy;
 using SupportHub.DataLayer.Repositories;
 
 namespace SupportHub.Core.Knowledge;
@@ -7,7 +8,7 @@ namespace SupportHub.Core.Knowledge;
 /// Markdown files uploaded through the API or admin UI (stored in <c>knowledge_documents</c>). Always registered;
 /// with no uploads it simply lists nothing.
 /// </summary>
-internal sealed class UploadedKnowledgeSource(IKnowledgeDocumentRepository documents) : IKnowledgeSource
+internal sealed class UploadedKnowledgeSource(IKnowledgeDocumentRepository documents, ITenantContext tenantContext) : IKnowledgeSource
 {
     public const string SourceName = "uploads";
 
@@ -15,11 +16,12 @@ internal sealed class UploadedKnowledgeSource(IKnowledgeDocumentRepository docum
 
     public async IAsyncEnumerable<SourceDocumentRef> ListAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var tenantId = tenantContext.Current.Id;
         foreach (var document in await documents.ListAsync(cancellationToken))
         {
             // Citations link to the file itself, served by the API next to the admin UI.
             yield return new SourceDocumentRef(
-                document.Id, document.ContentHash, document.Title, $"/api/knowledge/documents/{document.Id}/content", SourceName);
+                document.Id, document.ContentHash, document.Title, $"/api/t/{tenantId}/knowledge/documents/{document.Id}/content", SourceName);
         }
     }
 

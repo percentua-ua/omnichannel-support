@@ -28,8 +28,8 @@ public sealed class ImageTests(MongoFixture mongo)
 
     private Task<TestApp> AppAsync(bool imagesEnabled) => mongo.CreateAppAsync(settings =>
     {
-        settings["Images:Enabled"] = imagesEnabled ? "true" : "false";
-        settings["Anthropic:ApiKey"] = "test";
+        settings["Tenants:test:Images:Enabled"] = imagesEnabled ? "true" : "false";
+        settings["Tenants:test:Anthropic:ApiKey"] = "test";
     });
 
     [Fact]

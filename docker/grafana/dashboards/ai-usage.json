@@ -15,7 +15,34 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "Shops (labels.TenantId). All also matches log lines written outside any tenant (startup, health checks).",
+        "datasource": {
+          "type": "elasticsearch",
+          "uid": "es-logs"
+        },
+        "query": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "definition": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "* OR *:*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
   },
   "panels": [
     {
@@ -39,7 +66,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -122,7 +149,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -205,7 +232,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -288,7 +315,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -365,7 +392,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -447,7 +474,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -494,12 +521,13 @@
             {
               "id": "9",
               "type": "terms",
-              "field": "service.name",
+              "field": "labels.TenantId",
               "settings": {
                 "min_doc_count": "1",
                 "order": "desc",
                 "orderBy": "_term",
-                "size": "10"
+                "size": "10",
+                "missing": "none"
               }
             }
           ],
@@ -519,8 +547,8 @@
               "Sum metadata.EstimatedCostUsd": "Estimated USD",
               "labels.Model": "Model",
               "labels.AiOperation": "Purpose",
-              "service.name": "Service",
-              "@timestamp": "Day"
+              "@timestamp": "Day",
+              "labels.TenantId": "Tenant"
             }
           }
         }
@@ -582,7 +610,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -629,12 +657,13 @@
             {
               "id": "9",
               "type": "terms",
-              "field": "service.name",
+              "field": "labels.TenantId",
               "settings": {
                 "min_doc_count": "1",
                 "order": "desc",
                 "orderBy": "_term",
-                "size": "10"
+                "size": "10",
+                "missing": "none"
               }
             }
           ],
@@ -654,8 +683,8 @@
               "Sum metadata.EstimatedCostUsd": "Estimated USD",
               "labels.Model": "Model",
               "labels.AiOperation": "Purpose",
-              "service.name": "Service",
-              "@timestamp": "Month"
+              "@timestamp": "Month",
+              "labels.TenantId": "Tenant"
             }
           }
         }
@@ -717,7 +746,7 @@
             "type": "elasticsearch",
             "uid": "es-logs"
           },
-          "query": "labels.AiOperation:*",
+          "query": "(labels.AiOperation:*) AND (labels.TenantId:$tenant)",
           "alias": "",
           "metrics": [
             {
@@ -800,8 +829,8 @@
               "Sum metadata.EstimatedCostUsd": "Estimated USD",
               "labels.Model": "Model",
               "labels.AiOperation": "Purpose",
-              "service.name": "Service",
-              "@timestamp": "Day"
+              "@timestamp": "Day",
+              "labels.TenantId": "Tenant"
             }
           }
         }

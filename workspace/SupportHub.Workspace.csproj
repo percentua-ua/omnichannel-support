@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.Build.NoTargets/3.7.56">
+  <!--
+    Non-building project that shows repo files (specs, docs, config, frontend...) in Visual Studio.
+    Wildcards pick up new files automatically, so SupportHub.slnx needs no hand-maintained solution folders.
+    `dotnet build` treats it as a no-op.
+  -->
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Root>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))\</Root>
+    <ItemExcludes>$(Root)**\node_modules\**;$(Root)**\bin\**;$(Root)**\obj\**;$(Root)**\dist\**;$(Root)src\backend\SupportHub.Api\wwwroot\**</ItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Repo root files -->
+    <None Include="$(Root)*.md;$(Root)*.props;$(Root)global.json;$(Root)nuget.config;$(Root).editorconfig;$(Root).gitignore;$(Root).gitattributes;$(Root).dockerignore;$(Root).env;$(Root).env.example;$(Root)docker-compose*.yml" Link="%(Filename)%(Extension)" />
+
+    <None Include="$(Root).claude\**\*" Exclude="$(Root).claude\settings.local.json" LinkBase=".claude" />
+    <None Include="$(Root)docs\**\*" LinkBase="docs" />
+    <None Include="$(Root)specs\**\*" LinkBase="specs" />
+    <None Include="$(Root)test-cases\**\*" LinkBase="test-cases" />
+    <None Include="$(Root)samples\**\*" LinkBase="samples" />
+    <None Include="$(Root)scripts\**\*" LinkBase="scripts" />
+    <None Include="$(Root)docker\**\*" LinkBase="docker" />
+    <None Include="$(Root)src\backend\SupportHub.Api\appsettings*.json" LinkBase="config" />
+    <None Include="$(Root)src\frontend\**\*" Exclude="$(ItemExcludes)" LinkBase="frontend" />
+    <None Include="$(Root)tests\frontend\**\*" Exclude="$(ItemExcludes)" LinkBase="tests-frontend" />
+  </ItemGroup>
+</Project>

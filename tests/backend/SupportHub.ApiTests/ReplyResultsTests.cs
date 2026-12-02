@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using SupportHub.Api.Endpoints;
+using SupportHub.Api.Controllers;
 using SupportHub.Common.Enums;
 using SupportHub.Core.Inbox;
 

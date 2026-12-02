@@ -1,29 +1,43 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Extensions;
 using SupportHub.Core.Integrations;
+using SupportHub.Integrations.Meta;
 
 namespace SupportHub.Integrations.Instagram;
 
 public sealed record InstagramProfile(string? Name, string? Username);
 
-/// <summary>Instagram messaging over the Graph API (host from <c>Instagram:GraphHost</c>).</summary>
-public sealed class InstagramClient(HttpClient http, IOptions<InstagramOptions> options)
+/// <summary>Instagram messaging over the Graph API (host from <c>Instagram:GraphHost</c>), as the current tenant.</summary>
+public sealed class InstagramClient(HttpClient http, IOptions<InstagramOptions> options, IOptions<MetaOptions> meta)
 {
     /// <returns>The <c>message_id</c> of the sent message.</returns>
     public async Task<string> SendAsync(object body, CancellationToken cancellationToken)
     {
-        using var response = await http.PostAsJsonAsync($"{options.Value.AccountId}/messages", body, cancellationToken);
+        using var request = Request(HttpMethod.Post, $"{options.Value.AccountId}/messages");
+        request.Content = JsonContent.Create(body);
+        using var response = await http.SendAsync(request, cancellationToken);
         using var json = await ReadAsync(response, cancellationToken);
         return json.RootElement.Str("message_id") ?? throw new InvalidOperationException("Instagram did not return a message id");
     }
 
     public async Task<InstagramProfile> GetProfileAsync(string igsid, CancellationToken cancellationToken)
     {
-        using var response = await http.GetAsync(new Uri($"{Uri.EscapeDataString(igsid)}?fields=name,username", UriKind.Relative), cancellationToken);
+        using var request = Request(HttpMethod.Get, $"{Uri.EscapeDataString(igsid)}?fields=name,username");
+        using var response = await http.SendAsync(request, cancellationToken);
         using var json = await ReadAsync(response, cancellationToken);
         return new InstagramProfile(json.RootElement.Str("name"), json.RootElement.Str("username"));
+    }
+
+    private HttpRequestMessage Request(HttpMethod method, string path)
+    {
+        var settings = options.Value;
+        return new HttpRequestMessage(method, $"https://{settings.ResolvedGraphHost}/{meta.Value.GraphApiVersion}/{path}")
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", settings.AccessToken) }
+        };
     }
 
     private static async Task<JsonDocument> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)

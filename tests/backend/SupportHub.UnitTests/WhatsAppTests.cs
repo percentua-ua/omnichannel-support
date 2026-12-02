@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
 using SupportHub.Core.Integrations;
 using SupportHub.DataLayer.Entities;
+using SupportHub.Integrations.Meta;
 using SupportHub.Integrations.WhatsApp;
 
 namespace SupportHub.UnitTests;
@@ -117,8 +118,8 @@ public sealed class WhatsAppTests
     public async Task Re_engagement_error_is_a_permanent_failure()
     {
         var handler = new StubHttpHandler(_ => (HttpStatusCode.BadRequest, """{ "error": { "code": 131047, "message": "Re-engagement message" } }"""));
-        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/v24.0/") };
-        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }));
+        using var http = new HttpClient(handler);
+        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }), Options.Create(new MetaOptions()));
 
         var error = await Assert.ThrowsAsync<PermanentDeliveryException>(() => client.SendAsync(new { }, TestContext.Current.CancellationToken));
 
@@ -130,8 +131,8 @@ public sealed class WhatsAppTests
     public async Task Other_errors_are_retried()
     {
         var handler = new StubHttpHandler(_ => (HttpStatusCode.InternalServerError, """{ "error": { "code": 131000, "message": "Something went wrong" } }"""));
-        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/v24.0/") };
-        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }));
+        using var http = new HttpClient(handler);
+        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }), Options.Create(new MetaOptions()));
 
         await Assert.ThrowsAsync<HttpRequestException>(() => client.SendAsync(new { }, TestContext.Current.CancellationToken));
     }
@@ -143,9 +144,8 @@ public sealed class WhatsAppTests
         var handler = new StubHttpHandler(request => request.RequestUri!.Host == "graph.facebook.com"
             ? (HttpStatusCode.OK, """{ "url": "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=MEDIA1", "mime_type": "image/jpeg", "file_size": 12 }""")
             : (HttpStatusCode.OK, "jpeg-bytes"));
-        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/v24.0/") };
-        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "token");
-        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }));
+        using var http = new HttpClient(handler);
+        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId, AccessToken = "token" }), Options.Create(new MetaOptions()));
 
         var media = await client.DownloadMediaAsync("MEDIA1", maxBytes: 1000, TestContext.Current.CancellationToken);
 
@@ -162,8 +162,8 @@ public sealed class WhatsAppTests
     public async Task Media_over_the_limit_is_not_downloaded()
     {
         var handler = new StubHttpHandler(_ => (HttpStatusCode.OK, """{ "url": "https://lookaside.fbsbx.com/x", "file_size": 26214400 }"""));
-        using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/v24.0/") };
-        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }));
+        using var http = new HttpClient(handler);
+        var client = new WhatsAppClient(http, Options.Create(new WhatsAppOptions { PhoneNumberId = PhoneNumberId }), Options.Create(new MetaOptions()));
 
         await Assert.ThrowsAsync<MediaTooLargeException>(() => client.DownloadMediaAsync("MEDIA1", maxBytes: 20 * 1024 * 1024, TestContext.Current.CancellationToken));
         Assert.Single(handler.Requests);

@@ -12,6 +12,8 @@ internal sealed class MarkdownFolderKnowledgeSource(IOptions<MarkdownKnowledgeOp
 {
     public string Name => "markdown";
 
+    public bool IsEnabled => options.Value.IsEnabled;
+
     private string RootPath => Path.GetFullPath(options.Value.Path, environment.ContentRootPath);
 
     public async IAsyncEnumerable<SourceDocumentRef> ListAsync([EnumeratorCancellation] CancellationToken cancellationToken)

@@ -8,11 +8,13 @@ namespace SupportHub.Integrations.Media;
 /// IMG-010 for channels whose webhook carries a CDN URL (Instagram, Viber). The URLs expire, so the job runs right
 /// after ingest. Only HTTPS URLs are fetched.
 /// </summary>
-internal sealed class UrlMediaDownloader(ChannelType channel, HttpClient http) : IMediaDownloader
+internal sealed class UrlMediaDownloader(ChannelType channel, HttpClient http, Func<bool> isEnabled) : IMediaDownloader
 {
     public const string HttpClientName = "media";
 
     public ChannelType Channel => channel;
+
+    public bool IsEnabled => isEnabled();
 
     public Task<MediaContent> DownloadAsync(Attachment attachment, long maxBytes, CancellationToken cancellationToken)
     {

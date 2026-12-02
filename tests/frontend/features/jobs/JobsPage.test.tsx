@@ -25,12 +25,12 @@ describe("jobs page", () => {
   it("UI-040.a removes a retried dead job from the Dead filter", async () => {
     let retried = false;
     const backend = fakeBackend({
-      "GET /api/jobs": ({ url }) => {
+      "GET /api/t/perfume/jobs": ({ url }) => {
         const job = { ...deadJob, status: retried ? ("Pending" as const) : ("Dead" as const) };
         const status = url.searchParams.get("status");
         return { body: !status || status === job.status ? [job] : [] };
       },
-      "POST /api/jobs/:id/retry": () => {
+      "POST /api/t/perfume/jobs/:id/retry": () => {
         retried = true;
         return { status: 202 };
       },
@@ -43,6 +43,6 @@ describe("jobs page", () => {
     await user.click(screen.getByRole("button", { name: /retry/i }));
 
     await expect.poll(() => screen.queryByText("send_reply")).toBeNull();
-    expect(backend.calls.some((c) => c.method === "POST" && c.path === "/api/jobs/j1/retry")).toBe(true);
+    expect(backend.calls.some((c) => c.method === "POST" && c.path === "/api/t/perfume/jobs/j1/retry")).toBe(true);
   });
 });

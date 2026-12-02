@@ -1,15 +1,13 @@
-using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
-using SupportHub.Common.Enums;
-using SupportHub.Common.Extensions;
+using SupportHub.Common.Tenancy;
 using SupportHub.Core.Ai;
 using SupportHub.Core.Http;
 using SupportHub.Core.Images;
 using SupportHub.Core.Inbox;
 using SupportHub.Core.Jobs;
 using SupportHub.Core.Knowledge;
+using SupportHub.Core.Tenancy;
 using SupportHub.DataLayer.Mongo;
 
 namespace SupportHub.Core;
@@ -19,84 +17,61 @@ public static class DependencyInjection
     /// <summary>
     /// Inbox, AI drafts, knowledge search and sync, and the job queue. Needs the data layer, and an
     /// <see cref="Integrations.IMessageTemplateCatalog"/> plus any <see cref="Integrations.IChannelAdapter"/> and
-    /// <see cref="IKnowledgeSource"/> from the integrations.
+    /// <see cref="IKnowledgeSource"/> from the integrations. Every setting here is per tenant (<see cref="TenantOptions"/>).
     /// </summary>
-    public static IServiceCollection AddCore(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddCore(this IServiceCollection services, IConfiguration configuration, TenantSettings tenants)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(tenants);
+        services.AddSingleton<ITenantContext, TenantContext>();
+        // Reads every prompts file once; the job handlers and drafts that use it are built when the host starts.
+        services.AddSingleton<PromptCatalog>();
+        // First hosted service: catalog and indexes are ready before any worker starts.
+        services.AddHostedService<TenantStartup>();
 
-        AddJobs(services);
-        AddInbox(services, configuration);
-        AddAi(services, configuration);
-        AddKnowledge(services, configuration);
+        services.AddSingleton<JobQueue>();
+        services.AddHostedService<JobWorker>();
+
+        AddInbox(services, configuration, tenants);
+        AddAi(services, configuration, tenants);
+        AddKnowledge(services, configuration, tenants);
 
         return services;
     }
 
-    private static void AddJobs(IServiceCollection services)
+    private static void AddInbox(IServiceCollection services, IConfiguration configuration, TenantSettings tenants)
     {
-        services.AddSingleton<JobQueue>();
-        services.AddHostedService<JobWorker>();
-    }
-
-    private static void AddInbox(IServiceCollection services, IConfiguration configuration)
-    {
-        services.Configure<InboxOptions>(configuration.GetSection(InboxOptions.SectionName));
+        services.AddTenantOptions<InboxOptions>(configuration, tenants, InboxOptions.SectionName);
         services.AddSingleton<InboxIngestService>();
         services.AddSingleton<ReplyService>();
         services.AddSingleton<InboxQueries>();
         services.AddSingleton<IJobHandler, SendReplyJobHandler>();
     }
 
-    private static void AddAi(IServiceCollection services, IConfiguration configuration)
+    private static void AddAi(IServiceCollection services, IConfiguration configuration, TenantSettings tenants)
     {
-        services.Configure<AnthropicOptions>(configuration.GetSection(AnthropicOptions.SectionName));
-        services.AddHttpClient<AnthropicClient>((sp, http) =>
-            {
-                var settings = sp.GetRequiredService<IOptions<AnthropicOptions>>().Value;
-                http.BaseAddress = new Uri(settings.BaseUrl.WithTrailingSlash());
-                http.DefaultRequestHeaders.Add("x-api-key", settings.ApiKey);
-                http.DefaultRequestHeaders.Add("anthropic-version", settings.ApiVersion);
-            })
+        services.AddTenantOptions<AnthropicOptions>(configuration, tenants, AnthropicOptions.SectionName);
+        services.AddHttpClient<AnthropicClient>()
             .ForSingletonConsumers()
-            .AddSlowApiResilienceHandler();
+            .AddSlowApiResilienceHandler()
+            .PerTenant();
         services.AddSingleton<DraftService>();
         services.AddHostedService<DraftWorker>();
 
-        services.Configure<ImageOptions>(configuration.GetSection(ImageOptions.SectionName));
+        services.AddTenantOptions<ImageOptions>(configuration, tenants, ImageOptions.SectionName);
         services.AddSingleton<IJobHandler, DescribeImageJobHandler>();
     }
 
-    private static void AddKnowledge(IServiceCollection services, IConfiguration configuration)
+    private static void AddKnowledge(IServiceCollection services, IConfiguration configuration, TenantSettings tenants)
     {
-        services.Configure<EmbeddingsOptions>(configuration.GetSection(EmbeddingsOptions.SectionName));
-        services.Configure<OllamaOptions>(configuration.GetSection(OllamaOptions.SectionName));
-        services.AddHttpClient<OllamaClient>((sp, http) =>
-            {
-                var settings = sp.GetRequiredService<IOptions<OllamaOptions>>().Value;
-                if (settings.IsEnabled)
-                {
-                    http.BaseAddress = new Uri(settings.BaseUrl.WithTrailingSlash());
-                }
-            })
-            .ForSingletonConsumers()
-            .AddSlowApiResilienceHandler();
-        services.AddSingleton<IEmbeddingClient>(sp =>
-            sp.GetRequiredService<IOptions<EmbeddingsOptions>>().Value.Provider == EmbeddingProvider.Ollama
-                ? sp.GetRequiredService<OllamaClient>()
-                : sp.GetRequiredService<VoyageClient>());
+        services.AddTenantOptions<EmbeddingsOptions>(configuration, tenants, EmbeddingsOptions.SectionName);
+        services.AddTenantOptions<OllamaOptions>(configuration, tenants, OllamaOptions.SectionName);
+        services.AddTenantOptions<VoyageOptions>(configuration, tenants, VoyageOptions.SectionName);
+        services.AddHttpClient<OllamaClient>().ForSingletonConsumers().AddSlowApiResilienceHandler().PerTenant();
+        services.AddHttpClient<VoyageClient>().ForSingletonConsumers().AddSlowApiResilienceHandler().PerTenant();
+        services.AddSingleton<IEmbeddingClient, SelectedEmbeddingClient>();
         // The data layer sizes the vector index from the selected embeddings model.
         services.AddSingleton<IVectorIndexSettings>(sp => sp.GetRequiredService<IEmbeddingClient>());
-
-        services.Configure<VoyageOptions>(configuration.GetSection(VoyageOptions.SectionName));
-        services.AddHttpClient<VoyageClient>((sp, http) =>
-            {
-                var settings = sp.GetRequiredService<IOptions<VoyageOptions>>().Value;
-                http.BaseAddress = new Uri(settings.BaseUrl.WithTrailingSlash());
-                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
-            })
-            .ForSingletonConsumers()
-            .AddSlowApiResilienceHandler();
 
         services.AddSingleton<QueryEmbeddingCache>();
         services.AddSingleton<KnowledgeSearchService>();

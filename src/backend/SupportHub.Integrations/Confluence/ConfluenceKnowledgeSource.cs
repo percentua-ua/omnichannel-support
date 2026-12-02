@@ -1,18 +1,26 @@
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using SupportHub.Common.Extensions;
 using SupportHub.Core.Knowledge;
 
 namespace SupportHub.Integrations.Confluence;
 
-/// <summary>Confluence Cloud REST API v2: lists current pages of the configured spaces and loads page bodies.</summary>
+/// <summary>
+/// Confluence Cloud REST API v2: lists current pages of the current tenant's spaces and loads page bodies, with that
+/// tenant's site and credentials.
+/// </summary>
 internal sealed class ConfluenceKnowledgeSource(HttpClient http, IOptions<ConfluenceOptions> options) : IKnowledgeSource
 {
     private const int PageSize = 250;
 
     public string Name => "confluence";
+
+    public bool IsEnabled => options.Value.IsEnabled;
 
     public async IAsyncEnumerable<SourceDocumentRef> ListAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -55,7 +63,12 @@ internal sealed class ConfluenceKnowledgeSource(HttpClient http, IOptions<Conflu
 
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
-        using var response = await http.GetAsync(path, ct);
+        var settings = options.Value;
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(settings.BaseUrl.WithTrailingSlash()), path));
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{settings.Email}:{settings.ApiToken}")));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(ct);

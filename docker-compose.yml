@@ -89,31 +89,48 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Mongo__ConnectionString: mongodb://admin:supporthub-dev@mongodb:27017/?directConnection=true&authSource=admin
-      Mongo__Database: supporthub
-      MarkdownKnowledge__Path: /knowledge
       Simulator__Enabled: "true"
       # Logs: Serilog writes them to Elasticsearch; traces: OpenTelemetry sends them to Tempo over OTLP.
       Serilog__WriteTo__Elasticsearch__Args__nodes__0: http://elasticsearch:9200
       Tracing__OtlpEndpoint: http://tempo:4317
-      # Optional — set in a .env file next to this compose file:
-      Anthropic__ApiKey: ${Anthropic__ApiKey:-}
-      Voyage__ApiKey: ${Voyage__ApiKey:-}
+      # Every tenant has all of its own settings (Tenants:<id>:…, see appsettings.json); the files come from the mounts below.
+      Tenants__perfume__IconFile: /tenants/perfume/icon.svg
+      Tenants__perfume__Assistant__PromptsFile: /tenants/perfume/prompts.yaml
+      Tenants__perfume__MarkdownKnowledge__Path: /tenants/perfume/knowledge
+      Tenants__bags__IconFile: /tenants/bags/icon.svg
+      Tenants__bags__Assistant__PromptsFile: /tenants/bags/prompts.yaml
+      # Optional — set in a .env file next to this compose file (same keys as dotnet user-secrets, with __ instead of :).
+      Tenants__perfume__Anthropic__ApiKey: ${Tenants__perfume__Anthropic__ApiKey:-}
+      Tenants__perfume__Voyage__ApiKey: ${Tenants__perfume__Voyage__ApiKey:-}
       # Voyage (default) or Ollama; Ollama runs on the host, outside this stack.
-      Embeddings__Provider: ${Embeddings__Provider:-Voyage}
-      Ollama__BaseUrl: ${Ollama__BaseUrl:-http://host.docker.internal:11434/}
-      # Optional live channels (same keys as dotnet user-secrets, with __ instead of :).
-      Telegram__BotToken: ${Telegram__BotToken:-}
-      Telegram__WebhookUrl: ${Telegram__WebhookUrl:-}
-      Telegram__WebhookSecret: ${Telegram__WebhookSecret:-}
-      Instagram__AccessToken: ${Instagram__AccessToken:-}
-      Instagram__AccountId: ${Instagram__AccountId:-}
-      Instagram__GraphHost: ${Instagram__GraphHost:-graph.facebook.com}
-      Meta__AppSecret: ${Meta__AppSecret:-}
-      Meta__VerifyToken: ${Meta__VerifyToken:-}
+      Tenants__perfume__Embeddings__Provider: ${Tenants__perfume__Embeddings__Provider:-Voyage}
+      Tenants__perfume__Ollama__BaseUrl: ${Tenants__perfume__Ollama__BaseUrl:-http://host.docker.internal:11434/}
+      Tenants__perfume__Meta__AppId: ${Tenants__perfume__Meta__AppId:-}
+      Tenants__perfume__Meta__AppSecret: ${Tenants__perfume__Meta__AppSecret:-}
+      Tenants__perfume__Meta__VerifyToken: ${Tenants__perfume__Meta__VerifyToken:-}
+      Tenants__perfume__Instagram__AccessToken: ${Tenants__perfume__Instagram__AccessToken:-}
+      Tenants__perfume__Instagram__AccountId: ${Tenants__perfume__Instagram__AccountId:-}
+      Tenants__perfume__Instagram__GraphHost: ${Tenants__perfume__Instagram__GraphHost:-graph.facebook.com}
+      Tenants__bags__Anthropic__ApiKey: ${Tenants__bags__Anthropic__ApiKey:-}
+      Tenants__bags__Voyage__ApiKey: ${Tenants__bags__Voyage__ApiKey:-}
+      Tenants__bags__Embeddings__Provider: ${Tenants__bags__Embeddings__Provider:-Voyage}
+      Tenants__bags__Ollama__BaseUrl: ${Tenants__bags__Ollama__BaseUrl:-http://host.docker.internal:11434/}
+      Tenants__bags__Meta__AppId: ${Tenants__bags__Meta__AppId:-}
+      Tenants__bags__Meta__AppSecret: ${Tenants__bags__Meta__AppSecret:-}
+      Tenants__bags__Meta__VerifyToken: ${Tenants__bags__Meta__VerifyToken:-}
+      Tenants__bags__Telegram__BotToken: ${Tenants__bags__Telegram__BotToken:-}
+      Tenants__bags__Telegram__WebhookUrl: ${Tenants__bags__Telegram__WebhookUrl:-}
+      Tenants__bags__Telegram__WebhookSecret: ${Tenants__bags__Telegram__WebhookSecret:-}
+      Tenants__bags__Confluence__Email: ${Tenants__bags__Confluence__Email:-}
+      Tenants__bags__Confluence__ApiToken: ${Tenants__bags__Confluence__ApiToken:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./samples/perfume-shop/knowledge:/knowledge:ro
+      - ./samples/perfume-shop/icon.svg:/tenants/perfume/icon.svg:ro
+      - ./samples/perfume-shop/prompts.yaml:/tenants/perfume/prompts.yaml:ro
+      - ./samples/perfume-shop/knowledge:/tenants/perfume/knowledge:ro
+      - ./samples/bags-shop/icon.svg:/tenants/bags/icon.svg:ro
+      - ./samples/bags-shop/prompts.yaml:/tenants/bags/prompts.yaml:ro
     depends_on:
       mongodb:
         condition: service_started
@@ -122,15 +139,15 @@ services:
       elasticsearch:
         condition: service_healthy
 
-  # Daily incremental knowledge sync: calls POST /api/knowledge/sync on a cron schedule (ADR 0013).
-  # For an API running on the host, set KNOWLEDGE_SYNC_URL=http://host.docker.internal:5080/api/knowledge/sync in .env
-  # and start it with: docker compose up -d --no-deps knowledge-sync-cron
+  # Daily incremental knowledge sync of every tenant: lists GET /api/tenants, then POST /api/t/{id}/knowledge/sync for each
+  # on a cron schedule (ADR 0013). For an API running on the host, set KNOWLEDGE_SYNC_API=http://host.docker.internal:5080
+  # in .env and start it with: docker compose up -d --no-deps knowledge-sync-cron
   knowledge-sync-cron:
     build:
       context: docker/knowledge-sync-cron
     environment:
       KNOWLEDGE_SYNC_CRON: ${KNOWLEDGE_SYNC_CRON:-0 3 * * *}
-      KNOWLEDGE_SYNC_URL: ${KNOWLEDGE_SYNC_URL:-http://api:8080/api/knowledge/sync}
+      KNOWLEDGE_SYNC_API: ${KNOWLEDGE_SYNC_API:-http://api:8080}
       TZ: ${KNOWLEDGE_SYNC_TZ:-UTC}
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -1,13 +1,15 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Extensions;
 using SupportHub.Core.Integrations;
+using SupportHub.Integrations.Meta;
 
 namespace SupportHub.Integrations.WhatsApp;
 
-/// <summary>WhatsApp Cloud API (Graph API) calls.</summary>
-public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> options)
+/// <summary>WhatsApp Cloud API (Graph API) calls with the current tenant's number and token.</summary>
+public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> options, IOptions<MetaOptions> meta)
 {
     /// <summary>Re-engagement required (outside the 24-hour window) and recipient unavailable (CHN-036).</summary>
     private static readonly HashSet<long> PermanentErrorCodes = [131047, 131026];
@@ -15,7 +17,9 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
     /// <returns>The <c>wamid</c> of the sent message.</returns>
     public async Task<string> SendAsync(object body, CancellationToken cancellationToken)
     {
-        using var response = await http.PostAsJsonAsync($"{options.Value.PhoneNumberId}/messages", body, cancellationToken);
+        using var request = Request(HttpMethod.Post, $"{options.Value.PhoneNumberId}/messages");
+        request.Content = JsonContent.Create(body);
+        using var response = await http.SendAsync(request, cancellationToken);
         using var json = await ReadAsync(response, cancellationToken);
         return json.RootElement.Items("messages").FirstOrDefault().Str("id")
                ?? throw new InvalidOperationException("WhatsApp did not return a message id");
@@ -29,7 +33,8 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
     {
         string url;
         string? mimeType;
-        using (var response = await http.GetAsync(Uri.EscapeDataString(mediaId), cancellationToken))
+        using (var request = Request(HttpMethod.Get, Uri.EscapeDataString(mediaId)))
+        using (var response = await http.SendAsync(request, cancellationToken))
         using (var json = await ReadAsync(response, cancellationToken))
         {
             if (json.RootElement.Number("file_size") > maxBytes)
@@ -40,7 +45,7 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
             mimeType = json.RootElement.Str("mime_type");
         }
 
-        var media = await MediaHttp.GetAsync(http, new Uri(url, UriKind.Absolute), maxBytes, cancellationToken);
+        var media = await MediaHttp.GetAsync(http, new Uri(url, UriKind.Absolute), maxBytes, cancellationToken, Authorization());
         return media with { MimeType = mimeType ?? media.MimeType };
     }
 
@@ -50,7 +55,8 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
         string? url = $"{options.Value.BusinessAccountId}/message_templates?status=APPROVED&fields=name,language,components&limit=100";
         while (url is not null)
         {
-            using var response = await http.GetAsync(new Uri(url, UriKind.RelativeOrAbsolute), cancellationToken);
+            using var request = Request(HttpMethod.Get, url);
+            using var response = await http.SendAsync(request, cancellationToken);
             using var json = await ReadAsync(response, cancellationToken);
             foreach (var item in json.RootElement.Items("data"))
             {
@@ -61,6 +67,12 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
         }
         return templates;
     }
+
+    /// <param name="url">Relative to the Graph API version root, or absolute (paging links).</param>
+    private HttpRequestMessage Request(HttpMethod method, string url) =>
+        new(method, new Uri(new Uri($"https://graph.facebook.com/{meta.Value.GraphApiVersion}/"), url)) { Headers = { Authorization = Authorization() } };
+
+    private AuthenticationHeaderValue Authorization() => new("Bearer", options.Value.AccessToken);
 
     private static async Task<JsonDocument> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

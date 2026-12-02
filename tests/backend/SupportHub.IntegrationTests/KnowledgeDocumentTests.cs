@@ -31,7 +31,7 @@ public sealed class KnowledgeDocumentTests(MongoFixture mongo)
         var source = app.Services.GetServices<IKnowledgeSource>().Single(s => s.Name == "uploads");
         var listed = await source.ListAsync(ct).SingleAsync(ct);
         Assert.Equal(stored.Id, listed.Id);
-        Assert.Equal($"/api/knowledge/documents/{stored.Id}/content", listed.Url);
+        Assert.Equal($"/api/t/{MongoFixture.Tenant}/knowledge/documents/{stored.Id}/content", listed.Url);
 
         Assert.True(await service.DeleteAsync(stored.Id, ct));
         Assert.Empty(await service.ListAsync(ct));

@@ -37,7 +37,7 @@
 - **Level:** api · **Type:** security · **Priority:** medium
 - **Automation:** automated — `TelegramWebhookTests.Returns_404_when_telegram_is_not_configured`
 
-**Steps:** No `Telegram:BotToken`; POST to `/webhooks/telegram`.
+**Steps:** No `Tenants:perfume:Telegram:BotToken`; POST to `/webhooks/perfume/telegram`.
 **Expected:** 404.
 
 ### TC-CHN-006 — Webhook rejects a missing or wrong secret
@@ -61,7 +61,7 @@
 - **Level:** manual · **Type:** smoke · **Priority:** high
 - **Automation:** manual
 
-**Steps:** Start the tunnel; configure `Telegram:BotToken`, `Telegram:WebhookUrl` (tunnel address + `/webhooks/telegram`) and `Telegram:WebhookSecret`; start the API. Write to the bot from a phone. Approve or send a reply.
+**Steps:** Start the tunnel; configure `Tenants:bags:Telegram:BotToken`, `…:WebhookUrl` (tunnel address + `/webhooks/bags/telegram`) and `…:WebhookSecret`; start the API. Write to the bot from a phone. Approve or send a reply.
 **Expected:** The conversation appears in the inbox; the reply arrives in Telegram; message status `Sent`.
 
 ### ~~TC-CHN-009~~ — Only one instance polls Telegram
@@ -74,14 +74,14 @@
 - **Automation:** manual
 
 **Steps:** Bot token, public URL (or tunnel) and secret configured; start the app; call `getWebhookInfo` for the bot.
-**Expected:** The URL is registered; updates arrive via `/webhooks/telegram`.
+**Expected:** The URL is registered; updates arrive via `/webhooks/bags/telegram`.
 
 ### TC-CHN-011 — Simulator endpoint is absent when disabled
 - **Refs:** CHN-020
 - **Level:** api · **Type:** security · **Priority:** medium
 - **Automation:** automated — `RoutingTests.Simulator_endpoint_is_absent_when_disabled`
 
-**Steps:** Default configuration; POST to `/api/simulator/messages`.
+**Steps:** Default configuration; POST to `/api/t/perfume/simulator/messages`.
 **Expected:** 404.
 
 ### TC-CHN-012 — Simulated customer conversation
@@ -97,10 +97,10 @@
 ### TC-CHN-013 — Meta verification echoes the challenge
 - **Refs:** CHN-025
 - **Level:** api · **Type:** functional · **Priority:** high
-- **Automation:** automated — `MetaWebhookTests.Verification_echoes_the_challenge_for_the_right_token`
+- **Automation:** automated — `MetaWebhookTests.Verification_echoes_the_challenge_for_any_tenants_token`
 
-**Steps:** Verify token `abc`; `GET /webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=abc&hub.challenge=42`.
-**Expected:** 200 with body `42`.
+**Steps:** `perfume` verify token `abc`, `bags` `bags-verify`; `GET /webhooks/meta/instagram?hub.mode=subscribe&hub.verify_token=abc&hub.challenge=42`, then with `bags-verify`.
+**Expected:** 200 with body `42` for both.
 
 ### TC-CHN-014 — Meta verification with a wrong token is forbidden
 - **Refs:** CHN-025
@@ -123,7 +123,7 @@
 - **Level:** api · **Type:** security · **Priority:** high
 - **Automation:** automated — `MetaWebhookTests.Body_signed_with_another_secret_is_rejected`
 
-**Steps:** POST to `/webhooks/instagram` with `X-Hub-Signature-256` computed with another secret.
+**Steps:** POST to `/webhooks/meta/instagram` with `X-Hub-Signature-256` computed with another secret.
 **Expected:** 401; nothing stored.
 
 ### TC-CHN-017 — Meta webhook rejects a signed body that isn't JSON
@@ -131,7 +131,7 @@
 - **Level:** api · **Type:** functional · **Priority:** medium
 - **Automation:** automated — `MetaWebhookTests.Signed_body_that_is_not_json_is_a_bad_request`
 
-**Steps:** POST `not json` to `/webhooks/whatsapp`, correctly signed.
+**Steps:** POST `not json` to `/webhooks/meta/whatsapp`, correctly signed.
 **Expected:** 400.
 
 ### TC-CHN-018 — Every message of a webhook call is stored
@@ -423,3 +423,40 @@
 
 **Steps:** Send `order_update` (2 parameters) with 1 parameter.
 **Expected:** Invalid template (400); no job.
+
+### TC-CHN-053 — Channel keys and webhooks are per tenant
+- **Refs:** CHN-003
+- **Level:** api · **Type:** functional · **Priority:** high
+- **Automation:** automated — `TenantChannelTests.A_tenant_without_telegram_has_no_telegram_webhook`
+
+**Steps:** Set Telegram only under `Tenants:bags` (invented token and secret); post an update without a message to `/webhooks/perfume/telegram` and, with `bags`'s secret, to `/webhooks/bags/telegram`.
+**Expected:** 404, then 200.
+
+### TC-CHN-054 — Shared Meta webhook routes entries to their tenants
+- **Refs:** CHN-029, CHN-026
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `MetaWebhookTests.Each_entry_is_checked_with_the_secret_of_the_tenant_it_is_routed_to`
+
+**Steps:** Instagram account `17841400000000001` and app secret A for `perfume`, `17841400000000002` and secret B for `bags`
+(invented); post an entry for each tenant signed with its own secret; `bags`'s entry signed with A; one payload with both entries signed with A.
+**Expected:** 200, 200, 401, 401. The split per recipient is `MetaWebhookRouterTests`; storing each part in its tenant's
+database is not checked end to end (the API tests have no database).
+
+### TC-CHN-055 — Meta entries for unknown accounts are ignored with one warning
+- **Refs:** CHN-024
+- **Level:** api · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `MetaWebhookTests.An_entry_for_no_tenant_is_ignored_with_200_and_one_masked_warning`
+
+**Steps:** Post an Instagram payload with entries for accounts `17841499999999999`, `17841499999999998` and
+`17841499999999997` (invented), signed with `perfume`'s app secret.
+**Expected:** 200; nothing stored in any tenant; exactly one warning, with the count 3 and only `9999` of the first id
+(masking: `MetaWebhookRouterTests`).
+
+### TC-CHN-056 — Unsigned Meta deliveries can't probe recipient ids
+- **Refs:** CHN-024, CHN-026
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `MetaWebhookTests.A_delivery_without_a_valid_signature_is_rejected_before_routing`
+
+**Steps:** Post an Instagram entry for an unknown account and one for `perfume`'s account, both signed with a secret of
+no tenant; post `not json` to the WhatsApp webhook without a signature.
+**Expected:** 401 for all three: the answer doesn't depend on whether the recipient is ours, and nothing is parsed or logged.

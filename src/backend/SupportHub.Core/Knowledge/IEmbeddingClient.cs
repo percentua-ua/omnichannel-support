@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
 using SupportHub.DataLayer.Mongo;
 
@@ -20,6 +21,22 @@ public interface IEmbeddingClient : IVectorIndexSettings
     bool IsEnabled { get; }
 
     Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> inputs, EmbeddingInputType inputType, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The current tenant's provider: consumers are singletons, while <c>Embeddings:Provider</c> is a tenant setting, so the
+/// choice is made per call.
+/// </summary>
+internal sealed class SelectedEmbeddingClient(VoyageClient voyage, OllamaClient ollama, IOptions<EmbeddingsOptions> options) : IEmbeddingClient
+{
+    private IEmbeddingClient Selected => options.Value.Provider == EmbeddingProvider.Ollama ? ollama : voyage;
+
+    public bool IsEnabled => Selected.IsEnabled;
+    public string Model => Selected.Model;
+    public int Dimensions => Selected.Dimensions;
+
+    public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> inputs, EmbeddingInputType inputType, CancellationToken cancellationToken) =>
+        Selected.EmbedAsync(inputs, inputType, cancellationToken);
 }
 
 internal static class EmbeddingVectors

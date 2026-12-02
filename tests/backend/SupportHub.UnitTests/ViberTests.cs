@@ -1,13 +1,9 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SupportHub.Common.Enums;
-using SupportHub.Core;
 using SupportHub.Core.Integrations;
-using SupportHub.DataLayer;
 using SupportHub.DataLayer.Entities;
-using SupportHub.Integrations;
 using SupportHub.Integrations.Viber;
 
 namespace SupportHub.UnitTests;
@@ -27,15 +23,13 @@ public sealed class ViberTests
     /// <summary>The Viber adapter from the real service registration, with HTTP answered by <paramref name="handler"/>.</summary>
     private static IChannelAdapter Adapter(StubHttpHandler handler)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        var services = TestTenants.Services(new Dictionary<string, string?>
         {
-            ["Mongo:ConnectionString"] = "mongodb://localhost:1",
             ["Viber:AuthToken"] = "viber-token",
             ["Viber:SenderName"] = "Aroma Lane"
-        }).Build();
-        var services = new ServiceCollection().AddLogging().AddDataLayer(configuration).AddCore(configuration).AddIntegrations(configuration);
+        });
         services.AddHttpClient<ViberClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
-        return services.BuildServiceProvider().GetServices<IChannelAdapter>().Single(a => a.Channel == ChannelType.Viber);
+        return services.BuildAndEnter().GetServices<IChannelAdapter>().Single(a => a.Channel == ChannelType.Viber);
     }
 
     [Fact]

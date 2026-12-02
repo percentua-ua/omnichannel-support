@@ -1,14 +1,19 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
+using SupportHub.Common.Tenancy;
 using SupportHub.Core.Integrations;
 
 namespace SupportHub.Integrations.WhatsApp;
 
-/// <summary>Approved templates of the WhatsApp Business Account, cached for 10 minutes (CHN-034).</summary>
-public sealed class WhatsAppTemplateCatalog(WhatsAppClient client, IOptions<WhatsAppOptions> options, TimeProvider clock) : IMessageTemplateCatalog, IDisposable
+/// <summary>
+/// Approved templates of the current tenant's WhatsApp Business Account, cached for 10 minutes per tenant (CHN-034).
+/// No lock: two calls on a cold cache may both fetch, and the last one wins.
+/// </summary>
+public sealed class WhatsAppTemplateCatalog(
+    WhatsAppClient client, IOptions<WhatsAppOptions> options, ITenantContext tenantContext, TimeProvider clock) : IMessageTemplateCatalog
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private (DateTimeOffset FetchedAt, IReadOnlyList<ApprovedTemplate> Templates)? _cache;
+    private readonly ConcurrentDictionary<string, (DateTimeOffset FetchedAt, IReadOnlyList<ApprovedTemplate> Templates)> _cache = new();
 
     public async Task<IReadOnlyList<ApprovedTemplate>> GetApprovedAsync(CancellationToken cancellationToken)
     {
@@ -17,24 +22,15 @@ public sealed class WhatsAppTemplateCatalog(WhatsAppClient client, IOptions<What
             return [];
         }
 
-        await _lock.WaitAsync(cancellationToken);
-        try
+        var tenantId = tenantContext.Current.Id;
+        if (_cache.TryGetValue(tenantId, out var cached) && clock.GetUtcNow() - cached.FetchedAt < CacheDuration)
         {
-            if (_cache is { } cached && clock.GetUtcNow() - cached.FetchedAt < CacheDuration)
-            {
-                return cached.Templates;
-            }
-            var templates = await client.ListApprovedTemplatesAsync(cancellationToken);
-            _cache = (clock.GetUtcNow(), templates);
-            return templates;
+            return cached.Templates;
         }
-        finally
-        {
-            _lock.Release();
-        }
+        var templates = await client.ListApprovedTemplatesAsync(cancellationToken);
+        _cache[tenantId] = (clock.GetUtcNow(), templates);
+        return templates;
     }
-
-    public void Dispose() => _lock.Dispose();
 
     public async Task<ApprovedTemplate?> FindAsync(string name, string language, CancellationToken cancellationToken) =>
         (await GetApprovedAsync(cancellationToken)).FirstOrDefault(t => t.Name == name && t.Language == language);

@@ -21,6 +21,7 @@ internal sealed class DescribeImageJobHandler(
     IAttachmentImageRepository images,
     IEnumerable<IMediaDownloader> downloaders,
     AnthropicClient claude,
+    PromptCatalog prompts,
     IOptions<ImageOptions> imageOptions,
     IOptions<AnthropicOptions> anthropicOptions,
     TimeProvider clock,
@@ -110,7 +111,7 @@ internal sealed class DescribeImageJobHandler(
     private async Task<PreparedImage?> DownloadAndPrepareAsync(Message message, int index, Attachment attachment, CancellationToken cancellationToken)
     {
         var settings = imageOptions.Value;
-        if (!_downloaders.TryGetValue(message.Channel, out var downloader))
+        if (!_downloaders.TryGetValue(message.Channel, out var downloader) || !downloader.IsEnabled)
         {
             await SkipAsync(message.Id, index, attachment, $"{message.Channel} attachments can't be downloaded", cancellationToken);
             return null;
@@ -167,7 +168,7 @@ internal sealed class DescribeImageJobHandler(
         var result = await claude.CompleteJsonAsync(
             "image_describe",
             ai.ResolvedVisionModel,
-            ImagePrompts.System,
+            prompts.Get(PromptCatalog.ImageSystem),
             ImagePrompts.UserContent(prepared.Bytes, prepared.MimeType, customerTexts),
             ImagePrompts.Schema,
             MaxTokens,

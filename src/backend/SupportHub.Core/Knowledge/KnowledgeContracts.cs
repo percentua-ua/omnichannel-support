@@ -9,6 +9,9 @@ public interface IKnowledgeSource
 {
     string Name { get; }
 
+    /// <summary>False when the current tenant hasn't configured the source.</summary>
+    bool IsEnabled => true;
+
     /// <summary>Lists every document currently in scope; anything not listed is treated as deleted.</summary>
     IAsyncEnumerable<SourceDocumentRef> ListAsync(CancellationToken cancellationToken);
 

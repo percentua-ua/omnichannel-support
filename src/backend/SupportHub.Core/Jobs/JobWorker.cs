@@ -2,7 +2,9 @@ using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SupportHub.Common.Observability;
+using SupportHub.Common.Tenancy;
 using SupportHub.Core.Integrations;
+using SupportHub.Core.Tenancy;
 using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.Core.Jobs;
@@ -10,9 +12,12 @@ namespace SupportHub.Core.Jobs;
 internal sealed class JobWorker(
     JobQueue queue,
     IEnumerable<IJobHandler> handlers,
+    TenantSettings tenants,
+    ITenantContext tenantContext,
     ILogger<JobWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ErrorDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LockMargin = TimeSpan.FromSeconds(30);
 
     /// <summary>Held only between claiming a job and looking up its handler, which sets the real lock.</summary>
@@ -21,29 +26,42 @@ internal sealed class JobWorker(
     private readonly Dictionary<string, IJobHandler> _handlers = handlers.ToDictionary(h => h.JobType);
     private readonly string _workerId = $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>One loop per tenant, inside its tenant's database, so one tenant's long or failing jobs never hold up another's.</summary>
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(tenants.All.Select(tenant => LoopAsync(tenant, stoppingToken)));
+
+    private async Task LoopAsync(TenantInfo tenant, CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        using var entered = tenantContext.Enter(tenant);
+        try
         {
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                if (!await RunNextAsync(stoppingToken))
+                var delay = TimeSpan.Zero;
+                try
                 {
-                    await Task.Delay(IdleDelay, stoppingToken);
+                    if (!await RunNextAsync(stoppingToken))
+                    {
+                        delay = IdleDelay;
+                    }
+                }
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                {
+                    logger.LogError(ex, "Job loop failed for tenant {TenantId}; retrying shortly", tenant.Id);
+                    delay = ErrorDelay;
+                }
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, stoppingToken);
                 }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Job loop failed; retrying shortly");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
         }
     }
 
+    /// <summary>Runs the next due job of the current tenant.</summary>
     /// <returns>False when no job was due.</returns>
     internal async Task<bool> RunNextAsync(CancellationToken stoppingToken)
     {

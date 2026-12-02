@@ -4,7 +4,10 @@ public sealed class ConfluenceOptions
 {
     public const string SectionName = "Confluence";
 
-    /// <summary>Site root, e.g. <c>https://your-company.atlassian.net</c>.</summary>
+    /// <summary>
+    /// API root ending with a slash: the site, e.g. <c>https://your-company.atlassian.net/</c>, for a classic API token, or
+    /// <c>https://api.atlassian.com/ex/confluence/{cloudId}/</c> for a scoped one. Paths are resolved relative to it.
+    /// </summary>
     public string BaseUrl { get; set; } = "";
 
     public string Email { get; set; } = "";

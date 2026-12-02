@@ -45,7 +45,7 @@ The job usually finishes in 2–4 s, inside the 5 s draft debounce, so IMG-021 r
 | Transcript | `Core/Ai/DraftPrompts.cs` | IMG-020 rendering; IMG-023 line in `DraftSystem`. |
 | Draft wait | `Core/Ai/DraftWorker.cs` | IMG-021 check before `GenerateAsync`. |
 | `IAttachmentImageRepository` | `DataLayer/Repositories/` | IMG-040; collection `attachment_images`. Each document has its own `expireAt`, and a TTL index (`expireAfterSeconds: 0`) deletes it then, so a retention change needs no index rebuild (IMG-044). |
-| Image endpoint | `Api/Endpoints/` | IMG-042. |
+| Image endpoint | `Api/Controllers/InboxController.cs` | IMG-042. |
 
 ## Claude request (IMG-013)
 

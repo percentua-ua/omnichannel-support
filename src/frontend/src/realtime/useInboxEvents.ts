@@ -1,31 +1,36 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from "@microsoft/signalr";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { queryKeys } from "@/api/queries";
+import { tenantKeys } from "@/api/queries";
 
 export type LiveState = "connecting" | "live" | "reconnecting";
 
 /** Payload of the hub's `inboxChanged` event (API-010). */
 export type InboxChange = { entity: "conversation" | "message" | "draft"; id: string; conversationId: string | null };
 
-export function applyInboxChange(queryClient: QueryClient, change: InboxChange) {
-  void queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
+/** Refetches what changed; the events come from one tenant's hub, so only that tenant's queries are touched. */
+export function applyInboxChange(queryClient: QueryClient, tenantId: string, change: InboxChange) {
+  const keys = tenantKeys(tenantId);
+  void queryClient.invalidateQueries({ queryKey: keys.conversations });
   if (!change.conversationId) {
     return;
   }
   const key =
     change.entity === "message"
-      ? queryKeys.messages(change.conversationId)
+      ? keys.messages(change.conversationId)
       : change.entity === "draft"
-        ? queryKeys.draft(change.conversationId)
-        : queryKeys.conversation(change.conversationId);
+        ? keys.draft(change.conversationId)
+        : keys.conversation(change.conversationId);
   void queryClient.invalidateQueries({ queryKey: key });
 }
 
 const maxRetryDelayMs = 30_000;
 
-/** Keeps a SignalR connection to `/hubs/inbox` open and refetches what changed (UI-003). */
-export function useInboxEvents(): LiveState {
+/**
+ * Keeps a SignalR connection to the tenant's hub `/hubs/t/{tenantId}/inbox` open and refetches what changed (UI-003);
+ * a new tenant gets a new connection (TEN-064).
+ */
+export function useInboxEvents(tenantId: string): LiveState {
   const queryClient = useQueryClient();
   const [state, setState] = useState<LiveState>("connecting");
 
@@ -34,12 +39,12 @@ export function useInboxEvents(): LiveState {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     const connection: HubConnection = new HubConnectionBuilder()
-      .withUrl("/hubs/inbox")
+      .withUrl(`/hubs/t/${tenantId}/inbox`)
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (ctx) => Math.min(1000 * 2 ** ctx.previousRetryCount, maxRetryDelayMs) })
       .configureLogging(LogLevel.Warning)
       .build();
 
-    connection.on("inboxChanged", (change: InboxChange) => applyInboxChange(queryClient, change));
+    connection.on("inboxChanged", (change: InboxChange) => applyInboxChange(queryClient, tenantId, change));
     connection.onreconnecting(() => setState("reconnecting"));
     connection.onreconnected(() => {
       setState("live");
@@ -80,7 +85,7 @@ export function useInboxEvents(): LiveState {
       clearTimeout(retryTimer);
       void connection.stop();
     };
-  }, [queryClient]);
+  }, [queryClient, tenantId]);
 
   return state;
 }

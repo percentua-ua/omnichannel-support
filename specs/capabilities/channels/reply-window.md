@@ -56,11 +56,11 @@ Ids continue the `CHN` range (060–069).
 | --- | --- | --- |
 | CHN-060 | `Core/Inbox/ReplyWindow.cs` | `ReplyWindowTests` |
 | CHN-061 | `Common/Dtos/ConversationDto.cs` (`ReplyWindow`), `Api/Mapping/DtoMappingRegister.cs` | `ConversationDtoTests` |
-| CHN-062 | `Core/Inbox/ReplyService.cs`, `Api/Endpoints/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
+| CHN-062 | `Core/Inbox/ReplyService.cs`, `Api/Controllers/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
 | CHN-063 | `Core/Inbox/SendReplyJobHandler.cs` | `ChannelReplyTests.Reply_whose_window_closed_before_sending_fails_after_one_attempt` |
 | CHN-064 | `Core/Integrations/ChannelContracts.cs` (`PermanentDeliveryException`), `Core/Jobs/JobWorker.cs`, `JobQueue.FailAsync` | `ChannelReplyTests` |
-| CHN-065 | `ReplyService.SendTemplateAsync`, `Core/Integrations/MessageTemplates.cs` (`IMessageTemplateCatalog`), `Integrations/WhatsApp/WhatsAppTemplateCatalog.cs`, `Api/Endpoints/InboxEndpoints.cs` | `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`, `ReplyWindowTests` |
-| CHN-066 | `ReplyService.SendTemplateAsync`, `Api/Endpoints/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
+| CHN-065 | `ReplyService.SendTemplateAsync`, `Core/Integrations/MessageTemplates.cs` (`IMessageTemplateCatalog`), `Integrations/WhatsApp/WhatsAppTemplateCatalog.cs`, `Api/Controllers/InboxController.cs` | `ChannelReplyTests.Template_is_queued_with_the_rendered_body_in_any_window`, `ReplyWindowTests` |
+| CHN-066 | `ReplyService.SendTemplateAsync`, `Api/Controllers/ReplyResults.cs` | `ChannelReplyTests`, `ReplyResultsTests` |
 
 ## Open questions
 

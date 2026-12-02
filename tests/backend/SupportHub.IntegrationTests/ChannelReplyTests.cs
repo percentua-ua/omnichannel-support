@@ -26,9 +26,11 @@ public sealed class ChannelReplyTests(MongoFixture mongo)
         mongo.CreateAppAsync(
             settings =>
             {
-                settings["WhatsApp:AccessToken"] = "wa-token";
-                settings["WhatsApp:PhoneNumberId"] = "106540352242922";
-                settings["WhatsApp:BusinessAccountId"] = "WABA";
+                settings["Tenants:test:WhatsApp:AccessToken"] = "wa-token";
+                settings["Tenants:test:WhatsApp:PhoneNumberId"] = "106540352242922";
+                settings["Tenants:test:WhatsApp:BusinessAccountId"] = "WABA";
+                settings["Tenants:test:Meta:AppSecret"] = "invented-app-secret";
+                settings["Tenants:test:Meta:VerifyToken"] = "invented-verify";
             },
             services => services.AddHttpClient<WhatsAppClient>().ConfigurePrimaryHttpMessageHandler(() => new StubHttpHandler(graph)));
 
@@ -166,7 +168,7 @@ public sealed class ChannelReplyTests(MongoFixture mongo)
     public async Task Viber_receiver_not_subscribed_fails_after_one_attempt()
     {
         await using var app = await mongo.CreateAppAsync(
-            settings => settings["Viber:AuthToken"] = "viber-token",
+            settings => settings["Tenants:test:Viber:AuthToken"] = "viber-token",
             services => services.AddHttpClient<ViberClient>().ConfigurePrimaryHttpMessageHandler(() =>
                 new StubHttpHandler(_ => (HttpStatusCode.OK, """{ "status": 6, "status_message": "notSubscribed" }"""))));
         var conversation = await CustomerWroteAsync(app, ChannelType.Viber, TimeSpan.FromDays(30));

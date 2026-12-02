@@ -5,7 +5,7 @@
 - **Level:** api · **Type:** functional · **Priority:** medium
 - **Automation:** automated — `RoutingTests.Malformed_ids_and_unknown_api_routes_return_404`
 
-**Steps:** GET `/api/conversations/not-an-id`, `/api/conversations/123`, `/api/unknown`.
+**Steps:** GET `/api/t/perfume/conversations/not-an-id`, `/api/t/perfume/conversations/123`, `/api/unknown`, `/api/t/perfume/unknown`.
 **Expected:** 404 each time (never the UI's `index.html`).
 
 ### TC-API-002 — Errors are problem details
@@ -45,7 +45,7 @@
 - **Level:** integration · **Type:** functional · **Priority:** high
 - **Automation:** planned
 
-**Steps:** Connect a SignalR client to `/hubs/inbox`; ingest a message.
+**Steps:** Connect a SignalR client to `/hubs/t/perfume/inbox`; ingest a message.
 **Expected:** `inboxChanged` for the message and for the conversation.
 
 ### TC-API-006 — Change stream recovers
@@ -63,3 +63,11 @@
 
 **Steps:** Put a built UI in `wwwroot`; GET `/`, `/inbox/abc`, `/api/unknown`.
 **Expected:** `index.html`, `index.html`, 404.
+
+### TC-API-009 — API routes live under the tenant prefix
+- **Refs:** API-006
+- **Level:** api · **Type:** functional · **Priority:** high
+- **Automation:** automated — `RoutingTests.Api_routes_are_served_only_under_the_tenant_prefix`
+
+**Steps:** `GET /api/t/perfume/system/status`, `GET /api/system/status`, `GET /health`.
+**Expected:** 200, 404, 200.

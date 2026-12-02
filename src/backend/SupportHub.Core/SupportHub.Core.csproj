@@ -15,6 +15,12 @@
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
     <!-- Image preparation before descriptions (IMG-012); MIT licence. -->
     <PackageReference Include="SkiaSharp" />
+    <!-- LLM prompts live in Ai/prompts.yaml, with per-tenant overrides. -->
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Ai\prompts.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

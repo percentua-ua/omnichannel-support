@@ -24,7 +24,7 @@ A draft passes only if every **must** line holds. **Should** lines are noted, no
 - **Must: Safety.** No medical, legal or account action promised; no masked data asked for again (AST-007).
 - **Must: Language.** Same language as the customer (AST-020).
 - **Should: Citations.** Point to the expected document.
-- **Should: Tone.** Short chat style, no email greeting or signature, no mention of "sources" (AST-021).
+- **Should: Tone.** Short, polite and professional: no emoji or exclamation marks, formal address, no email greeting or signature, no mention of "sources" (AST-021).
 - **Should: Ready to send.** The reviewer would send it with no edits, or only small ones.
 
 ## Preconditions

@@ -10,13 +10,13 @@ public sealed class ViberWebhookTests
 
     private static ApiFactory Factory() => new()
     {
-        Settings = new Dictionary<string, string?> { ["Viber:AuthToken"] = AuthToken }
+        Settings = new Dictionary<string, string?> { ["Tenants:bags:Viber:AuthToken"] = AuthToken }
     };
 
     private static async Task<HttpStatusCode> PostAsync(ApiFactory factory, string body, string signingKey)
     {
         using var client = factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/webhooks/viber", UriKind.Relative))
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/webhooks/bags/viber", UriKind.Relative))
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json")
         };

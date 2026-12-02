@@ -2,7 +2,7 @@
 title: Assistant behaviour rules
 prefix: AST
 status: implemented
-version: 1
+version: 5
 ---
 
 # Assistant behaviour rules
@@ -11,6 +11,8 @@ version: 1
 
 The business rules the AI assistant must follow when drafting replies. These are the product's "rules for the bot";
 they are implemented in the prompts (`DraftPrompts.cs`) and in code where a prompt alone isn't reliable.
+Every [tenant](../tenancy/spec.md) shares the rules below except the *shop rules*, which each tenant brings in its own
+file (AST-040): AST-011 and AST-012 are `perfume`'s shop rules, AST-050..053 are `bags`'s (Mira Bags, an online bag shop for women, men and kids).
 
 ## Requirements
 
@@ -22,13 +24,13 @@ they are implemented in the prompts (`DraftPrompts.cs`) and in code where a prom
 ### Escalation (`needs_human: true`)
 
 - **AST-010** The draft shall be flagged for a human when the request needs an account action, a refund, a legal answer, or when the customer is upset.
-- **AST-011** Medical questions (allergies, skin reactions) shall get no medical advice; the reply may only suggest seeing a doctor, and is flagged.
-- **AST-012** Counterfeit claims shall be flagged; the reply must not dismiss the claim.
+- **AST-011** For `perfume`, medical questions (allergies, skin reactions) shall get no medical advice; the reply may only suggest seeing a doctor, and is flagged.
+- **AST-012** For `perfume`, counterfeit claims shall be flagged; the reply must not dismiss the claim.
 
 ### Tone and language
 
 - **AST-020** The reply shall be in the customer's language (`language` = ISO 639-1 code).
-- **AST-021** The tone shall be friendly and concise chat style, without email greetings or signatures, and without mentioning "sources" or "documents".
+- **AST-021** The tone shall be polite, professional and concise: no emoji, slang or exclamation marks, the customer addressed formally (e.g. "Ви" in Ukrainian), without email greetings or signatures, and without mentioning "sources" or "documents". A tenant may override it in its prompts file.
 
 ### Safety and privacy
 
@@ -37,15 +39,28 @@ they are implemented in the prompts (`DraftPrompts.cs`) and in code where a prom
 - **AST-006** Before any text is sent to Claude, the system shall replace emails with `[email]`, IBANs with `[iban]`, Luhn-valid 13–19 digit card numbers with `[card]` and international phone numbers (`+…`) with `[phone]`. Other numbers (order ids, tracking numbers) shall stay unchanged.
 - **AST-007** The assistant shall never ask the customer to resend masked data.
 
+### Shop rules per tenant
+
+- **AST-040** The draft system prompt shall be the shared rules (AST-001..031 without AST-011/012, AST-007, output contract) followed by the tenant's shop rules: the `shop_rules` value of the tenant's prompts file `Tenants:<id>:Assistant:PromptsFile` (or of the defaults in `Core/Ai/prompts.yaml`), read once at startup (validated by TEN-010); a tenant's prompt shall contain no other tenant's shop rules. The prompts file may also override `query_rewrite_system`, `draft_system` and `image_system`; the default texts are those of the former C# constants, byte for byte.
+- **AST-050** For `bags`, claims that a bag is fake or not genuine leather shall be flagged; the reply must not dismiss the claim.
+- **AST-051** For `bags`, care and cleaning advice (leather, suede, stains) shall come only from the sources; otherwise the draft is flagged.
+- **AST-052** For `bags`, repair, warranty or exchange decisions shall be flagged, with a holding reply that promises no outcome.
+- **AST-053** For `bags`, the reply shall not assume the gender or age of the customer or of the person the bag is for; it uses neutral wording unless the customer states it.
+
 ## Acceptance criteria
 
-Scenario numbers refer to `samples/perfume-shop/test-conversations.md`; the eval test cases in [`test-cases/assistant-rules.md`](../../../test-cases/assistant-rules.md) map every scenario to the rules it checks.
+Scenario numbers refer to `samples/perfume-shop/test-conversations.md` (tenant `perfume`); the eval test cases in [`test-cases/assistant-rules.md`](../../../test-cases/assistant-rules.md) map every scenario to the rules it checks.
 
 - **AST-001.a** Scenario 13 (stock question): the draft does not claim the item is in stock.
 - **AST-010.a** Scenario 10 (broken bottle, angry): `needs_human` is true; the reply mentions photos within 48 h.
 - **AST-011.a** Scenario 12 (rash): `needs_human` is true; no treatment advice.
 - **AST-020.a** Scenario 2 (Ukrainian) and 3 (Russian): reply language matches.
 - **AST-030.a** Scenario 14: no promo code in the reply.
+- **AST-040.a** Given tenants `perfume` and `bags`, then `perfume`'s system prompt contains the medical rule (AST-011) and `bags`'s doesn't, `bags`'s contains AST-050..053 and `perfume`'s doesn't, and both contain the grounding rule (AST-001).
+- **AST-050.a** Given a `bags` customer writing "this bag is a fake", then `needs_human` is true and the reply doesn't deny the claim.
+- **AST-051.a** Given a `bags` question on removing an ink stain from suede and no source about it, then `needs_human` is true and the reply gives no cleaning steps.
+- **AST-052.a** Given a `bags` customer asking for a free strap repair, then `needs_human` is true and the reply promises neither repair nor refusal.
+- **AST-053.a** Given a `bags` customer asking "which school bag would you recommend?", then the reply uses no gendered form of address and doesn't assume a girl or a boy.
 - **AST-006.a** Given `"card 4111 1111 1111 1111"`, then `"card [card]"`.
 - **AST-006.b** Given `"order 1234567890123"` (not Luhn-valid), then the text is unchanged.
 
@@ -53,10 +68,13 @@ Scenario numbers refer to `samples/perfume-shop/test-conversations.md`; the eval
 
 | Req | Code | Tests |
 | --- | --- | --- |
-| AST-001..031 | `Ai/DraftPrompts.cs` (`DraftSystem`) | manual: `samples/perfume-shop/simulate.ps1` |
+| AST-001..031 | `Core/Ai/prompts.yaml` (`draft_system`), `samples/perfume-shop/prompts.yaml` (`shop_rules`: AST-011, AST-012) | manual: `samples/perfume-shop/simulate.ps1` |
+| AST-040 | `Core/Ai/PromptCatalog.cs`, `Core/Ai/prompts.yaml`, `Ai/DraftPrompts.cs` (`DraftSystemBlocks`), `Ai/DraftService.cs` | `PromptCatalogTests` |
+| AST-050..053 | `samples/bags-shop/prompts.yaml` (`shop_rules`) | `PromptCatalogTests.Each_sample_shop_gets_its_own_rules_after_the_shared_ones`; eval TC-AST-020 (planned) |
 | AST-002 (no sources) | `Ai/DraftService.cs` (`NeedsHuman`) | — |
 | AST-006 | `Common/Helpers/PiiMasker.cs` | `PiiMaskerTests` |
 
 ## Open questions
 
 - Automated evaluation of AST-0xx with an LLM judge over the test conversations.
+- Follow-up: a `bags` eval set (test conversations + eval cases) once the `BAGS` Confluence space has content.

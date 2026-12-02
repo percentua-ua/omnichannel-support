@@ -7,6 +7,7 @@
 #>
 param(
     [string]$ApiUrl = "http://localhost:5080",
+    [string]$Tenant = "perfume",
     [int[]]$Only = @()
 )
 
@@ -37,11 +38,11 @@ foreach ($case in $cases) {
     foreach ($text in $case.Messages) {
         $body = @{ customerName = $case.Name; text = $text } | ConvertTo-Json -Compress
         $bytes = [System.Text.Encoding]::UTF8.GetBytes($body)
-        $null = Invoke-RestMethod -Method Post -Uri "$ApiUrl/api/simulator/messages" -ContentType "application/json; charset=utf-8" -Body $bytes
+        $null = Invoke-RestMethod -Method Post -Uri "$ApiUrl/api/t/$Tenant/simulator/messages" -ContentType "application/json; charset=utf-8" -Body $bytes
         Write-Host ("#{0,-2} {1,-11} -> {2}" -f $case.Id, $case.Name, $text)
         Start-Sleep -Milliseconds 700
     }
 }
 
 Write-Host ""
-Write-Host "Drafts appear ~5-15 s later. List conversations: $ApiUrl/api/conversations"
+Write-Host "Drafts appear ~5-15 s later. List conversations: $ApiUrl/api/t/$Tenant/conversations"

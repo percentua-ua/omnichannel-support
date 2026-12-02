@@ -8,8 +8,8 @@ public sealed class OpenApiTests : IClassFixture<ApiFactory>
 
     public OpenApiTests(ApiFactory factory) => _client = factory.CreateClient();
 
-    /// <summary>File downloads that may return something other than JSON.</summary>
-    private static readonly string[] FileMediaTypes = ["text/markdown", "image/jpeg"];
+    /// <summary>File downloads and tenant icons, which return something other than JSON.</summary>
+    private static readonly string[] FileMediaTypes = ["text/markdown", "image/jpeg", "image/svg+xml"];
 
     [Fact]
     [Trait("Req", "API-005")]

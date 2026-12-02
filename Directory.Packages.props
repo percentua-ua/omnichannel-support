@@ -19,6 +19,7 @@
     <PackageVersion Include="SkiaSharp" Version="4.157.1" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.1" />
     <PackageVersion Include="Telegram.Bot" Version="22.10.4" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

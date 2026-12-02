@@ -15,7 +15,34 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "Shops (span attribute supporthub.tenant; values read from the logs). All matches every span that carries a tenant.",
+        "datasource": {
+          "type": "elasticsearch",
+          "uid": "es-logs"
+        },
+        "query": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "definition": "{\"find\": \"terms\", \"field\": \"labels.TenantId\"}",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      }
+    ]
   },
   "panels": [
     {
@@ -40,7 +67,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.gen_ai.request.model != nil } | quantile_over_time(duration, .5, .95) by (span.gen_ai.request.model)",
+          "query": "{ span.gen_ai.request.model != nil && span.supporthub.tenant =~ \"${tenant:regex}\" } | quantile_over_time(duration, .5, .95) by (span.gen_ai.request.model)",
           "metricsQueryType": "range",
           "limit": 20
         }
@@ -108,7 +135,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.gen_ai.request.model != nil } | count_over_time() by (span.gen_ai.request.model)",
+          "query": "{ span.gen_ai.request.model != nil && span.supporthub.tenant =~ \"${tenant:regex}\" } | count_over_time() by (span.gen_ai.request.model)",
           "metricsQueryType": "range",
           "limit": 20
         },
@@ -119,7 +146,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.gen_ai.request.model != nil && status = error } | count_over_time() by (status)",
+          "query": "{ span.gen_ai.request.model != nil && status = error && span.supporthub.tenant =~ \"${tenant:regex}\" } | count_over_time() by (status)",
           "metricsQueryType": "range",
           "limit": 20
         }
@@ -190,7 +217,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.url.full =~ \".*/api/embed\" } | quantile_over_time(duration, .5, .95)",
+          "query": "{ span.url.full =~ \".*/api/embed\" && span.supporthub.tenant =~ \"${tenant:regex}\" } | quantile_over_time(duration, .5, .95)",
           "metricsQueryType": "range",
           "limit": 20
         }
@@ -272,7 +299,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.url.full =~ \".*/api/embed\" } | count_over_time()",
+          "query": "{ span.url.full =~ \".*/api/embed\" && span.supporthub.tenant =~ \"${tenant:regex}\" } | count_over_time()",
           "metricsQueryType": "range",
           "limit": 20
         },
@@ -283,7 +310,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ span.url.full =~ \".*/api/embed\" && status = error } | count_over_time() by (status)",
+          "query": "{ span.url.full =~ \".*/api/embed\" && status = error && span.supporthub.tenant =~ \"${tenant:regex}\" } | count_over_time() by (status)",
           "metricsQueryType": "range",
           "limit": 20
         }

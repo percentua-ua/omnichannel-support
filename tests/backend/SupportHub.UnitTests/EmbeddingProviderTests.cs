@@ -1,14 +1,10 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MongoDB.Bson;
 using SupportHub.Common.Enums;
-using SupportHub.Core;
 using SupportHub.Core.Knowledge;
-using SupportHub.DataLayer;
 using SupportHub.DataLayer.Mongo;
-using SupportHub.Integrations;
 
 namespace SupportHub.UnitTests;
 
@@ -16,14 +12,12 @@ public sealed class EmbeddingProviderTests
 {
     private static IEmbeddingClient Embedder(Dictionary<string, string?> settings, StubHttpHandler? handler = null)
     {
-        settings["Mongo:ConnectionString"] = "mongodb://localhost:1";
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        var services = new ServiceCollection().AddLogging().AddDataLayer(configuration).AddCore(configuration).AddIntegrations(configuration);
+        var services = TestTenants.Services(settings);
         if (handler is not null)
         {
             services.AddHttpClient<OllamaClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
         }
-        return services.BuildServiceProvider().GetRequiredService<IEmbeddingClient>();
+        return services.BuildAndEnter().GetRequiredService<IEmbeddingClient>();
     }
 
     /// <summary>Answers each /api/embed call with one vector per input: [batchStart + i, 0, 0, 0].</summary>
@@ -50,12 +44,11 @@ public sealed class EmbeddingProviderTests
         var ollama = Embedder(new() { ["Embeddings:Provider"] = "Ollama" });
         var fallback = Embedder(new() { ["Voyage:ApiKey"] = "key" });
 
-        Assert.IsType<OllamaClient>(ollama);
         Assert.Equal("bge-m3", ollama.Model);
         Assert.Equal(1024, ollama.Dimensions);
         Assert.True(ollama.IsEnabled);
-        Assert.IsType<VoyageClient>(fallback);
         Assert.Equal("voyage-3.5", fallback.Model);
+        Assert.True(fallback.IsEnabled);
     }
 
     [Fact]

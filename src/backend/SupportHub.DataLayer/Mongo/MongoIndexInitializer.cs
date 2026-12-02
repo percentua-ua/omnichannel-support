@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -6,19 +5,20 @@ using SupportHub.DataLayer.Entities;
 
 namespace SupportHub.DataLayer.Mongo;
 
-/// <summary>Creates regular and search indexes at startup. All operations are idempotent.</summary>
-internal sealed class MongoIndexInitializer(
+/// <summary>
+/// Creates regular and search indexes in the current tenant's database; run for every tenant at startup.
+/// All operations are idempotent.
+/// </summary>
+public sealed class MongoIndexInitializer(
     MongoContext context,
     IVectorIndexSettings vectors,
-    ILogger<MongoIndexInitializer> logger) : IHostedService
+    ILogger<MongoIndexInitializer> logger)
 {
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public async Task CreateAsync(CancellationToken cancellationToken)
     {
         await CreateRegularIndexesAsync(cancellationToken);
         await CreateSearchIndexesAsync(cancellationToken);
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private async Task CreateRegularIndexesAsync(CancellationToken ct)
     {

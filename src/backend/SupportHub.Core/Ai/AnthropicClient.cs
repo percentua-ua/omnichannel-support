@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SupportHub.Common.Extensions;
 using SupportHub.Common.Observability;
 using SupportHub.DataLayer.Entities;
 
@@ -62,10 +63,13 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
     /// and returns it parsed. Fails when the response was cut off or declined.
     /// </summary>
     /// <param name="operation">What the call is for (e.g. <c>draft</c>); recorded with its token usage.</param>
-    /// <param name="cachedSystem">Static system prompt, marked for prompt caching.</param>
+    /// <param name="cachedSystem">
+    /// System prompt blocks, sent in order; the prefix up to the last block is marked for prompt caching, so keep them
+    /// byte-stable (e.g. shared rules, then a tenant's shop rules: one cached prefix per tenant).
+    /// </param>
     /// <param name="schema">JSON schema within the structured-output limits (<c>additionalProperties: false</c>, no numeric constraints).</param>
     public Task<StructuredResult> CompleteJsonAsync(
-        string operation, string model, string cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken) =>
+        string operation, string model, IReadOnlyList<string> cachedSystem, string user, JsonObject schema, int maxTokens, CancellationToken cancellationToken) =>
         CompleteJsonAsync(operation, model, cachedSystem, JsonValue.Create(user)!, schema, maxTokens, effort: null, cancellationToken);
 
     /// <summary>As above, with the user turn given as content blocks (for example an <c>image</c> block before a <c>text</c> block).</summary>
@@ -73,10 +77,10 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
     public Task<StructuredResult> CompleteJsonAsync(
         string operation, string model, string cachedSystem, JsonArray userContent, JsonObject schema, int maxTokens, string? effort,
         CancellationToken cancellationToken) =>
-        CompleteJsonAsync(operation, model, cachedSystem, (JsonNode)userContent, schema, maxTokens, effort, cancellationToken);
+        CompleteJsonAsync(operation, model, [cachedSystem], (JsonNode)userContent, schema, maxTokens, effort, cancellationToken);
 
     private async Task<StructuredResult> CompleteJsonAsync(
-        string operation, string model, string cachedSystem, JsonNode userContent, JsonObject schema, int maxTokens, string? effort,
+        string operation, string model, IReadOnlyList<string> cachedSystem, JsonNode userContent, JsonObject schema, int maxTokens, string? effort,
         CancellationToken cancellationToken)
     {
         var outputConfig = new JsonObject
@@ -87,16 +91,13 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
         {
             outputConfig["effort"] = effort;
         }
+        var system = new JsonArray([.. cachedSystem.Select(text => (JsonNode)new JsonObject { ["type"] = "text", ["text"] = text })]);
+        system[^1]!["cache_control"] = new JsonObject { ["type"] = "ephemeral" };
         var request = new JsonObject
         {
             ["model"] = model,
             ["max_tokens"] = maxTokens,
-            ["system"] = new JsonArray(new JsonObject
-            {
-                ["type"] = "text",
-                ["text"] = cachedSystem,
-                ["cache_control"] = new JsonObject { ["type"] = "ephemeral" }
-            }),
+            ["system"] = system,
             ["messages"] = new JsonArray(UserMessage(userContent.DeepClone())),
             ["output_config"] = outputConfig
         };
@@ -132,7 +133,14 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
         activity?.SetTag("gen_ai.request.model", model);
         activity?.SetTag("supporthub.ai.operation", operation);
 
-        using var response = await http.PostAsJsonAsync("v1/messages", body, cancellationToken);
+        var settings = options.Value;
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(settings.BaseUrl.WithTrailingSlash()), "v1/messages"))
+        {
+            Content = JsonContent.Create(body)
+        };
+        request.Headers.Add("x-api-key", settings.ApiKey);
+        request.Headers.Add("anthropic-version", settings.ApiVersion);
+        using var response = await http.SendAsync(request, cancellationToken);
         var payload = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -147,7 +155,7 @@ public sealed class AnthropicClient(HttpClient http, IOptions<AnthropicOptions> 
         activity?.SetTag("gen_ai.usage.output_tokens", usage.OutputTokens);
         activity?.SetTag("gen_ai.usage.cache_read.input_tokens", usage.CacheReadTokens);
         activity?.SetTag("gen_ai.usage.cache_creation.input_tokens", usage.CacheWriteTokens);
-        var cost = EstimateCostUsd(usage, options.Value.Prices.GetValueOrDefault(model));
+        var cost = EstimateCostUsd(usage, settings.Prices.GetValueOrDefault(model));
         activity?.SetTag("supporthub.ai.estimated_cost_usd", cost);
         logger.LogInformation(
             "Claude {AiOperation} call to {Model} used {InputTokens} input, {OutputTokens} output, {CacheReadTokens} cache read and {CacheWriteTokens} cache write tokens (estimated {EstimatedCostUsd} USD)",
