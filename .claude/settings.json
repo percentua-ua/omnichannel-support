@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(~/AppData/Roaming/Microsoft/UserSecrets/**)",
+      "Bash(*.env)",
+      "Bash(*.env *)",
+      "Bash(*.env;*)",
+      "Bash(*.env|*)",
+      "Bash(*.env\"*)",
+      "Bash(*.env'*)",
+      "Bash(*.env)*)",
+      "Bash(*.env>*)",
+      "Bash(*.env&*)",
+      "Bash(*.env.local*)",
+      "Bash(*user-secrets list*)",
+      "Bash(*UserSecrets*)",
+      "PowerShell(*.env)",
+      "PowerShell(*.env *)",
+      "PowerShell(*.env;*)",
+      "PowerShell(*.env|*)",
+      "PowerShell(*.env\"*)",
+      "PowerShell(*.env'*)",
+      "PowerShell(*.env)*)",
+      "PowerShell(*.env>*)",
+      "PowerShell(*.env&*)",
+      "PowerShell(*.env.local*)",
+      "PowerShell(*user-secrets list*)",
+      "PowerShell(*UserSecrets*)"
+    ]
+  }
+}
