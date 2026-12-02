@@ -5,7 +5,7 @@
 - **Level:** manual · **Type:** smoke · **Priority:** high
 - **Automation:** manual
 
-**Steps:** `docker compose up -d`, then `dotnet run --project src/SupportHub.Api`.
+**Steps:** `docker compose up -d`, then `dotnet run --project src/backend/SupportHub.Api`.
 **Expected:** The API, job worker, draft worker and knowledge sync start; no other infrastructure is needed.
 
 ### TC-NFR-002 — No secrets in the repository

@@ -1,6 +1,6 @@
 ---
 description: C#/.NET conventions and architecture for SupportHub backend and tests
-globs: src/**/*.cs,tests/**/*.cs
+globs: src/backend/**/*.cs,tests/backend/**/*.cs
 alwaysApply: false
 ---
 

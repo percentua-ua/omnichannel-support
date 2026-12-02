@@ -235,7 +235,7 @@ day and per month.
 | Cost per day by model and purpose | Daily rows split by model and call purpose |
 
 **How the estimate is made.** After each Claude call the app multiplies the token counts by the prices in
-`Anthropic:Prices` in `src/SupportHub.Api/appsettings.json` and logs the result as `EstimatedCostUsd`. The dashboards
+`Anthropic:Prices` in `src/backend/SupportHub.Api/appsettings.json` and logs the result as `EstimatedCostUsd`. The dashboards
 only add those numbers up. When prices or models change, edit that file and restart the API; days already logged keep
 their old estimate. These are list prices, so the real invoice from Anthropic can differ (discounts, plan).
 
@@ -322,7 +322,7 @@ lost.
 | How long logs are kept (15 days) | `docker/elasticsearch/operator/settings.json` → `min_age` of the delete phase, and raise `metadata.version` by 1 | `docker compose restart elasticsearch` |
 | How long traces are kept (5 days) | `docker/tempo/tempo.yaml` → `block_retention` | `docker compose restart tempo` |
 | Trace metrics (what *Performance* runs on) | `docker/tempo/tempo.yaml` → `metrics_generator` (local-blocks) | `docker compose restart tempo` |
-| Claude prices for the cost estimate | `src/SupportHub.Api/appsettings.json` → `Anthropic:Prices` | `docker compose up -d --build api` |
+| Claude prices for the cost estimate | `src/backend/SupportHub.Api/appsettings.json` → `Anthropic:Prices` | `docker compose up -d --build api` |
 | What gets logged or traced | the app code; tracing settings in `Tracing`, logging in `Serilog` (`appsettings*.json`) | `docker compose up -d --build api` |
 
 Create or update the team screen playlist from its file (PowerShell, repository root):

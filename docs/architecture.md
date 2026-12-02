@@ -131,7 +131,7 @@ A draft that was being written when an operator replied or the customer wrote ag
 
 ## Channels
 
-Every channel is an adapter (`src/SupportHub.Integrations/<name>`) that turns the provider's events into one inbound message shape and sends replies back; the rest of the app does not know which channel it is.
+Every channel is an adapter (`src/backend/SupportHub.Integrations/<name>`) that turns the provider's events into one inbound message shape and sends replies back; the rest of the app does not know which channel it is.
 
 | Channel | Receives | Sends | Notes |
 | --- | --- | --- | --- |
@@ -168,7 +168,7 @@ Indexes and TTLs are created at startup by `MongoIndexInitializer`. Transactions
 
 | Container | Image | Port | Role |
 | --- | --- | --- | --- |
-| `api` | Built from `src/SupportHub.Api/Dockerfile` | 5080 | .NET 10 API, background workers, and the built React operator UI |
+| `api` | Built from `src/backend/SupportHub.Api/Dockerfile` | 5080 | .NET 10 API, background workers, and the built React operator UI |
 | `knowledge-sync-cron` | Built from `docker/knowledge-sync-cron` (Alpine, crond, curl) | — | Calls `POST /api/knowledge/sync` daily (`KNOWLEDGE_SYNC_CRON`, default 03:00 in `KNOWLEDGE_SYNC_TZ`) |
 | `mongodb` | MongoDB Atlas Local (mongot) | 27017 | All data, vector and full-text search, transactions |
 | `elasticsearch` | Elasticsearch 9 | 9200 (localhost only) | Logs, 15 days |
@@ -179,7 +179,7 @@ Outside Docker: **Ollama** on the host (embeddings, model `bge-m3`), the **Anthr
 
 **Configuration and secrets.** Settings are in `appsettings.json`; secrets never are. Locally they live in .NET user secrets; for Docker in `.env` (template: `.env.example`): `Anthropic__ApiKey`, Meta app secret and verify token, channel tokens, `Voyage__ApiKey`, and the `ALERT_*` mail settings. Real-time inbox updates go to the UI over SignalR (`/hubs/inbox`), driven by MongoDB change streams.
 
-**Running.** `docker compose up -d --build` for everything; or `dotnet run --project src/SupportHub.Api` with only the data containers up. Tests: `dotnet test` (unit, API and integration, 116 in total). There is no production deployment yet.
+**Running.** `docker compose up -d --build` for everything; or `dotnet run --project src/backend/SupportHub.Api` with only the data containers up. Tests: `dotnet test` (unit, API and integration, 116 in total). There is no production deployment yet.
 
 ## Known gaps
 

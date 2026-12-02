@@ -7,8 +7,8 @@
 **/node_modules/
 **/TestResults/
 **/coverage/
-web/dist/
-src/SupportHub.Api/wwwroot/
+src/frontend/dist/
+src/backend/SupportHub.Api/wwwroot/
 **/*.user
 .env
 .env.*

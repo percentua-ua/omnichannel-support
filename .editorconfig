@@ -68,5 +68,5 @@ dotnet_naming_rule.constants.priority = 1
 dotnet_naming_rule.static_readonly.priority = 2
 dotnet_naming_rule.private_fields.priority = 3
 
-[tests/**.cs]
+[tests/backend/**.cs]
 dotnet_diagnostic.CA1707.severity = none        # test names are sentences: Splits_long_replies_under_telegram_limit

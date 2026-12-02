@@ -55,8 +55,8 @@ cleanly to the `code-reviewer` and `tester` agents.
 ## API and UI contract
 
 - `specs/capabilities/api/openapi.json` is generated on build. A diff there is an API change: update
-  `api/spec.md` in the same change, and regenerate `web/src/api/schema.ts` (see `web/package.json` scripts).
-- UI: follow existing components and `web/src/test/fakeApi.tsx` for tests.
+  `api/spec.md` in the same change, and regenerate `src/frontend/src/api/schema.ts` (see `src/frontend/package.json` scripts).
+- UI: follow existing components and `tests/frontend/helpers/fakeApi.tsx` for tests.
 
 ## Verify before handing off
 
@@ -64,7 +64,7 @@ cleanly to the `code-reviewer` and `tester` agents.
 dotnet build SupportHub.slnx
 dotnet test --solution SupportHub.slnx
 dotnet test --solution SupportHub.slnx -- --filter-trait "Req=<ID>"
-cd web; npm run typecheck; npm test; npm run build
+cd src/frontend; npm run typecheck; npm test; npm run build
 ```
 
 `SpecCoverageTests` must pass (ids exist, cases name real tests, implemented requirements covered). Integration

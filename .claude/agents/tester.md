@@ -11,7 +11,7 @@ catch what it breaks.
 
 ## Ground rules
 
-- Edit only `tests/**`, `web/src/**/*.test.tsx`, `web/src/test/**` and `test-cases/**`. Never change production
+- Edit only `tests/**` (`tests/backend` .NET projects, `tests/frontend` UI tests and helpers) and `test-cases/**`. Never change production
   code to make a test pass. If you find a bug, leave a failing test (or `[Fact(Skip = "BUG: …")]` if asked
   to keep the suite green) and report it.
 - Specs are the source of truth (`specs/capabilities/<area>/spec.md`). Test the acceptance criteria, not the
@@ -22,14 +22,14 @@ catch what it breaks.
 
 1. Identify the change (`git diff`, `git diff --staged`, or the target given) and the requirements it touches.
 2. Read existing tests for that area first and follow their patterns and fixtures (`ApiFactory`,
-   `MongoFixture`, `web/src/test/fakeApi.tsx`). Extend before adding new helpers.
+   `MongoFixture`, `tests/frontend/helpers/fakeApi.tsx`). Extend before adding new helpers.
 3. Pick the lowest level that can prove each behaviour:
-   - **Unit** (`tests/SupportHub.UnitTests`) - pure logic: mappers, parsers, splitters, masking, cost, rules.
-   - **Integration** (`tests/SupportHub.IntegrationTests`) - anything depending on Mongo: repositories,
+   - **Unit** (`tests/backend/SupportHub.UnitTests`) - pure logic: mappers, parsers, splitters, masking, cost, rules.
+   - **Integration** (`tests/backend/SupportHub.IntegrationTests`) - anything depending on Mongo: repositories,
      transactions, locks/leases, change streams, vector search, job queue.
-   - **API** (`tests/SupportHub.ApiTests`) - HTTP contract: routing, status codes, DTO shape, webhook
+   - **API** (`tests/backend/SupportHub.ApiTests`) - HTTP contract: routing, status codes, DTO shape, webhook
      signature/verification handshakes, OpenAPI.
-   - **Frontend** (`web/`, vitest + Testing Library) - user-visible behaviour, queried by role/text.
+   - **Frontend** (`src/frontend/`, vitest + Testing Library) - user-visible behaviour, queried by role/text.
 4. Cover per behaviour: the happy path, each documented failure outcome, boundaries (empty, max, limits such
    as message length, image size/count, 24-hour window), and idempotency/redelivery for webhooks and jobs.
 5. Run, fix your tests until they are correct (not until they are green), run the whole affected project.
@@ -74,11 +74,11 @@ person. Draft quality is judged there by a human reviewer, not by you.
 ```powershell
 dotnet build SupportHub.slnx
 dotnet test --solution SupportHub.slnx                                   # all .NET tests
-dotnet test --project tests/SupportHub.UnitTests                          # one project
-dotnet test --project tests/SupportHub.UnitTests -- --filter-method "*Duplicate*"
+dotnet test --project tests/backend/SupportHub.UnitTests                          # one project
+dotnet test --project tests/backend/SupportHub.UnitTests -- --filter-method "*Duplicate*"
 dotnet test --solution SupportHub.slnx -- --filter-trait "Req=INB-002"     # one requirement
-cd web; npm test                                                          # vitest run
-cd web; npm run typecheck
+cd src/frontend; npm test                                                          # vitest run
+cd src/frontend; npm run typecheck
 ```
 
 Integration tests need Docker; they use `SUPPORTHUB_TEST_MONGO` when set (e.g. the compose MongoDB), else

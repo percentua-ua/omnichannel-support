@@ -42,7 +42,7 @@ reply with citations. A human operator approves, edits or rejects every draft be
 | Inbox, replies, delivery jobs | done |
 | AI drafts (Claude) with citations and `needs_human` | done |
 | Knowledge: Markdown folder, Confluence Cloud, hybrid search | done |
-| Admin UI (React) | done — [`web/`](web), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
+| Admin UI (React) | done — [`src/frontend/`](src/frontend), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
 | WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram works live (DMs in, replies out), the others are not yet tried against live accounts |
 | Observability: logs in Elasticsearch, traces in Grafana Tempo, Grafana dashboards, cost tables and email alerts | done — [ADR 0011](specs/decisions/0011-tempo-for-traces.md), see [Observability](#observability-logs-traces-dashboards-alerts) |
 | Authentication | not yet — don't expose publicly |
@@ -112,16 +112,19 @@ The AI's behaviour rules (grounding, escalation, tone, safety) are specified in
 
 ```
 src/
-  SupportHub.Common/            Enums/ Dtos/ Extensions/ Helpers/ Observability/
-  SupportHub.DataLayer/         Entities/ Mongo/ Repositories/ Transactions/
-  SupportHub.Core/              Inbox/ Ai/ Knowledge/ Jobs/ Integrations/ (contracts) Http/
-  SupportHub.Integrations/      Telegram/ WhatsApp/ Instagram/ Viber/ Meta/ Simulator/ Confluence/ Markdown/
-  SupportHub.Api/               Endpoints/ Mapping/ Realtime/ Observability/ Program.cs
+  backend/                      .NET 10 API (dependency direction Api → Integrations → Core → DataLayer → Common)
+    SupportHub.Common/          Enums/ Dtos/ Extensions/ Helpers/ Observability/
+    SupportHub.DataLayer/       Entities/ Mongo/ Repositories/ Transactions/
+    SupportHub.Core/            Inbox/ Ai/ Knowledge/ Jobs/ Integrations/ (contracts) Http/
+    SupportHub.Integrations/    Telegram/ WhatsApp/ Instagram/ Viber/ Meta/ Simulator/ Confluence/ Markdown/
+    SupportHub.Api/             Endpoints/ Mapping/ Realtime/ Observability/ Program.cs
+  frontend/                     admin UI: React 19, Vite, Tailwind + shadcn/ui, TanStack Query, SignalR
 tests/
-  SupportHub.UnitTests/         pure logic + spec coverage check
-  SupportHub.IntegrationTests/  real MongoDB (Testcontainers)
-  SupportHub.ApiTests/          HTTP pipeline (WebApplicationFactory), no database
-web/                            admin UI: React 19, Vite, Tailwind + shadcn/ui, TanStack Query, SignalR
+  backend/
+    SupportHub.UnitTests/       pure logic + spec coverage check
+    SupportHub.IntegrationTests/ real MongoDB (Testcontainers)
+    SupportHub.ApiTests/        HTTP pipeline (WebApplicationFactory), no database
+  frontend/                     vitest UI tests, same folders as src/frontend/src; helpers/ (setup, fakeApi)
 specs/                          product context, capability specs, decisions (ADRs), templates
 test-cases/                     TestRail-style cases + suites (smoke, regression, evals)
 samples/perfume-shop/           demo knowledge base, test conversations, simulate.ps1
@@ -152,7 +155,7 @@ PowerShell 7 (sample script). Optional: Anthropic and Voyage API keys (or [Ollam
 docker compose up -d mongodb
 
 # 2. Secrets (never in appsettings files)
-cd src/SupportHub.Api
+cd src/backend/SupportHub.Api
 dotnet user-secrets set "Anthropic:ApiKey" "<key>"
 dotnet user-secrets set "Voyage:ApiKey" "<key>"
 dotnet user-secrets set "Telegram:BotToken" "<token>"     # optional, with WebhookUrl and WebhookSecret (see "Live Telegram")
@@ -166,10 +169,10 @@ The API listens on `http://localhost:5080`. Check `GET /health` and `GET /api/sy
 Admin UI, in a second terminal:
 
 ```powershell
-cd web
+cd src/frontend
 npm install
 npm run dev        # http://localhost:5173, proxies /api and /hubs to the API
-npm run build      # production build into src/SupportHub.Api/wwwroot, served by the API
+npm run build      # production build into src/backend/SupportHub.Api/wwwroot, served by the API
 npm run gen:api    # regenerate src/api/schema.ts after openapi.json changed
 ```
 
@@ -210,7 +213,7 @@ services:
 
 ```powershell
 docker compose up -d mongodb
-dotnet user-secrets set "Mongo:ConnectionString" "mongodb://admin:supporthub-dev@localhost:27018/?directConnection=true&authSource=admin" --project src/SupportHub.Api
+dotnet user-secrets set "Mongo:ConnectionString" "mongodb://admin:supporthub-dev@localhost:27018/?directConnection=true&authSource=admin" --project src/backend/SupportHub.Api
 ```
 
 ### 2. Make sure Ollama is running
@@ -222,7 +225,7 @@ ollama list            # bge-m3 must be listed; otherwise: ollama pull bge-m3
 ### 3. Configure the API (once)
 
 ```powershell
-cd src/SupportHub.Api
+cd src/backend/SupportHub.Api
 dotnet user-secrets set "Embeddings:Provider" "Ollama"
 dotnet user-secrets set "Anthropic:ApiKey" "<Anthropic API key>"
 # Instagram (optional, see step 7)
@@ -234,12 +237,12 @@ dotnet user-secrets set "Meta:VerifyToken" "<any random string>"
 dotnet user-secrets list   # check what is set
 ```
 
-### 4. Build the admin UI (once, and after changes under `web/`)
+### 4. Build the admin UI (once, and after changes under `src/frontend/`)
 
-The API serves the built UI from `src/SupportHub.Api/wwwroot`. With Node 22+:
+The API serves the built UI from `src/backend/SupportHub.Api/wwwroot`. With Node 22+:
 
 ```powershell
-cd web
+cd src/frontend
 npm ci
 npm run build
 ```
@@ -247,13 +250,13 @@ npm run build
 Without Node 22 (for example an older Node on the machine), build in a container from the repo root:
 
 ```powershell
-docker run --rm -v "${PWD}:/repo" -v /repo/web/node_modules -w /repo/web node:22-alpine sh -c "npm ci && npx vite build"
+docker run --rm -v "${PWD}:/repo" -v /repo/src/frontend/node_modules -w /repo/src/frontend node:22-alpine sh -c "npm ci && npx vite build"
 ```
 
 ### 5. Run the API
 
 ```powershell
-cd src/SupportHub.Api
+cd src/backend/SupportHub.Api
 dotnet run
 ```
 
@@ -347,7 +350,7 @@ the same tunnel as Instagram:
 3. Configure the bot with the address the tunnel printed:
 
    ```powershell
-   cd src/SupportHub.Api
+   cd src/backend/SupportHub.Api
    dotnet user-secrets set "Telegram:BotToken" "<token from BotFather>"
    dotnet user-secrets set "Telegram:WebhookUrl" "https://<random>.trycloudflare.com/webhooks/telegram"
    dotnet user-secrets set "Telegram:WebhookSecret" (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }))
@@ -554,7 +557,7 @@ Or download: https://ollama.com/download/windows. Ollama starts in the backgroun
 **Use it in the app**
 
 ```powershell
-cd src/SupportHub.Api
+cd src/backend/SupportHub.Api
 dotnet user-secrets set "Embeddings:Provider" "Ollama"
 dotnet run
 ```
@@ -686,7 +689,7 @@ Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are
 ```powershell
 dotnet test --solution SupportHub.slnx                                   # everything
 dotnet test --solution SupportHub.slnx -- --filter-trait "Req=INB-002"   # one requirement
-dotnet test --project tests/SupportHub.UnitTests                         # one level
+dotnet test --project tests/backend/SupportHub.UnitTests                         # one level
 ```
 
 | Project | Scope | Needs |
@@ -694,7 +697,7 @@ dotnet test --project tests/SupportHub.UnitTests                         # one l
 | `SupportHub.UnitTests` | pure logic; spec coverage check | nothing |
 | `SupportHub.ApiTests` | routing, validation, webhook auth, problem details | nothing (no database) |
 | `SupportHub.IntegrationTests` | ingestion, locks, … against real MongoDB | Docker, or `SUPPORTHUB_TEST_MONGO=<connection string>`; skipped otherwise |
-| `web/` (`npm test`) | admin UI behaviour against a fake backend (Vitest + Testing Library) | Node |
+| `src/frontend/` (`npm test`) | admin UI behaviour against a fake backend (Vitest + Testing Library) | Node |
 
 - Tests are tagged with the requirement they verify: `[Trait("Req", "CHN-017")]`; web test titles start with the id (`it("UI-020.a …")`).
 - Manual and AI-quality checks are test cases in [`test-cases/`](test-cases/README.md); suites: smoke, regression, evals.
@@ -730,7 +733,7 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - **Observability:** point `Serilog:WriteTo:Elasticsearch:Args:nodes` (plus `apiKey` or `username`/`password`) at the
   cluster and `Tracing:OtlpEndpoint` at Tempo (in production Tempo stores blocks in S3/Azure Blob/GCS). Turn on
   Elasticsearch security and Grafana login (the Compose file disables both for local use).
-- **Docker image:** `src/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
+- **Docker image:** `src/backend/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
   `.editorconfig` because the analyzer severities live there.
 - **Backups:** regular MongoDB backups; knowledge chunks can always be rebuilt with a full re-index
   (`POST /api/knowledge/sync { "full": true }`).

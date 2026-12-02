@@ -13,7 +13,7 @@ test-cases/
 ## Case format
 
 Every case is a `###` heading with an id, followed by fields. The spec coverage test
-(`tests/SupportHub.UnitTests/Specs/SpecCoverageTests.cs`) parses this format, so keep it exact.
+(`tests/backend/SupportHub.UnitTests/Specs/SpecCoverageTests.cs`) parses this format, so keep it exact.
 
 ```markdown
 ### TC-INB-002 — Duplicate delivery is ignored

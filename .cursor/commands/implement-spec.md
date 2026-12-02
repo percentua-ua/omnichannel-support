@@ -12,5 +12,5 @@ optionally limited to listed requirement ids.
 5. Write a test per acceptance criterion where practical, tagged `[Trait("Req", "<id>")]` (or the UI test equivalent),
    in the right project (Unit / Integration / Api). Add the matching cases to `test-cases/<capability>.md`.
 6. Build and run the tests: `dotnet build SupportHub.slnx` and `dotnet test --solution SupportHub.slnx`
-   (plus `npm test` / `npm run build` in `web/` for UI specs). Fix failures. If `openapi.json` changed, check it matches `api/spec.md`.
+   (plus `npm test` / `npm run build` in `src/frontend/` for UI specs). Fix failures. If `openapi.json` changed, check it matches `api/spec.md`.
 7. Fill in the *Traceability* table, set status `implemented`, update the index, delete `tasks.md`. Report anything left open.
