@@ -3,6 +3,7 @@ services:
     # mongod + mongot (Search and Vector Search) in one container. Development and CI only.
     image: mongodb/mongodb-atlas-local:preview
     hostname: mongodb
+    restart: unless-stopped
     environment:
       - MONGODB_INITDB_ROOT_USERNAME=admin
       - MONGODB_INITDB_ROOT_PASSWORD=supporthub-dev
@@ -16,6 +17,7 @@ services:
   # Log and trace store. Local development: one node, no TLS/login, small heap, localhost only.
   elasticsearch:
     image: elasticsearch:9.5.5
+    restart: unless-stopped
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
@@ -36,6 +38,7 @@ services:
   # Dashboards and email alerts, provisioned from docker/grafana (datasources, dashboards, alert rules).
   grafana:
     image: grafana/grafana:13.2.7
+    restart: unless-stopped
     environment:
       # Local only (bound to 127.0.0.1): no login. Turn this off and set an admin password before sharing it.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
@@ -80,6 +83,7 @@ services:
     build:
       context: .
       dockerfile: src/SupportHub.Api/Dockerfile
+    restart: unless-stopped
     ports:
       - "5080:8080"
     environment:

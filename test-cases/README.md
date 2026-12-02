@@ -49,4 +49,6 @@ Every case is a `###` heading with an id, followed by fields. The spec coverage 
 - Automated: `dotnet test --solution SupportHub.slnx` (filter one requirement: `-- --filter-trait "Req=INB-002"`).
   Integration tests need Docker, or `SUPPORTHUB_TEST_MONGO` pointing at the docker-compose MongoDB.
 - Manual and eval cases: follow the steps; record results in the run you are doing (see `suites/`).
+- Golden cases (`suites/golden.md`, `TC-GLD-*`): drafts are compared with a human-approved `**Golden answer:**`
+  and signed off by a real reviewer; automation and agents may only pre-screen them.
 - Exporting to TestRail later: `trcli` can import the JUnit results of `dotnet test --report-junit` and match cases by id.

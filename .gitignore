@@ -51,3 +51,6 @@ desktop.ini
 # Logs
 *.log
 logs/
+
+# Local run state from scripts/dev/start-local.ps1 (pids, logs, tunnel URL)
+.local/

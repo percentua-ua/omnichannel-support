@@ -23,6 +23,9 @@ namespace SupportHub.Integrations;
 
 public static class DependencyInjection
 {
+    /// <summary>Sent by the media download client; see <see cref="AddMediaHttpClient"/>.</summary>
+    internal const string MediaUserAgent = "SupportHub/1.0";
+
     /// <summary>
     /// Messaging channels and knowledge sources. Each one registers its adapter only when configured (NFR-005).
     /// </summary>
@@ -130,9 +133,12 @@ public static class DependencyInjection
         }
     }
 
-    /// <summary>Instagram and Viber webhooks carry plain CDN URLs; one shared client without credentials fetches them.</summary>
+    /// <summary>
+    /// Instagram and Viber webhooks carry plain CDN URLs; one shared client without credentials fetches them. It needs a
+    /// User-Agent: without one Meta's CDN (lookaside.fbsbx.com) answers 200 with an HTML page instead of the image.
+    /// </summary>
     private static void AddMediaHttpClient(IServiceCollection services) =>
-        services.AddHttpClient(UrlMediaDownloader.HttpClientName)
+        services.AddHttpClient(UrlMediaDownloader.HttpClientName, client => client.DefaultRequestHeaders.UserAgent.ParseAdd(MediaUserAgent))
             .ForSingletonConsumers()
             .AddStandardResilienceHandler();
 
