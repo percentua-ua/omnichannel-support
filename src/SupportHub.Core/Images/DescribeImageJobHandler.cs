@@ -130,7 +130,11 @@ internal sealed class DescribeImageJobHandler(
         var prepared = ImagePreparer.Prepare(media.Bytes, settings.MaxLongEdge);
         if (prepared is null)
         {
-            await SkipAsync(message.Id, index, attachment, "The file is not an image that can be read", cancellationToken);
+            // The content type tells a real unreadable image apart from a download that returned something else (e.g. HTML).
+            var reason = media.MimeType is { Length: > 0 } type
+                ? $"The file is not an image that can be read ({type})"
+                : "The file is not an image that can be read";
+            await SkipAsync(message.Id, index, attachment, reason, cancellationToken);
         }
         return prepared;
     }

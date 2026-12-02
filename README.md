@@ -139,6 +139,10 @@ docker-compose.yml              full local stack: MongoDB, API (+ built UI), Ela
 
 **Everything incl. Ollama, admin UI and live Instagram:** see [Run everything locally](#run-everything-locally-step-by-step).
 
+**One command (Windows):** `./scripts/dev/start-local.ps1` starts Ollama, a Cloudflare tunnel and the Compose stack,
+then points the Instagram (Meta) and Telegram webhooks at the new tunnel URL (`-NoTunnel` for local only). Stop with
+`./scripts/dev/stop-local.ps1`. Needs `Meta__AppId` in `.env`. Claude Code: the `run-local` skill drives the same scripts.
+
 **Local dev (API/UI on the host):** prerequisites — .NET SDK 10.0.400+, Docker (for MongoDB), Node 22+,
 PowerShell 7 (sample script). Optional: Anthropic and Voyage API keys (or [Ollama](#local-ollama-setup) for free local embeddings), Telegram bot token from
 [@BotFather](https://t.me/BotFather).
