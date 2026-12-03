@@ -273,7 +273,7 @@ One app serves several shops (`perfume`, `bags`; [ADR 0014](../specs/decisions/0
 ## Known gaps
 
 - No sign-in for the operator UI or API; anyone who can reach port 5080 can read, reply and change the knowledge base.
-- One region, one MongoDB node; no backups configured.
+- One region, one MongoDB node. Backups are daily `mongodump` archives on the same machine ([backups.md](backups.md)); nothing is copied off it.
 - No database migration mechanism.
 - Reranking is off unless a Voyage key is set.
 - Personal data masking misses names, addresses and local phone numbers.

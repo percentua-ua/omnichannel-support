@@ -88,7 +88,8 @@ services:
       - "5080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      Mongo__ConnectionString: mongodb://admin:supporthub-dev@mongodb:27017/?directConnection=true&authSource=admin
+      # Anchored so mongo-backup reuses it instead of repeating the credentials.
+      Mongo__ConnectionString: &mongo-uri mongodb://admin:supporthub-dev@mongodb:27017/?directConnection=true&authSource=admin
       Simulator__Enabled: "true"
       # Logs: Serilog writes them to Elasticsearch; traces: OpenTelemetry sends them to Tempo over OTLP.
       Serilog__WriteTo__Elasticsearch__Args__nodes__0: http://elasticsearch:9200
@@ -153,6 +154,22 @@ services:
       - "host.docker.internal:host-gateway"
     depends_on:
       - api
+    restart: unless-stopped
+
+  # Daily mongodump of the whole MongoDB instance (every tenant database) into .local/backups/mongodb on a cron schedule;
+  # archives are kept until deleted by hand (NFR-008). On demand: ./scripts/dev/backup-mongo.ps1; restore:
+  # ./scripts/dev/restore-mongo.ps1 (docs/backups.md).
+  mongo-backup:
+    build:
+      context: docker/mongo-backup
+    environment:
+      MONGO_URI: *mongo-uri
+      MONGO_BACKUP_CRON: ${MONGO_BACKUP_CRON:-30 2 * * *}
+      TZ: ${MONGO_BACKUP_TZ:-UTC}
+    volumes:
+      - ./.local/backups/mongodb:/backups
+    depends_on:
+      - mongodb
     restart: unless-stopped
 
 volumes:

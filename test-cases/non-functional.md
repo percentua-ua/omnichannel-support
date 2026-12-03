@@ -47,3 +47,15 @@
 
 **Steps:** Introduce an unused variable; build.
 **Expected:** The build fails.
+
+### TC-NFR-007 — Daily MongoDB backup and restore
+- **Refs:** NFR-008
+- **Level:** manual · **Type:** functional · **Priority:** high
+- **Automation:** manual
+
+**Steps:** With the Compose stack running: `./scripts/dev/backup-mongo.ps1`; `Get-ChildItem .local/backups/mongodb`;
+`./scripts/dev/restore-mongo.ps1 -Database supporthub_bags -ToDatabase scratch_bags`; compare
+`countDocuments()` of every collection in `supporthub_bags` and `scratch_bags`. Back up again.
+`docker compose logs mongo-backup`.
+**Expected:** A new dated archive appears in `.local/backups/mongodb`; every collection count matches; the second backup
+adds a file and keeps the first; the log shows the cron schedule.

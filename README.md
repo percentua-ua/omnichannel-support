@@ -404,6 +404,10 @@ The containers don't read `dotnet user-secrets`; everything comes from `.env` wi
 
 The shops' icons, prompts files and the perfume sample knowledge are mounted read-only from `samples/`. Simulator is enabled.
 
+**Backups.** `mongo-backup` dumps the whole MongoDB instance (every tenant database) every day at 02:30 UTC into
+`.local/backups/mongodb`, keeping every archive until you delete it (`MONGO_BACKUP_CRON`/`_TZ` in `.env`). Back up now with `./scripts/dev/backup-mongo.ps1`;
+restore with `./scripts/dev/restore-mongo.ps1 [-Archive <name>] [-Database <db> [-ToDatabase <copy>]]`. Details: [docs/backups.md](docs/backups.md).
+
 ```powershell
 docker compose logs -f api
 docker compose down          # stop stack (volumes kept)
@@ -738,7 +742,8 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
   Elasticsearch security and Grafana login (the Compose file disables both for local use).
 - **Docker image:** `src/backend/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
   `.editorconfig` because the analyzer severities live there.
-- **Backups:** regular MongoDB backups; knowledge chunks can always be rebuilt with a full re-index
+- **Backups:** regular MongoDB backups off the database host (the Compose `mongo-backup` service, [docs/backups.md](docs/backups.md),
+  only covers a single local machine); knowledge chunks can always be rebuilt with a full re-index
   (`POST /api/t/{tenantId}/knowledge/sync { "full": true }`).
 
 ## Security and privacy

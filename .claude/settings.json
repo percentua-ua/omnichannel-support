@@ -1,5 +1,11 @@
 {
   "permissions": {
+    "ask": [
+      "Bash(*restore-mongo*)",
+      "Bash(*mongorestore*)",
+      "PowerShell(*restore-mongo*)",
+      "PowerShell(*mongorestore*)"
+    ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.local)",
@@ -10,7 +16,6 @@
       "Bash(*.env|*)",
       "Bash(*.env\"*)",
       "Bash(*.env'*)",
-      "Bash(*.env)*)",
       "Bash(*.env>*)",
       "Bash(*.env&*)",
       "Bash(*.env.local*)",
@@ -22,7 +27,6 @@
       "PowerShell(*.env|*)",
       "PowerShell(*.env\"*)",
       "PowerShell(*.env'*)",
-      "PowerShell(*.env)*)",
       "PowerShell(*.env>*)",
       "PowerShell(*.env&*)",
       "PowerShell(*.env.local*)",
