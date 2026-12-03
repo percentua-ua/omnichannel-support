@@ -45,6 +45,12 @@ metrics_generator:
       filter_server_spans: false
       flush_to_storage: true
 
+query_frontend:
+  metrics:
+    # Default is 3h, which rejects the Performance dashboard's 24h range ("metrics query time range exceeds the
+    # maximum allowed duration"). Match trace retention so any range with data can be charted.
+    max_duration: 120h
+
 overrides:
   defaults:
     metrics_generator:
