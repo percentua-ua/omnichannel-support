@@ -1,6 +1,10 @@
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using SupportHub.Core.Knowledge;
+using SupportHub.DataLayer.Entities;
+using SupportHub.DataLayer.Mongo;
+using SupportHub.DataLayer.Repositories;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.IntegrationTests;
 
@@ -36,5 +40,37 @@ public sealed class KnowledgeDocumentTests(MongoFixture mongo)
         Assert.True(await service.DeleteAsync(stored.Id, ct));
         Assert.Empty(await service.ListAsync(ct));
         Assert.False(await service.DeleteAsync(stored.Id, ct));
+    }
+
+    [Fact]
+    [Trait("Req", "KNW-006")]
+    public async Task Upload_that_fails_on_a_later_file_stores_none_of_its_files()
+    {
+        await using var app = await mongo.CreateAppAsync(configureServices: s => s.AddSingleton<IKnowledgeDocumentRepository>(sp =>
+            new FailingUpsertRepository(new KnowledgeDocumentRepository(sp.GetRequiredService<MongoContext>()), failOn: "c.md")));
+        var ct = TestContext.Current.CancellationToken;
+        var service = app.Services.GetRequiredService<KnowledgeDocumentService>();
+        var kept = (await service.UploadAsync([File("a.md", "# A\n\nKept.")], ct)).Documents[0];
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.UploadAsync([File("b.md", "# B\n\nNew."), File("c.md", "# C\n\nNew.")], ct));
+
+        Assert.Equal(["a.md"], (await service.ListAsync(ct)).Select(d => d.FileName));
+        Assert.Equal("# A\n\nKept.", (await service.GetAsync(kept.Id, ct))!.Content);
+    }
+
+    /// <summary>The real repository, except that upserting <c>failOn</c> throws.</summary>
+    private sealed class FailingUpsertRepository(IKnowledgeDocumentRepository inner, string failOn) : IKnowledgeDocumentRepository
+    {
+        public Task<List<KnowledgeDocument>> ListAsync(CancellationToken cancellationToken) => inner.ListAsync(cancellationToken);
+
+        public Task<KnowledgeDocument?> GetAsync(string id, CancellationToken cancellationToken) => inner.GetAsync(id, cancellationToken);
+
+        public Task<KnowledgeDocument> UpsertAsync(
+            string fileName, string title, string content, int sizeBytes, string contentHash, DateTime now, IDbSession? session, CancellationToken cancellationToken) =>
+            fileName == failOn
+                ? throw new InvalidOperationException("Simulated failure")
+                : inner.UpsertAsync(fileName, title, content, sizeBytes, contentHash, now, session, cancellationToken);
+
+        public Task<bool> DeleteAsync(string id, CancellationToken cancellationToken) => inner.DeleteAsync(id, cancellationToken);
     }
 }

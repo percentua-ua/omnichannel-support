@@ -263,3 +263,19 @@
 
 **Steps:** Test Confluence space in `Confluence:SpaceKeys`; Automation rule set up as in `specs/capabilities/knowledge/design.md` (stable public URL). Add an invented fact to a page and publish; note the time; watch the Jobs page and test-search the fact. Then trash the page and search again; restore it and search again.
 **Expected:** The rule's audit log shows 202; a `knowledge_sync` job runs and the fact is found with a link to the page within the agreed time (proposed 5 minutes); after trash it is gone, after restore it is back.
+
+### TC-KNW-034 — Failed re-index keeps the old chunks and is retried
+- **Refs:** KNW-012, KNW-010
+- **Level:** integration · **Type:** negative · **Priority:** high
+- **Automation:** automated — `KnowledgeSyncTests.Failed_reindex_keeps_the_old_chunks_and_the_next_sync_retries_the_document`
+
+**Steps:** Upload `shipping.md` and sync (fake embeddings). Change it; make trimming leftover chunks fail after the upsert; sync. Remove the failure; sync again (incremental).
+**Expected:** The failed sync throws and chunk 0 still has the old text and version; the next sync re-indexes the document and chunk 0 has the new text and version.
+
+### TC-KNW-035 — Upload that fails on a later file stores none of its files
+- **Refs:** KNW-006
+- **Level:** integration · **Type:** negative · **Priority:** high
+- **Automation:** automated — `KnowledgeDocumentTests.Upload_that_fails_on_a_later_file_stores_none_of_its_files`
+
+**Steps:** Store `a.md`. Make the document write of `c.md` fail; upload `b.md` and `c.md` together.
+**Expected:** The upload throws and only `a.md` remains, with its original content.

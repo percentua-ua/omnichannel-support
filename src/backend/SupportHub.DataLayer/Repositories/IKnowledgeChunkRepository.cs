@@ -1,4 +1,5 @@
 using SupportHub.DataLayer.Entities;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.DataLayer.Repositories;
 
@@ -21,10 +22,10 @@ public interface IKnowledgeChunkRepository
     Task<IReadOnlyList<IndexedDocument>> ListIndexedDocumentsAsync(string source, CancellationToken cancellationToken);
 
     /// <summary>Inserts or replaces the chunks by id.</summary>
-    Task UpsertAsync(IReadOnlyList<KnowledgeChunk> chunks, CancellationToken cancellationToken);
+    Task UpsertAsync(IReadOnlyList<KnowledgeChunk> chunks, IDbSession? session, CancellationToken cancellationToken);
 
     /// <summary>Removes the chunks of a document from <paramref name="fromChunkIndex"/> on (left over after it got shorter).</summary>
-    Task DeleteFromIndexAsync(string source, string sourceId, int fromChunkIndex, CancellationToken cancellationToken);
+    Task DeleteFromIndexAsync(string source, string sourceId, int fromChunkIndex, IDbSession? session, CancellationToken cancellationToken);
 
     /// <summary>Removes every chunk of these documents.</summary>
     Task DeleteDocumentsAsync(string source, IReadOnlyCollection<string> sourceIds, CancellationToken cancellationToken);

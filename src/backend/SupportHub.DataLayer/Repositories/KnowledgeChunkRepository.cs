@@ -2,6 +2,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Mongo;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.DataLayer.Repositories;
 
@@ -53,7 +54,7 @@ internal sealed class KnowledgeChunkRepository(MongoContext context) : IKnowledg
         return rows.Select(r => new IndexedDocument(r.SourceId, r.SourceVersion, r.EmbeddingModel)).ToList();
     }
 
-    public Task UpsertAsync(IReadOnlyList<KnowledgeChunk> chunks, CancellationToken cancellationToken)
+    public Task UpsertAsync(IReadOnlyList<KnowledgeChunk> chunks, IDbSession? session, CancellationToken cancellationToken)
     {
         if (chunks.Count == 0)
         {
@@ -63,12 +64,19 @@ internal sealed class KnowledgeChunkRepository(MongoContext context) : IKnowledg
         var writes = chunks
             .Select(chunk => new ReplaceOneModel<KnowledgeChunk>(Builders<KnowledgeChunk>.Filter.Eq(x => x.Id, chunk.Id), chunk) { IsUpsert = true })
             .ToList();
-        return context.KnowledgeChunks.BulkWriteAsync(writes, cancellationToken: cancellationToken);
+        return session.Handle() is { } handle
+            ? context.KnowledgeChunks.BulkWriteAsync(handle, writes, cancellationToken: cancellationToken)
+            : context.KnowledgeChunks.BulkWriteAsync(writes, cancellationToken: cancellationToken);
     }
 
-    public Task DeleteFromIndexAsync(string source, string sourceId, int fromChunkIndex, CancellationToken cancellationToken) =>
-        context.KnowledgeChunks.DeleteManyAsync(
-            x => x.Source == source && x.SourceId == sourceId && x.ChunkIndex >= fromChunkIndex, cancellationToken);
+    public Task DeleteFromIndexAsync(string source, string sourceId, int fromChunkIndex, IDbSession? session, CancellationToken cancellationToken)
+    {
+        var filter = Builders<KnowledgeChunk>.Filter.Where(
+            x => x.Source == source && x.SourceId == sourceId && x.ChunkIndex >= fromChunkIndex);
+        return session.Handle() is { } handle
+            ? context.KnowledgeChunks.DeleteManyAsync(handle, filter, cancellationToken: cancellationToken)
+            : context.KnowledgeChunks.DeleteManyAsync(filter, cancellationToken);
+    }
 
     public Task DeleteDocumentsAsync(string source, IReadOnlyCollection<string> sourceIds, CancellationToken cancellationToken) =>
         context.KnowledgeChunks.DeleteManyAsync(x => x.Source == source && sourceIds.Contains(x.SourceId), cancellationToken);

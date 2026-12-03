@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Repositories;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.Core.Knowledge;
 
@@ -15,6 +16,7 @@ public sealed record KnowledgeUploadResult(IReadOnlyList<KnowledgeDocument> Docu
 /// <summary>Markdown files uploaded through the API or admin UI. Every change queues a knowledge sync.</summary>
 public sealed class KnowledgeDocumentService(
     IKnowledgeDocumentRepository documents,
+    IUnitOfWork unitOfWork,
     KnowledgeSyncTrigger trigger,
     IEmbeddingClient embedder,
     TimeProvider clock,
@@ -24,7 +26,7 @@ public sealed class KnowledgeDocumentService(
 
     public Task<KnowledgeDocument?> GetAsync(string id, CancellationToken cancellationToken) => documents.GetAsync(id, cancellationToken);
 
-    /// <summary>Stores all files, or none when any of them is invalid. A file with an existing name replaces it.</summary>
+    /// <summary>Stores all files, or none when any of them is invalid or a write fails. A file with an existing name replaces it.</summary>
     public async Task<KnowledgeUploadResult> UploadAsync(IReadOnlyList<KnowledgeUpload> uploads, CancellationToken cancellationToken)
     {
         if (KnowledgeUploadRules.Validate(uploads) is { } error)
@@ -33,15 +35,19 @@ public sealed class KnowledgeDocumentService(
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var stored = new List<KnowledgeDocument>();
-        foreach (var upload in uploads)
+        var stored = await unitOfWork.InTransactionAsync(async (session, ct) =>
         {
-            var fileName = KnowledgeUploadRules.NormalizeFileName(upload.FileName);
-            var content = KnowledgeUploadRules.Decode(upload.Content);
-            var title = MarkdownSectionParser.Parse(content).Title ?? Path.GetFileNameWithoutExtension(fileName);
-            var hash = Convert.ToHexStringLower(SHA256.HashData(upload.Content))[..16];
-            stored.Add(await documents.UpsertAsync(fileName, title, content, upload.Content.Length, hash, now, cancellationToken));
-        }
+            var written = new List<KnowledgeDocument>();
+            foreach (var upload in uploads)
+            {
+                var fileName = KnowledgeUploadRules.NormalizeFileName(upload.FileName);
+                var content = KnowledgeUploadRules.Decode(upload.Content);
+                var title = MarkdownSectionParser.Parse(content).Title ?? Path.GetFileNameWithoutExtension(fileName);
+                var hash = Convert.ToHexStringLower(SHA256.HashData(upload.Content))[..16];
+                written.Add(await documents.UpsertAsync(fileName, title, content, upload.Content.Length, hash, now, session, ct));
+            }
+            return written;
+        }, cancellationToken);
 
         logger.LogInformation("Uploaded {Count} knowledge documents: {FileNames}", stored.Count, string.Join(", ", stored.Select(d => d.FileName)));
         await QueueSyncAsync(cancellationToken);

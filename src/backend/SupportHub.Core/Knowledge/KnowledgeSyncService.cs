@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using SupportHub.Common.Enums;
 using SupportHub.DataLayer.Entities;
 using SupportHub.DataLayer.Repositories;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.Core.Knowledge;
 
@@ -14,6 +15,7 @@ public sealed record KnowledgeSyncPayload(bool Full);
 /// </summary>
 public sealed class KnowledgeSyncService(
     IKnowledgeChunkRepository chunks,
+    IUnitOfWork unitOfWork,
     ISyncStateRepository syncStates,
     IEnumerable<IKnowledgeSource> sources,
     IEmbeddingClient embedder,
@@ -112,9 +114,14 @@ public sealed class KnowledgeSyncService(
             UpdatedAt = now
         }).ToList();
 
-        // Upsert by deterministic id first, then trim leftovers, so the document is never missing from search.
-        await chunks.UpsertAsync(entities, ct);
-        await chunks.DeleteFromIndexAsync(source.Name, document.Id, textChunks.Count, ct);
+        // Upsert by deterministic id, then trim leftovers, so the document is never missing from search. One transaction:
+        // chunk 0 carries the version the next sync compares (KNW-010), so it must never get ahead of the other chunks.
+        await unitOfWork.InTransactionAsync(async (session, txCt) =>
+        {
+            await chunks.UpsertAsync(entities, session, txCt);
+            await chunks.DeleteFromIndexAsync(source.Name, document.Id, textChunks.Count, session, txCt);
+            return true;
+        }, ct);
 
         return textChunks.Count;
     }

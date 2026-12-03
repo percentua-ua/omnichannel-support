@@ -1,4 +1,5 @@
 using SupportHub.DataLayer.Entities;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.DataLayer.Repositories;
 
@@ -13,7 +14,7 @@ public interface IKnowledgeDocumentRepository
     /// <summary>Stores the document, replacing the one with the same <see cref="KnowledgeDocument.FileName"/>.</summary>
     /// <returns>The stored document, with its id.</returns>
     Task<KnowledgeDocument> UpsertAsync(
-        string fileName, string title, string content, int sizeBytes, string contentHash, DateTime now, CancellationToken cancellationToken);
+        string fileName, string title, string content, int sizeBytes, string contentHash, DateTime now, IDbSession? session, CancellationToken cancellationToken);
 
     /// <returns>False when the document does not exist.</returns>
     Task<bool> DeleteAsync(string id, CancellationToken cancellationToken);
