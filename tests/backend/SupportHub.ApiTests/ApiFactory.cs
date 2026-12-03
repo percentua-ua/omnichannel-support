@@ -9,7 +9,7 @@ namespace SupportHub.ApiTests;
 /// <summary>
 /// The API without background workers. MongoDB is never contacted, so only endpoints that answer before touching
 /// the database (routing, validation, auth checks) are tested here; everything else belongs in integration tests.
-/// The tenants are <c>perfume</c> and <c>bags</c> from appsettings.json, with their files found in the repository.
+/// The tenants are <c>perfume</c> and <c>bags</c> from appsettings.yaml, with their files found in the repository.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {

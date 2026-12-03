@@ -171,7 +171,7 @@ invalid YAML; then the sample `samples/bags-shop/prompts.yaml`.
 
 
 ### TC-TEN-020 — Invalid icon file or long description stops startup
-- **Refs:** TEN-011
+- **Refs:** TEN-014
 - **Level:** unit · **Type:** security · **Priority:** high
 - **Automation:** automated — `TenantSettingsTests.An_invalid_icon_file_or_a_long_description_stops_startup`
 
@@ -238,3 +238,16 @@ resolve `bags`'s and `perfume`'s Meta options.
 
 **Steps:** Telegram configured for both tenants with invented tokens `111111:…` and `222222:…`; get a bot client inside each tenant.
 **Expected:** Inside `perfume` the bot id is 111111, inside `bags` 222222.
+
+### TC-TEN-028 — Settings come from YAML files in the documented order
+- **Refs:** TEN-014
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `YamlConfigurationTests.Yaml_files_replace_json_and_keep_the_override_order`
+
+**Steps:** In an empty content root, write `appsettings.yaml`, `appsettings.Staging.yaml` and an `appsettings.json`
+(invented keys); build the host for `Staging` with a command-line override; separately parse nested maps, sequences,
+quoted empty strings and plain nulls, and files with a repeated key (also differing only in case), a sequence root or
+broken syntax.
+**Expected:** The environment file overrides the base file and the command line overrides both; keys from
+`appsettings.json` are absent; values flatten to the same keys as JSON settings; each invalid file fails to load and
+the error names the file.

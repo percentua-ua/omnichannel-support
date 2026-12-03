@@ -262,7 +262,7 @@ Indexes, TTLs and search indexes are created at startup by `MongoIndexInitialize
 
 Outside Docker: the **Anthropic API** (drafts, query rewrite, image descriptions), **Voyage** (embeddings and reranking; or **Ollama** on the host for embeddings), **Confluence Cloud** when configured, and a **Cloudflare tunnel** so Meta, Telegram and Viber can reach a local API. See [observability-guide.md](observability-guide.md), [rag-and-reranking.md](rag-and-reranking.md) and [llm-usage.md](llm-usage.md) for details.
 
-**Configuration and secrets.** Settings are in `appsettings.json`; secrets never are. An API started with `dotnet run` reads .NET user secrets (`Section:Key`); containers read `.env` (`Section__Key`, template `.env.example`). Tenant settings are per tenant (`Tenants__<id>__Anthropic__ApiKey`, `…__Voyage__ApiKey`, `…__Meta__AppSecret`, channel tokens, Confluence credentials); the `ALERT_*` mail settings are global.
+**Configuration and secrets.** Settings are in `appsettings.yaml`; secrets never are. An API started with `dotnet run` reads .NET user secrets (`Section:Key`); containers read `.env` (`Section__Key`, template `.env.example`). Tenant settings are per tenant (`Tenants__<id>__Anthropic__ApiKey`, `…__Voyage__ApiKey`, `…__Meta__AppSecret`, channel tokens, Confluence credentials); the `ALERT_*` mail settings are global.
 
 **Running.** `docker compose up -d --build` for everything, `./scripts/dev/start-local.ps1` for the local stack with tunnel and webhooks, or `dotnet run --project src/backend/SupportHub.Api` with only the data containers up. Tests: `dotnet test --solution SupportHub.slnx` and `npm test` in `src/frontend`. There is no production deployment yet.
 

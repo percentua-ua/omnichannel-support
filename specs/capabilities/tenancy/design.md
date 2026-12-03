@@ -27,7 +27,7 @@ default tenant and no fallback (TEN-022): forgetting to enter a tenant fails lou
 Every tenant sets all of its own data under `Tenants:<id>`: `Name`, `Description`, `IconFile`, `Mongo:Database`,
 `Anthropic`, `Voyage`, `Embeddings`, `Ollama`, `Meta`, the channels, the knowledge source, `Inbox`, `Images` and
 `Assistant:PromptsFile`. Nothing is merged with top-level keys; non-secret common values (models, prices) are repeated
-per tenant in `appsettings.json`. Only the app's infrastructure is global: `Serilog`, `Tracing`,
+per tenant in `appsettings.yaml`. Only the app's infrastructure is global: `Serilog`, `Tracing`,
 `Mongo:ConnectionString`, `Simulator`, `AllowedHosts`.
 
 - `TenantSettings.Load(IConfiguration, contentRoot)` (Core, created in `Program.cs` before the container is built,
@@ -168,7 +168,7 @@ the minimal-API endpoint files.
   separate host per tenant: still one plain `BackgroundService` per worker, and a long job of one tenant can't delay
   another tenant's work. The cost is one concurrent loop per tenant and worker, which is fine for a handful of tenants.
 - **Every tenant has all of its settings**, no shared section and no merging: one place to look per tenant, at the cost
-  of repeating common values in `appsettings.json`.
+  of repeating common values in `appsettings.yaml`.
 - **Catalog in Mongo, membership in configuration**: names and icons can be edited without a deploy, while the set of
   tenants (and their secrets and databases) stays reviewed configuration.
 - **Tenant from the path only**, resolved before authorization, so a future `TenantAccess` policy attaches to the

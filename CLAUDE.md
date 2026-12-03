@@ -72,7 +72,7 @@ Run the narrowest test that proves the change first, then the affected project, 
 - Never commit, push, or open a PR unless asked. Never commit on `master`; use a feature branch.
 - Never force-push, rewrite published history, or skip hooks.
 - Commit messages: imperative summary line (≤72 chars), body explaining why when it isn't obvious.
-- Never stage `.env`, `.env.*` (except `.env.example`), `.local/`, `appsettings.*.local.json` or key files.
+- Never stage `.env`, `.env.*` (except `.env.example`), `.local/`, `appsettings.*.local.{json,yaml}` or key files.
 
 ## Secrets and customer data
 

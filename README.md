@@ -420,7 +420,7 @@ Infrastructure only (host-run API/UI):
 docker compose up -d mongodb elasticsearch tempo grafana
 ```
 
-When the API runs on the host, `appsettings.Development.json` points Serilog at `http://localhost:9200` and tracing at
+When the API runs on the host, `appsettings.Development.yaml` points Serilog at `http://localhost:9200` and tracing at
 `http://localhost:4317`. Without them running the API still works and logs to the console.
 
 ## Observability (logs, traces, dashboards, alerts)
@@ -442,7 +442,7 @@ SupportHub.Api ─────────────────────�
                                                                         log line ⇄ trace links both ways
 ```
 
-Only standard packages, configured in `appsettings*.json`; there is no custom export code:
+Only standard packages, configured in `appsettings*.yaml`; there is no custom export code:
 
 | What | Package | Settings section | Stored in |
 | --- | --- | --- | --- |
@@ -490,7 +490,7 @@ processor in `docker/tempo/tempo.yaml`, no Prometheus). The *Performance* dashbo
 
 **Claude token usage and cost.** Every Claude call logs `Claude {AiOperation} call to {Model} used … tokens (estimated
 {EstimatedCostUsd} USD)` (`AiOperation` = `query_rewrite` or `draft`) and its span carries the same numbers
-(`gen_ai.usage.*`, `supporthub.ai.estimated_cost_usd`). The cost comes from `Anthropic:Prices` in `appsettings.json`
+(`gen_ai.usage.*`, `supporthub.ai.estimated_cost_usd`). The cost comes from `Anthropic:Prices` in `appsettings.yaml`
 (USD per 1M tokens per model), so a price change is a config change. Measured on the sample shop: about 3.3K input and
 300 output tokens per draft, roughly 1.2 cents; input is most of the bill, the query rewrite about 1%. `drafts.usage`
 in MongoDB holds the draft call's usage only.
@@ -581,7 +581,7 @@ curl http://localhost:11434/api/embed -d "{\"model\":\"bge-m3\",\"input\":\"test
 
 ## Configuration
 
-All settings live in `appsettings.json` (defaults) and `appsettings.Development.json`; secrets come from user
+All settings live in `appsettings.yaml` (defaults) and `appsettings.Development.yaml`; secrets come from user
 secrets or environment variables. Every section below except `Mongo:ConnectionString`, `Simulator` and `Serilog` is set
 **per tenant**, under `Tenants:<id>:` (`Tenants__bags__Telegram__BotToken=…`), together with the tenant's `Name`,
 `Description`, `IconFile`, `Mongo:Database` and `Assistant:PromptsFile`; see [docs/multi-tenancy.md](docs/multi-tenancy.md).

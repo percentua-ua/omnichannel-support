@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SupportHub.Api.Observability;
 using SupportHub.Common.Tenancy;
 using SupportHub.Core.Tenancy;
 
@@ -14,22 +15,29 @@ internal static class TenantResolution
     public const string RouteValue = "tenantId";
 
     /// <summary>After <c>UseRouting</c>, so the route values are known.</summary>
-    public static IApplicationBuilder UseTenantResolution(this IApplicationBuilder app) =>
-        app.Use(async (http, next) =>
+    public static IApplicationBuilder UseTenantResolution(this IApplicationBuilder app)
+    {
+        // Both are singletons: resolve them once, not per request.
+        var tenants = app.ApplicationServices.GetRequiredService<TenantSettings>();
+        var tenantContext = app.ApplicationServices.GetRequiredService<ITenantContext>();
+
+        return app.Use(async (http, next) =>
         {
             if (http.GetRouteValue(RouteValue) is not string id)
             {
                 await next(http);
                 return;
             }
-            if (http.RequestServices.GetRequiredService<TenantSettings>().Find(id) is not { } tenant)
+            if (tenants.Find(id) is not { } tenant)
             {
                 await Results.Problem($"Unknown tenant '{id}'.", statusCode: StatusCodes.Status404NotFound).ExecuteAsync(http);
                 return;
             }
 
-            using var entered = http.RequestServices.GetRequiredService<ITenantContext>().Enter(tenant);
-            Activity.Current?.SetTag("supporthub.tenant", tenant.Id);
+            using var entered = tenantContext.Enter(tenant);
+            // The request span started before the tenant was known, so TenantSpanProcessor could not tag it.
+            Activity.Current?.SetTag(TenantSpanProcessor.TenantTag, tenant.Id);
             await next(http);
         });
+    }
 }

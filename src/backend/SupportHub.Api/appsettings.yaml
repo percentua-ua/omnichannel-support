@@ -1,0 +1,142 @@
+# Defaults for every environment; appsettings.{Environment}.yaml, user secrets (`Section:Key`), environment
+# variables (`Section__Key`, .env in Docker) and the command line override them. Secrets never go here.
+
+Serilog:
+  Using: [Serilog.Sinks.Console, Elastic.Serilog.Sinks]
+  MinimumLevel:
+    Default: Information
+    Override:
+      Microsoft.AspNetCore: Warning
+      System.Net.Http.HttpClient: Warning
+      Polly: Warning
+  Enrich: [FromLogContext]
+  WriteTo:
+    Console:
+      Name: Console
+
+Tracing:
+  OtlpEndpoint: ""
+  ServiceName: SupportHub
+  IgnoredHosts: ["localhost:9200", "elasticsearch:9200"]
+
+AllowedHosts: "*"
+
+Mongo:
+  ConnectionString: ""
+
+Simulator:
+  Enabled: false
+
+# Every tenant sets all of its own settings (TEN-009); there is no fallback to top-level keys.
+Tenants:
+  perfume:
+    Name: Aroma Lane
+    Description: Online perfume shop
+    IconFile: samples/perfume-shop/icon.svg
+    Mongo:
+      Database: supporthub_perfume
+    Assistant:
+      PromptsFile: samples/perfume-shop/prompts.yaml
+    Inbox:
+      DraftDebounce: "00:00:05"
+    Images:
+      Enabled: true
+      MaxPerMessage: 3
+      MaxDownloadBytes: 20971520
+      MaxLongEdge: 1568
+      DraftWait: "00:00:30"
+      StoreForOperators: true
+      RetentionDays: 7
+    Anthropic:
+      ApiKey: ""
+      Model: claude-sonnet-5-5
+      FastModel: claude-haiku-5-5
+      FastModelEffort: low
+      MaxTokens: 8000
+      # USD per million tokens, for the cost estimate.
+      Prices:
+        claude-sonnet-5-5: { Input: 2.00, Output: 10.00, CacheRead: 0.10, CacheWrite: 2.50 }
+        claude-haiku-5-5: { Input: 0.10, Output: 0.50, CacheRead: 0.01, CacheWrite: 0.125 }
+        claude-haiku-4-5: { Input: 1.00, Output: 5.00, CacheRead: 0.10, CacheWrite: 1.25 }
+    Voyage:
+      ApiKey: ""
+      EmbeddingModel: voyage-3.5
+      Dimensions: 1024
+      RerankModel: rerank-2.5
+      MinRelevance: 0.3
+    Embeddings:
+      Provider: Voyage
+    Ollama:
+      BaseUrl: http://localhost:11434/
+      EmbeddingModel: bge-m3
+      Dimensions: 1024
+      BatchSize: 32
+    Meta:
+      AppId: ""
+      AppSecret: ""
+      VerifyToken: ""
+      GraphApiVersion: v24.0
+    Instagram:
+      AccessToken: ""
+      AccountId: ""
+      GraphHost: graph.facebook.com
+    MarkdownKnowledge:
+      Path: samples/perfume-shop/knowledge
+      BaseUrl: ""
+
+  bags:
+    Name: Mira Bags
+    Description: "Online bag shop: bags for women, men and kids"
+    IconFile: samples/bags-shop/icon.svg
+    Mongo:
+      Database: supporthub_bags
+    Assistant:
+      PromptsFile: samples/bags-shop/prompts.yaml
+    Inbox:
+      DraftDebounce: "00:00:05"
+    Images:
+      Enabled: true
+      MaxPerMessage: 3
+      MaxDownloadBytes: 20971520
+      MaxLongEdge: 1568
+      DraftWait: "00:00:30"
+      StoreForOperators: true
+      RetentionDays: 7
+    Anthropic:
+      ApiKey: ""
+      Model: claude-sonnet-5-5
+      FastModel: claude-haiku-5-5
+      FastModelEffort: low
+      MaxTokens: 8000
+      # USD per million tokens, for the cost estimate.
+      Prices:
+        claude-sonnet-5-5: { Input: 2.00, Output: 10.00, CacheRead: 0.10, CacheWrite: 2.50 }
+        claude-haiku-5-5: { Input: 0.10, Output: 0.50, CacheRead: 0.01, CacheWrite: 0.125 }
+        claude-haiku-4-5: { Input: 1.00, Output: 5.00, CacheRead: 0.10, CacheWrite: 1.25 }
+    Voyage:
+      ApiKey: ""
+      EmbeddingModel: voyage-3.5
+      Dimensions: 1024
+      RerankModel: rerank-2.5
+      MinRelevance: 0.3
+    Embeddings:
+      Provider: Voyage
+    Ollama:
+      BaseUrl: http://localhost:11434/
+      EmbeddingModel: bge-m3
+      Dimensions: 1024
+      BatchSize: 32
+    Meta:
+      AppId: ""
+      AppSecret: ""
+      VerifyToken: ""
+      GraphApiVersion: v24.0
+    Telegram:
+      BotToken: ""
+      WebhookUrl: ""
+      WebhookSecret: ""
+    Confluence:
+      BaseUrl: https://api.atlassian.com/ex/confluence/6adc5a2a-4c5a-4904-8e56-2c5c5d0908e9/
+      Email: ""
+      ApiToken: ""
+      SpaceKeys: [BAGS]

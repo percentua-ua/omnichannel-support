@@ -40,6 +40,7 @@ The tenant catalog (display name, description, icon) and the tenant list API are
 - **TEN-008** When configuration validation fails, the system shall report every problem found in one startup error, without secret values.
 - **TEN-009** Each tenant shall read all of its settings only from `Tenants:<id>:` (`Anthropic`, `Voyage`, `Embeddings`, `Ollama`, `Meta`, the channels, the knowledge sources, `Inbox`, `Images`, `Assistant`), with no fallback to top-level keys; only `Serilog`, `Tracing`, `Mongo:ConnectionString`, `Simulator` and `AllowedHosts` are global. If a configured channel or provider section of a tenant is incomplete (for example `Telegram:BotToken` without `Telegram:WebhookSecret`, or Instagram or WhatsApp configured without `Meta:AppSecret` and `Meta:VerifyToken`), the system shall refuse to start, naming the tenant and the section but not the values.
 - **TEN-010** If a tenant's optional `Assistant:PromptsFile` is set and the file (absolute, or relative to the content root) doesn't exist, is larger than 32 KB, isn't a YAML map of strings, has a key that isn't a default prompt key or an empty value, the system shall refuse to start, naming the path and the problem ([AST-040](../assistant-rules/spec.md)).
+- **TEN-014** The system shall read its settings files from `appsettings.yaml` and then `appsettings.{Environment}.yaml` in the content root, each optional and each overriding the one before; user secrets, environment variables and command-line arguments shall override both. `appsettings*.json` files shall not be read. If a settings file is not valid YAML, its root is not a map, or it sets the same key twice (keys are case-insensitive), the system shall refuse to start, naming the file.
 
 ### Resolution
 
@@ -136,6 +137,7 @@ The tenant catalog (display name, description, icon) and the tenant list API are
 | TEN-001..006, TEN-008 | `Core/Tenancy/TenantSettings.cs` | `TenantSettingsTests` |
 | TEN-009 | `Core/Tenancy/TenantOptions.cs`, `Core/DependencyInjection.cs`, `Integrations/DependencyInjection.cs` | `TenantOptionsTests` |
 | TEN-010 | `Core/Ai/PromptCatalog.cs` | `PromptCatalogTests` |
+| TEN-014 | `Core/Configuration/YamlConfiguration.cs`, `Api/Program.cs` | `YamlConfigurationTests` |
 | TEN-020..022 | `Api/TenantResolution.cs`, `Common/Tenancy/TenantContext.cs`, `Api/Controllers/*` | `TenantRoutingTests`, `TenantContextTests`, `TenancyTests.Database_access_without_a_tenant_throws` |
 | TEN-030..033 | `DataLayer/Mongo/MongoContext.cs`, `Core/Tenancy/TenantStartup.cs` | `TenancyTests` |
 | TEN-040, TEN-041 | `Core/Tenancy/TenantOptions.cs`, `Integrations/DependencyInjection.cs`, `Api/Controllers/WebhooksController.cs` | `TenantOptionsTests`, `TenantChannelTests` |

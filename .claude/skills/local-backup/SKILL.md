@@ -11,7 +11,7 @@ From the repo root, in PowerShell. Needs the `mongodb` container running. Refere
 
 Before running a backup, ask the user: **all databases** (whole instance: every tenant, `supporthub_system`,
 `admin`) or **only specific tenant(s)**? List the tenants so they can pick. Each tenant's database is
-`Tenants:<id>:Mongo:Database` in `src/backend/SupportHub.Api/appsettings.json` (`.env` may add more as
+`Tenants:<id>:Mongo:Database` in `src/backend/SupportHub.Api/appsettings.yaml` (`.env` may add more as
 `Tenants__<id>__…`). At the time of writing:
 
 | Tenant id | Shop | Database |

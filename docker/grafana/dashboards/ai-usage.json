@@ -48,7 +48,7 @@
     {
       "type": "timeseries",
       "title": "Estimated cost (USD) by model",
-      "description": "From the EstimatedCostUsd each Claude call logs, using Anthropic:Prices in appsettings.json.",
+      "description": "From the EstimatedCostUsd each Claude call logs, using Anthropic:Prices in appsettings.yaml.",
       "datasource": {
         "type": "elasticsearch",
         "uid": "es-logs"

@@ -22,7 +22,7 @@
     <None Include="$(Root)samples\**\*" LinkBase="samples" />
     <None Include="$(Root)scripts\**\*" LinkBase="scripts" />
     <None Include="$(Root)docker\**\*" LinkBase="docker" />
-    <None Include="$(Root)src\backend\SupportHub.Api\appsettings*.json" LinkBase="config" />
+    <None Include="$(Root)src\backend\SupportHub.Api\appsettings*.yaml" LinkBase="config" />
     <None Include="$(Root)src\frontend\**\*" Exclude="$(ItemExcludes)" LinkBase="frontend" />
     <None Include="$(Root)tests\frontend\**\*" Exclude="$(ItemExcludes)" LinkBase="tests-frontend" />
   </ItemGroup>

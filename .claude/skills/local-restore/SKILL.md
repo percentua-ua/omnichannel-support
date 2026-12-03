@@ -21,7 +21,7 @@ cover others or a later restore.
 ## Tenants
 
 Each tenant has its own database, set in `Tenants:<id>:Mongo:Database` in
-`src/backend/SupportHub.Api/appsettings.json`. Read that section for the current list (`.env` can add or override
+`src/backend/SupportHub.Api/appsettings.yaml`. Read that section for the current list (`.env` can add or override
 tenants as `Tenants__<id>__…`; ask the user if unsure). At the time of writing:
 
 | Tenant id | Shop | Database |

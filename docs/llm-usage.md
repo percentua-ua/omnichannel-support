@@ -124,8 +124,8 @@ Switching a model is a settings change, not a code change: set the model name an
 | Setting | Default | Where to set it |
 | --- | --- | --- |
 | `Anthropic:ApiKey` | empty | User secrets locally; `Anthropic__ApiKey` in `.env` for Docker |
-| `Anthropic:Model` | `claude-sonnet-5-5` | `appsettings.json` or env `Anthropic__Model` |
-| `Anthropic:FastModel` | `claude-haiku-5-5` | `appsettings.json` or env `Anthropic__FastModel` |
+| `Anthropic:Model` | `claude-sonnet-5-5` | `appsettings.yaml` or env `Anthropic__Model` |
+| `Anthropic:FastModel` | `claude-haiku-5-5` | `appsettings.yaml` or env `Anthropic__FastModel` |
 | `Anthropic:FastModelEffort` | `low` | `output_config.effort` for the rewrite; set it empty for `claude-haiku-4-5`, which rejects effort |
 | `Anthropic:VisionModel`, `Anthropic:VisionModelEffort` | empty: `FastModel` and `FastModelEffort` | Image descriptions, only when `Images:Enabled` is true |
 | `Anthropic:MaxTokens` | 8000 | Draft output limit; a cut-off draft fails with a hint to raise it |
@@ -135,7 +135,7 @@ To change a model:
 
 1. Set `Anthropic:Model` (or `FastModel`) to the new model id.
 2. Add `Anthropic:Prices:<new model id>` with its list prices; without it the cost shows as 0.
-3. Restart the API. In Docker, `appsettings.json` is baked into the image, so rebuild it: `docker compose up -d --build api`.
+3. Restart the API. In Docker, `appsettings.yaml` is baked into the image, so rebuild it: `docker compose up -d --build api`.
 4. Compare a few drafts and the AI usage dashboard before and after; the dashboards split everything by model, so both show side by side.
 
 The history limit (20 messages), source count (5) and rewrite output limit (1,024 tokens, thinking included) are constants in `DraftService`, not settings.

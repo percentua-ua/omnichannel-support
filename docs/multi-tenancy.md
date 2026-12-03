@@ -72,28 +72,24 @@ One middleware after routing (`Api/TenantResolution.cs`) looks up `{tenantId}` f
 
 Tenants are defined in configuration and validated at startup; adding a tenant is a config change plus a restart.
 
-```jsonc
-{
-  "Tenants": {
-    "perfume": {
-      "Name": "Aroma Lane",
-      "Description": "Online perfume shop",
-      "IconFile": "samples/perfume-shop/icon.svg",
-      "Mongo": { "Database": "supporthub_perfume" },
-      "Assistant": { "PromptsFile": "samples/perfume-shop/prompts.yaml" },
-      "Anthropic": { "Model": "claude-sonnet-5-5", "…": "…" },
-      "MarkdownKnowledge": { "Path": "samples/perfume-shop/knowledge" },
-      "Instagram": { "AccountId": "…" }
-    },
-    "bags": {
-      "Name": "Mira Bags",
-      "Mongo": { "Database": "supporthub_bags" },
-      "Assistant": { "PromptsFile": "samples/bags-shop/prompts.yaml" },
-      "Confluence": { "BaseUrl": "https://api.atlassian.com/ex/confluence/<cloudId>/", "SpaceKeys": [ "BAGS" ] },
-      "Telegram": { "WebhookUrl": "https://…/webhooks/bags/telegram" }
-    }
-  }
-}
+```yaml
+# src/backend/SupportHub.Api/appsettings.yaml
+Tenants:
+  perfume:
+    Name: Aroma Lane
+    Description: Online perfume shop
+    IconFile: samples/perfume-shop/icon.svg
+    Mongo: { Database: supporthub_perfume }
+    Assistant: { PromptsFile: samples/perfume-shop/prompts.yaml }
+    Anthropic: { Model: claude-sonnet-5-5, "…": "…" }
+    MarkdownKnowledge: { Path: samples/perfume-shop/knowledge }
+    Instagram: { AccountId: "…" }
+  bags:
+    Name: Mira Bags
+    Mongo: { Database: supporthub_bags }
+    Assistant: { PromptsFile: samples/bags-shop/prompts.yaml }
+    Confluence: { BaseUrl: "https://api.atlassian.com/ex/confluence/<cloudId>/", SpaceKeys: [BAGS] }
+    Telegram: { WebhookUrl: "https://…/webhooks/bags/telegram" }
 ```
 
 Abridged; secrets come from the environment (`Tenants__bags__Telegram__BotToken`) or user secrets.

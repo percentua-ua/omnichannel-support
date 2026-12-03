@@ -9,6 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Settings are YAML (TEN-014); the Web SDK copies only *.json content by default. -->
+    <Content Include="appsettings*.yaml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="SupportHub.ApiTests" />
   </ItemGroup>
 

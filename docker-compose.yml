@@ -94,7 +94,7 @@ services:
       # Logs: Serilog writes them to Elasticsearch; traces: OpenTelemetry sends them to Tempo over OTLP.
       Serilog__WriteTo__Elasticsearch__Args__nodes__0: http://elasticsearch:9200
       Tracing__OtlpEndpoint: http://tempo:4317
-      # Every tenant has all of its own settings (Tenants:<id>:…, see appsettings.json); the files come from the mounts below.
+      # Every tenant has all of its own settings (Tenants:<id>:…, see appsettings.yaml); the files come from the mounts below.
       Tenants__perfume__IconFile: /tenants/perfume/icon.svg
       Tenants__perfume__Assistant__PromptsFile: /tenants/perfume/prompts.yaml
       Tenants__perfume__MarkdownKnowledge__Path: /tenants/perfume/knowledge

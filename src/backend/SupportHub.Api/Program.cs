@@ -9,11 +9,12 @@ using SupportHub.Api.Mapping;
 using SupportHub.Api.Observability;
 using SupportHub.Api.Realtime;
 using SupportHub.Core;
+using SupportHub.Core.Configuration;
 using SupportHub.Core.Tenancy;
 using SupportHub.DataLayer;
 using SupportHub.Integrations;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args).UseYamlAppSettings();
 
 DtoMapping.Configure();
 

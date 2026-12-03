@@ -1,0 +1,32 @@
+# `dotnet run` on the host: the Docker services are on localhost, tenant files are found from the project folder.
+
+Serilog:
+  WriteTo:
+    Elasticsearch:
+      Name: Elasticsearch
+      Args:
+        nodes: ["http://localhost:9200"]
+        dataStream: logs-supporthub-default
+        ilmPolicy: supporthub-logs
+        bootstrapMethod: Silent
+
+Tracing:
+  OtlpEndpoint: http://localhost:4317
+
+Mongo:
+  ConnectionString: "mongodb://admin:supporthub-dev@localhost:27017/?directConnection=true&authSource=admin"
+
+Simulator:
+  Enabled: true
+
+Tenants:
+  perfume:
+    IconFile: ../../../samples/perfume-shop/icon.svg
+    Assistant:
+      PromptsFile: ../../../samples/perfume-shop/prompts.yaml
+    MarkdownKnowledge:
+      Path: ../../../samples/perfume-shop/knowledge
+  bags:
+    IconFile: ../../../samples/bags-shop/icon.svg
+    Assistant:
+      PromptsFile: ../../../samples/bags-shop/prompts.yaml
