@@ -28,6 +28,21 @@ describe("draft review", () => {
     ]);
   });
 
+  it("UI-024.a shows what the knowledge base doesn't cover, also when no human is needed", async () => {
+    const pending = draft({ needsHuman: false, uncovered: "Where the leather comes from" });
+    renderWithApi(<DraftPanel conversation={conversation} />, fakeBackend({ "GET /api/t/perfume/conversations/:id/draft": () => ({ body: pending }) }));
+
+    const card = await screen.findByLabelText("AI draft");
+    expect(within(card).getByLabelText("Not in knowledge base")).toHaveTextContent("Not in knowledge base: Where the leather comes from");
+  });
+
+  it("UI-024 shows no knowledge-base gap line when nothing is uncovered", async () => {
+    renderWithApi(<DraftPanel conversation={conversation} />, fakeBackend({ "GET /api/t/perfume/conversations/:id/draft": () => ({ body: draft() }) }));
+
+    const card = await screen.findByLabelText("AI draft");
+    expect(within(card).queryByLabelText("Not in knowledge base")).toBeNull();
+  });
+
   it("UI-021.a approves with the edited text as finalText", async () => {
     const backend = fakeBackend({
       "GET /api/t/perfume/conversations/:id/draft": () => ({ body: draft() }),

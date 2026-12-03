@@ -2,7 +2,7 @@
 title: HTTP API and realtime events
 prefix: API
 status: implemented
-version: 7
+version: 8
 ---
 
 # HTTP API and realtime events
@@ -49,7 +49,7 @@ typed results, so the OpenAPI document lists every response.
 | GET | `/api/jobs?status&limit` | `Job[]` |
 | POST | `/api/jobs/{id}/retry` | 202 / 409 |
 
-`ConversationDto`: `id, contactId, channel, title, status, lastMessageAt, lastMessagePreview, unreadCount, isDrafting, lastDraftError, replyWindow { state, endsAt }` (CHN-061). `Message` has `template { name, language, parameters[] }` (null for normal messages).
+`ConversationDto`: `id, contactId, channel, title, status, lastMessageAt, lastMessagePreview, unreadCount, isDrafting, lastDraftError, replyWindow { state, endsAt }` (CHN-061). `Draft`: `id, conversationId, triggerMessageIds, text, confidence, needsHuman, reason, uncovered, language, searchQuery, citations[], status, finalText, rejectReason, reviewedAt, model, usage, createdAt` (`uncovered`: DRF-011). `Message` has `template { name, language, parameters[] }` (null for normal messages).
 
 Channel webhooks (`/webhooks/{tenantId}/telegram`, `/webhooks/{tenantId}/viber` per tenant, TEN-041; the shared Meta `/webhooks/meta/whatsapp`, `/webhooks/meta/instagram`, CHN-029) are called by the
 channels, not the admin UI; their contract is in the [channel specs](../channels/spec.md).

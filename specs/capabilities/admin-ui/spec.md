@@ -2,7 +2,7 @@
 title: Admin UI
 prefix: UI
 status: implemented
-version: 6
+version: 7
 ---
 
 # Admin UI
@@ -47,6 +47,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 - **UI-021** The draft card shall offer Approve & send (sends edited text if changed), Reject (optional reason) and Regenerate.
 - **UI-022** While a draft is being generated (`isDrafting`), the view shall show "Drafting…"; if `lastDraftError` is set, it shall show the error with a Regenerate button.
 - **UI-023** A 409 on approve/reject shall show "This draft was already handled" and refresh.
+- **UI-024** When a draft's `uncovered` is not empty, the draft card shall show it to the operator as a muted line "Not in knowledge base: …", whether or not the draft needs a human (DRF-011).
 
 ### Knowledge
 
@@ -72,6 +73,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 - **UI-020.a** Given a pending draft with 2 citations and `needsHuman: true`, then the card shows the badge, the reason and 2 links.
 - **UI-021.a** Given the operator edits the draft text and clicks Approve & send, then `POST /api/drafts/{id}/approve` is called with `finalText` = edited text.
 - **UI-023.a** Given another operator already approved the draft, when this operator clicks Approve, then the message "This draft was already handled" is shown.
+- **UI-024.a** Given a pending draft with `needsHuman: false` and `uncovered` "Where the leather comes from", then the card shows "Not in knowledge base: Where the leather comes from".
 - **UI-040.a** Given a dead job, when Retry is clicked, then it disappears from the Dead filter.
 - **UI-050.a** Given the simulator is disabled, then the form is not shown.
 
@@ -89,7 +91,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 | UI-013 | `src/frontend/src/features/inbox/ConversationView.tsx` | `ConversationView.test.tsx` |
 | UI-014 | `src/frontend/src/features/inbox/ReplyWindowNotice.tsx`, `ReplyBox.tsx`, `DraftCard.tsx` | `ReplyWindow.test.tsx` |
 | UI-015 | `src/frontend/src/features/inbox/TemplatePicker.tsx` | `ReplyWindow.test.tsx` |
-| UI-020..023 | `src/frontend/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
+| UI-020..024 | `src/frontend/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
 | UI-030..032 | `src/frontend/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
 | UI-040 | `src/frontend/src/features/jobs/JobsPage.tsx` | `JobsPage.test.tsx` |
 | UI-050 | `src/frontend/src/features/inbox/SimulatorForm.tsx` | `InboxPage.test.tsx` |

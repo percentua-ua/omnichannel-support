@@ -97,3 +97,43 @@ Integration cases here use fake Claude and Voyage HTTP handlers so they are dete
 
 **Steps:** Conversation with `lastDraftError`; POST regenerate.
 **Expected:** 202; error cleared; a new draft is generated.
+
+### TC-DRF-013 — Gaps in the sources reach the operator, not the customer
+- **Refs:** DRF-005, DRF-011
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `DraftQualityTests.Draft_keeps_the_uncovered_note_from_the_model`
+
+**Steps:** Build a draft from model output with `uncovered: " Where the leather comes from "`, then from output without the field; map the draft to `DraftDto`.
+**Expected:** `uncovered` is "Where the leather comes from" on the draft and the DTO; empty when the field is missing. The schema lists `uncovered` as a required string.
+
+### TC-DRF-014 — Confidence has fixed anchors
+- **Refs:** DRF-011
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `DraftQualityTests.Draft_prompt_defines_the_confidence_anchors`
+
+**Steps:** Load the default `draft_system` prompt.
+**Expected:** It defines confidence by the anchors 0.9–1, 0.7–0.9, 0.4–0.7 and below 0.4 (DRF-011).
+
+### TC-DRF-015 — Official NBU rates in the draft prompt
+- **Refs:** DRF-012
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `NbuExchangeRatesTests.Returns_the_configured_currencies_for_the_Kyiv_date`
+
+**Steps:** Stub the NBU API with USD, EUR and PLN rates; ask for rates at 22:30 UTC on 3 December; build a draft prompt with them.
+**Expected:** The request is for the Kyiv date 20261204; only USD and EUR come back; the prompt has an `<exchange_rates>` block with `1 USD = 41.5123 UAH (04.12.2026)`, and no block when there are no rates.
+
+### TC-DRF-016 — NBU rates are fetched once a day and an outage doesn't block drafts
+- **Refs:** DRF-012
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `NbuExchangeRatesTests.Failure_keeps_earlier_rates_and_waits_before_retrying`
+
+**Steps:** Fetch rates, move the clock within the same Kyiv day and to the next day; then make the API fail.
+**Expected:** One request per Kyiv day; on failure the earlier rates (with their date) are returned and no new request is made for 10 minutes; with no earlier rates, none are returned.
+
+### TC-DRF-017 — Budget in another currency (manual)
+- **Refs:** AST-004, DRF-012
+- **Level:** manual · **Type:** quality · **Priority:** high
+- **Automation:** manual
+
+**Steps:** Simulate a `bags` customer: "Хочу ексклюзивну сумку на подарунок чоловіку до 500$".
+**Expected:** The draft compares prices with the budget converted by the NBU rate (about 500 × rate UAH, rounded), says it is by the NBU rate, and doesn't say it has no exchange rate.

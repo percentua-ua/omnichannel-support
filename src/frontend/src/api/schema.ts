@@ -1370,6 +1370,7 @@ export interface components {
             confidence: number;
             needsHuman: boolean;
             reason: string;
+            uncovered: string;
             language: string;
             searchQuery: string;
             citations: components["schemas"]["CitationDto"][];

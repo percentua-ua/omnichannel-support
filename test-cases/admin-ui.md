@@ -54,6 +54,14 @@ delivery error; the conversation is marked read; the simulator form only shows w
 **Expected:** Badge, reason and links shown; `finalText` is the edited text (null when unchanged);
 "This draft was already handled" after a 409; "Drafting…" and draft errors with Regenerate.
 
+### TC-UI-013 — Knowledge-base gaps on the draft card
+- **Refs:** UI-024
+- **Level:** unit · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `tests/frontend/features/inbox/DraftPanel.test.tsx`
+
+**Steps:** Show a draft with `needsHuman: false` and `uncovered` "Where the leather comes from"; then a draft with empty `uncovered`.
+**Expected:** The first card shows "Not in knowledge base: Where the leather comes from"; the second shows no such line.
+
 ### TC-UI-007 — Knowledge page
 - **Refs:** UI-030, UI-031
 - **Level:** unit · **Type:** functional · **Priority:** medium

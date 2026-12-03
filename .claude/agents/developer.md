@@ -49,6 +49,10 @@ cleanly to the `code-reviewer` and `tester` agents.
 - Untrusted input (webhooks, uploads, media URLs) validated and size-limited; PII masked before logs and LLM
   prompts (AST-006); secrets only from user secrets / env, never in code, specs, samples or config (NFR-003).
 - LLM calls through `AnthropicClient` with explicit `max_tokens`; keep cached system prompts byte-stable.
+- No XML doc comments (`/// <summary>`) on properties; requirement ids and field meanings belong in the spec.
+  Comment a type or method only when its name can't say why it exists.
+- Full, descriptive names: no cryptic abbreviations such as `Tc` or `Rq` (`TestCaseId`, `Request`). Short
+  names are fine only for well-known ones (`Id`, `Url`) and lambda parameters.
 
 ## API and UI contract
 

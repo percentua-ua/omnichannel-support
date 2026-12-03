@@ -1473,6 +1473,7 @@
           "confidence",
           "needsHuman",
           "reason",
+          "uncovered",
           "language",
           "searchQuery",
           "citations",
@@ -1509,6 +1510,9 @@
             "type": "boolean"
           },
           "reason": {
+            "type": "string"
+          },
+          "uncovered": {
             "type": "string"
           },
           "language": {

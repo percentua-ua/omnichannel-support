@@ -34,9 +34,14 @@ internal static class DraftPrompts
             ["confidence"] = new JsonObject { ["type"] = "number", ["description"] = "0 to 1." },
             ["needs_human"] = new JsonObject { ["type"] = "boolean" },
             ["reason"] = new JsonObject { ["type"] = "string", ["description"] = "Why a human is needed, or a short note for the operator." },
-            ["language"] = new JsonObject { ["type"] = "string", ["description"] = "ISO 639-1 code of the reply language." }
+            ["language"] = new JsonObject { ["type"] = "string", ["description"] = "ISO 639-1 code of the reply language." },
+            ["uncovered"] = new JsonObject
+            {
+                ["type"] = "string",
+                ["description"] = "For the operator only: what the customer asked that the sources don't answer; empty if nothing."
+            }
         },
-        ["required"] = new JsonArray("answer", "source_ids", "confidence", "needs_human", "reason", "language")
+        ["required"] = new JsonArray("answer", "source_ids", "confidence", "needs_human", "reason", "language", "uncovered")
     };
 
     public static string Transcript(IEnumerable<Message> chronological)
@@ -66,7 +71,8 @@ internal static class DraftPrompts
         return $"[{attachment.Type}: {attachment.Description.ReplaceLineEndings(" ")}{text}]";
     }
 
-    public static string DraftUser(string transcript, IReadOnlyList<KnowledgeHit> hits)
+    /// <param name="rates">Official NBU rates (DRF-012); the block is left out when there are none.</param>
+    public static string DraftUser(string transcript, IReadOnlyList<KnowledgeHit> hits, IReadOnlyList<ExchangeRate> rates)
     {
         var builder = new StringBuilder("<sources>\n");
         for (var i = 0; i < hits.Count; i++)
@@ -81,7 +87,18 @@ internal static class DraftPrompts
         {
             builder.Append("(no relevant sources found)\n");
         }
-        builder.Append("</sources>\n\n<conversation>\n")
+        builder.Append("</sources>\n\n");
+        if (rates.Count > 0)
+        {
+            builder.Append("<exchange_rates source=\"National Bank of Ukraine, official\">\n");
+            foreach (var rate in rates)
+            {
+                builder.Append(CultureInfo.InvariantCulture,
+                    $"1 {rate.Currency} = {rate.UahPerUnit.ToString("0.####", CultureInfo.InvariantCulture)} UAH ({rate.Date:dd.MM.yyyy})\n");
+            }
+            builder.Append("</exchange_rates>\n\n");
+        }
+        builder.Append("<conversation>\n")
             .Append(transcript)
             .Append("\n</conversation>\n\nDraft the next support reply to the customer's latest message(s).");
         return builder.ToString();

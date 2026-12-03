@@ -55,6 +55,18 @@ public static class DependencyInjection
             .ForSingletonConsumers()
             .AddSlowApiResilienceHandler()
             .PerTenant();
+        services.AddOptions<ExchangeRateOptions>().Bind(configuration.GetSection(ExchangeRateOptions.SectionName));
+        services.AddHttpClient(nameof(NbuExchangeRates))
+            .ForSingletonConsumers()
+            .AddStandardResilienceHandler(options =>
+            {
+                // A draft waits for the rates at most once a day; never let a slow NBU API hold it for long.
+                options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(5);
+                options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(12);
+            });
+        // One instance keeps the daily cache (DRF-012).
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<NbuExchangeRates>(
+            sp, sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(NbuExchangeRates))));
         services.AddSingleton<DraftService>();
         services.AddHostedService<DraftWorker>();
 

@@ -61,6 +61,17 @@ public sealed class DtoMappingTests
     }
 
     [Fact]
+    [Trait("Req", "DRF-011")]
+    public void Draft_keeps_what_the_sources_do_not_cover()
+    {
+        var draft = new Draft { Id = "d1", ConversationId = "c1", Uncovered = "Where the leather comes from" };
+
+        var dto = draft.Adapt<DraftDto>();
+
+        Assert.Equal("Where the leather comes from", dto.Uncovered);
+    }
+
+    [Fact]
     public void Knowledge_hit_is_flattened_from_its_chunk()
     {
         var hit = new KnowledgeHit(

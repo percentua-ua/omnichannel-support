@@ -20,7 +20,7 @@ type Props = {
   canSend: boolean;
 };
 
-/** UI-020, UI-021. Mount with `key={draft.id}` so edits reset for a new draft. */
+/** UI-020, UI-021, UI-024. Mount with `key={draft.id}` so edits reset for a new draft. */
 export function DraftCard({ draft, conversationId, onHandledElsewhere, canSend }: Props) {
   const [text, setText] = useState(draft.text);
   const [rejecting, setRejecting] = useState(false);
@@ -44,6 +44,11 @@ export function DraftCard({ draft, conversationId, onHandledElsewhere, canSend }
       </CardHeader>
       <CardContent className="space-y-3">
         {draft.needsHuman && draft.reason && <p className="text-sm text-muted-foreground">{draft.reason}</p>}
+        {draft.uncovered && (
+          <p className="text-sm text-muted-foreground" aria-label="Not in knowledge base">
+            Not in knowledge base: {draft.uncovered}
+          </p>
+        )}
         <Textarea aria-label="Draft text" value={text} onChange={(e) => setText(e.target.value)} disabled={busy} className="bg-background" />
         {draft.citations.length > 0 && (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Citations">

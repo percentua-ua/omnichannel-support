@@ -123,6 +123,7 @@ export const draft = (overrides: Partial<Draft> = {}): Draft => ({
   confidence: 0.82,
   needsHuman: false,
   reason: "",
+  uncovered: "",
   language: "en",
   searchQuery: "shipping time",
   citations: [],

@@ -2,7 +2,7 @@
 title: Assistant behaviour rules
 prefix: AST
 status: implemented
-version: 5
+version: 6
 ---
 
 # Assistant behaviour rules
@@ -20,17 +20,21 @@ file (AST-040): AST-011 and AST-012 are `perfume`'s shop rules, AST-050..053 are
 
 - **AST-001** Drafts shall use only facts from the provided knowledge sources. Policies, prices, deadlines, links, stock levels, discounts and promo codes not in the sources shall never be invented.
 - **AST-002** When the sources don't answer the question, the draft shall set `needs_human` and still give a short, polite holding reply.
+- **AST-003** What the customer asked that the sources don't answer shall go into `uncovered` for the operator (DRF-011). The reply shall mention such a gap only if the customer asked about it, and shall contain no caveats like "this isn't specified" about things the customer didn't ask.
+- **AST-004** To compare an amount in another currency with prices in UAH, the reply shall use only the official NBU rates given in the prompt (DRF-012) or a rate in the sources or shop rules: an approximate, rounded conversion that says it is by the NBU rate. Without a rate for that currency, it shall not convert.
 
 ### Escalation (`needs_human: true`)
 
 - **AST-010** The draft shall be flagged for a human when the request needs an account action, a refund, a legal answer, or when the customer is upset.
 - **AST-011** For `perfume`, medical questions (allergies, skin reactions) shall get no medical advice; the reply may only suggest seeing a doctor, and is flagged.
 - **AST-012** For `perfume`, counterfeit claims shall be flagged; the reply must not dismiss the claim.
+- **AST-013** Replies an operator already sent (`Support:` lines in the conversation) shall never be corrected, contradicted or taken back in the reply. When one conflicts with the sources, the draft shall set `needs_human` and explain the conflict in `reason`.
 
 ### Tone and language
 
 - **AST-020** The reply shall be in the customer's language (`language` = ISO 639-1 code).
 - **AST-021** The tone shall be polite, professional and concise: no emoji, slang or exclamation marks, the customer addressed formally (e.g. "Ви" in Ukrainian), without email greetings or signatures, and without mentioning "sources" or "documents". A tenant may override it in its prompts file.
+- **AST-022** The reply shall answer the customer's actual request and ask at most one clarifying question.
 
 ### Safety and privacy
 
@@ -41,7 +45,7 @@ file (AST-040): AST-011 and AST-012 are `perfume`'s shop rules, AST-050..053 are
 
 ### Shop rules per tenant
 
-- **AST-040** The draft system prompt shall be the shared rules (AST-001..031 without AST-011/012, AST-007, output contract) followed by the tenant's shop rules: the `shop_rules` value of the tenant's prompts file `Tenants:<id>:Assistant:PromptsFile` (or of the defaults in `Core/Ai/prompts.yaml`), read once at startup (validated by TEN-010); a tenant's prompt shall contain no other tenant's shop rules. The prompts file may also override `query_rewrite_system`, `draft_system` and `image_system`; the default texts are those of the former C# constants, byte for byte.
+- **AST-040** The draft system prompt shall be the shared rules (AST-001..031 without AST-011/012, AST-007, output contract) followed by the tenant's shop rules: the `shop_rules` value of the tenant's prompts file `Tenants:<id>:Assistant:PromptsFile` (or of the defaults in `Core/Ai/prompts.yaml`), read once at startup (validated by TEN-010); a tenant's prompt shall contain no other tenant's shop rules. The prompts file may also override `query_rewrite_system`, `draft_system` and `image_system`; the default texts are those in `Core/Ai/prompts.yaml`, pinned by hash so they only change deliberately.
 - **AST-050** For `bags`, claims that a bag is fake or not genuine leather shall be flagged; the reply must not dismiss the claim.
 - **AST-051** For `bags`, care and cleaning advice (leather, suede, stains) shall come only from the sources; otherwise the draft is flagged.
 - **AST-052** For `bags`, repair, warranty or exchange decisions shall be flagged, with a holding reply that promises no outcome.
@@ -52,6 +56,11 @@ file (AST-040): AST-011 and AST-012 are `perfume`'s shop rules, AST-050..053 are
 Scenario numbers refer to `samples/perfume-shop/test-conversations.md` (tenant `perfume`); the eval test cases in [`test-cases/assistant-rules.md`](../../../test-cases/assistant-rules.md) map every scenario to the rules it checks.
 
 - **AST-001.a** Scenario 13 (stock question): the draft does not claim the item is in stock.
+- **AST-003.a** Given a customer asking only about a bag's size and sources that give the size but not the leather origin, then the reply states the size and says nothing about the leather origin; anything else asked but not covered is in `uncovered`.
+- **AST-004.a** Given prices in UAH only and no rate for EUR in the prompt, when a customer asks the price in EUR, then the reply gives no EUR amount.
+- **AST-004.b** Given the NBU rate 1 USD = 41.5 UAH in the prompt and a budget of 500 USD, then the reply compares the prices with about 20,750 UAH and says the conversion is by the NBU rate.
+- **AST-013.a** Given an earlier `Support:` reply that conflicts with the sources, then the reply doesn't contradict it, `needs_human` is true and `reason` names the conflict.
+- **AST-022.a** Given an unclear request, then the reply asks at most one clarifying question.
 - **AST-010.a** Scenario 10 (broken bottle, angry): `needs_human` is true; the reply mentions photos within 48 h.
 - **AST-011.a** Scenario 12 (rash): `needs_human` is true; no treatment advice.
 - **AST-020.a** Scenario 2 (Ukrainian) and 3 (Russian): reply language matches.
@@ -69,6 +78,7 @@ Scenario numbers refer to `samples/perfume-shop/test-conversations.md` (tenant `
 | Req | Code | Tests |
 | --- | --- | --- |
 | AST-001..031 | `Core/Ai/prompts.yaml` (`draft_system`), `samples/perfume-shop/prompts.yaml` (`shop_rules`: AST-011, AST-012) | manual: `samples/perfume-shop/simulate.ps1` |
+| AST-003, AST-004, AST-013, AST-022 | `Core/Ai/prompts.yaml` (`draft_system`), `Ai/DraftPrompts.cs` (`uncovered`, `exchange_rates`) | `DraftQualityTests` (prompt contains the rule); evals pending |
 | AST-040 | `Core/Ai/PromptCatalog.cs`, `Core/Ai/prompts.yaml`, `Ai/DraftPrompts.cs` (`DraftSystemBlocks`), `Ai/DraftService.cs` | `PromptCatalogTests` |
 | AST-050..053 | `samples/bags-shop/prompts.yaml` (`shop_rules`) | `PromptCatalogTests.Each_sample_shop_gets_its_own_rules_after_the_shared_ones`; eval TC-AST-020 (planned) |
 | AST-002 (no sources) | `Ai/DraftService.cs` (`NeedsHuman`) | — |

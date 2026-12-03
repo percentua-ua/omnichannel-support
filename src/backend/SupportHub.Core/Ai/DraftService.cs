@@ -26,6 +26,7 @@ public sealed class DraftService(
     IOptions<AnthropicOptions> options,
     IOptions<ImageOptions> imageOptions,
     PromptCatalog prompts,
+    NbuExchangeRates exchangeRates,
     TimeProvider clock,
     ILogger<DraftService> logger)
 {
@@ -75,16 +76,17 @@ public sealed class DraftService(
             return null;
         }
 
+        var rates = await exchangeRates.GetAsync(cancellationToken);
         var result = await claude.CompleteJsonAsync(
             "draft",
             settings.Model,
             DraftPrompts.DraftSystemBlocks(prompts),
-            DraftPrompts.DraftUser(transcript, hits),
+            DraftPrompts.DraftUser(transcript, hits, rates),
             DraftPrompts.DraftSchema,
             settings.MaxTokens,
             cancellationToken);
 
-        var draft = BuildDraft(conversationId, history, query, hits, result, settings.Model);
+        var draft = BuildDraft(conversationId, history, query, hits, result, settings.Model, clock.GetUtcNow().UtcDateTime);
         if (!await SaveAsync(draft, history[^1], draftLock, cancellationToken))
         {
             logger.LogWarning("Draft for conversation {ConversationId} discarded: another worker took over the draft lock", conversationId);
@@ -93,8 +95,10 @@ public sealed class DraftService(
         return draft;
     }
 
-    private Draft BuildDraft(
-        string conversationId, List<Message> history, string query, IReadOnlyList<KnowledgeHit> hits, StructuredResult result, string model)
+    /// <summary>The draft from the model's structured output (DRF-005..007, DRF-011); missing fields fall back to empty values.</summary>
+    internal static Draft BuildDraft(
+        string conversationId, List<Message> history, string query, IReadOnlyList<KnowledgeHit> hits, StructuredResult result, string model,
+        DateTime createdAt)
     {
         var input = result.Output;
         var citations = ReadSourceIds(input)
@@ -120,13 +124,14 @@ public sealed class DraftService(
             Confidence = Math.Clamp(ReadDouble(input, "confidence"), 0, 1),
             NeedsHuman = ReadBool(input, "needs_human") || hits.Count == 0,
             Reason = ReadString(input, "reason"),
+            Uncovered = ReadString(input, "uncovered"),
             Language = ReadString(input, "language"),
             SearchQuery = query,
             Citations = citations,
             Status = DraftStatus.Pending,
             Model = model,
             Usage = result.Usage,
-            CreatedAt = clock.GetUtcNow().UtcDateTime
+            CreatedAt = createdAt
         };
     }
 

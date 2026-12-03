@@ -10,6 +10,7 @@ public sealed record DraftDto(
     double Confidence,
     bool NeedsHuman,
     string Reason,
+    string Uncovered,
     string Language,
     string SearchQuery,
     IReadOnlyList<CitationDto> Citations,

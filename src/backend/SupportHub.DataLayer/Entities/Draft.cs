@@ -11,6 +11,7 @@ public sealed class Draft
     public double Confidence { get; set; }
     public bool NeedsHuman { get; set; }
     public string Reason { get; set; } = "";
+    public string Uncovered { get; set; } = "";
     public string Language { get; set; } = "";
     public string SearchQuery { get; set; } = "";
     public List<Citation> Citations { get; set; } = [];
