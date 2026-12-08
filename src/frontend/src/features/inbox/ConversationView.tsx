@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router";
+import { useTenant } from "@/api/ApiProvider";
 import type { ConversationStatus } from "@/api/client";
-import { useConversation, useMarkRead, useMessages, useSetStatus } from "@/api/queries";
+import { useConversation, useDeleteConversation, useMarkRead, useMessages, useSetStatus } from "@/api/queries";
+import { useIsTenantAdmin } from "@/auth/useAccess";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { conversationStatusLabels } from "@/lib/format";
@@ -12,12 +15,16 @@ import { TemplatePicker } from "./TemplatePicker";
 
 const statuses = Object.keys(conversationStatusLabels) as ConversationStatus[];
 
-/** UI-011, UI-013 */
+/** UI-011, UI-013, UI-016 */
 export function ConversationView({ conversationId }: { conversationId: string }) {
   const { data: details, isError } = useConversation(conversationId);
   const { data: messages = [] } = useMessages(conversationId);
   const setStatus = useSetStatus(conversationId);
   const markRead = useMarkRead();
+  const deleteConversation = useDeleteConversation(conversationId);
+  const isTenantAdmin = useIsTenantAdmin();
+  const tenant = useTenant();
+  const navigate = useNavigate();
   const bottom = useRef<HTMLDivElement>(null);
 
   const conversation = details?.conversation;
@@ -40,6 +47,17 @@ export function ConversationView({ conversationId }: { conversationId: string })
   if (!conversation) {
     return null;
   }
+
+  const confirmDelete = () => {
+    const title = conversation.title || details.contact?.displayName || "this customer";
+    if (
+      window.confirm(
+        `Delete the chat with ${title}? This permanently deletes the conversation, its messages, drafts and images for everyone. It cannot be undone.`,
+      )
+    ) {
+      deleteConversation.mutate(undefined, { onSuccess: () => void navigate(`/t/${tenant.id}/inbox`, { replace: true }) });
+    }
+  };
 
   return (
     <section className="flex h-full flex-col" aria-label={conversation.title}>
@@ -75,7 +93,17 @@ export function ConversationView({ conversationId }: { conversationId: string })
           ) : (
             <Badge variant="secondary">Closed</Badge>
           )}
+          {isTenantAdmin && (
+            <Button variant="destructive" size="sm" disabled={deleteConversation.isPending} onClick={confirmDelete}>
+              Delete chat
+            </Button>
+          )}
         </div>
+        {deleteConversation.isError && (
+          <p role="alert" className="w-full text-xs text-destructive">
+            The chat could not be deleted: {deleteConversation.error.message}
+          </p>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">

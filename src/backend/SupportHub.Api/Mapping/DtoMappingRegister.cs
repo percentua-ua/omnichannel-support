@@ -31,6 +31,7 @@ public sealed class DtoMappingRegister : IRegister
         config.NewConfig<Job, JobDto>();
         config.NewConfig<SyncState, SyncStateDto>();
         config.NewConfig<KnowledgeDocument, KnowledgeDocumentDto>();
+        config.NewConfig<AuthSession, SessionDto>();
         config.NewConfig<Core.Integrations.ApprovedTemplate, WhatsAppTemplateDto>();
 
         config.NewConfig<KnowledgeHit, KnowledgeHitDto>()

@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SupportHub.Auth\SupportHub.Auth.csproj" />
     <ProjectReference Include="..\SupportHub.Common\SupportHub.Common.csproj" />
     <ProjectReference Include="..\SupportHub.DataLayer\SupportHub.DataLayer.csproj" />
     <ProjectReference Include="..\SupportHub.Core\SupportHub.Core.csproj" />

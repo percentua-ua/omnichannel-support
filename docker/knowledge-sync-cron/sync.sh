@@ -5,8 +5,11 @@ set -u
 
 api="$1"
 now() { date -Iseconds; }
+# "Authorization: Bearer <token>", written root-only by entrypoint.sh from KNOWLEDGE_SYNC_TOKEN (AUTH-026). curl reads
+# it from the file, so the token is not on the command line.
+auth=@/run/knowledge-sync-header
 
-json=$(curl -sS --fail --max-time 30 "$api/api/tenants") || {
+json=$(curl -sS --fail --max-time 30 -H "$auth" "$api/api/tenants") || {
   echo "$(now) knowledge sync: could not list tenants ($api/api/tenants)" >&2
   exit 1
 }
@@ -23,7 +26,7 @@ failed=0
 for tenant in $tenants; do
   url="$api/api/t/$tenant/knowledge/sync"
   status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
-    -X POST -H 'Content-Type: application/json' -d '{"full":false}' "$url") || status="unreachable"
+    -X POST -H "$auth" -H 'Content-Type: application/json' -d '{"full":false}' "$url") || status="unreachable"
   case "$status" in
     202) echo "$(now) knowledge sync queued for $tenant" ;;
     409) echo "$(now) knowledge sync not queued for $tenant (already queued, or no knowledge source)" ;;

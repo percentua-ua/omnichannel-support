@@ -15,6 +15,7 @@ vi.mock("@/realtime/useInboxEvents", () => ({
 /** Both tenants with empty pages; `perfume` has one conversation. */
 const routes = {
   "GET /api/tenants": () => ({ body: tenants }),
+  "GET /api/tenants/:id/icon": () => ({ text: "<svg xmlns='http://www.w3.org/2000/svg'/>" }),
   "GET /api/t/:tenant/system/status": () => ({ body: systemStatus() }),
   "GET /api/t/:tenant/conversations": ({ params }: { params: Record<string, string> }) => ({
     body: params.tenant === "perfume" ? [conversation({ title: "Perfume customer" })] : [],
@@ -111,8 +112,11 @@ describe("tenants", () => {
     const { container } = renderWithApi(<App />, backend, "/");
 
     await screen.findByRole("link", { name: /Mira Bags/ });
-    const icons = Array.from(container.querySelectorAll("img")).map((img) => img.getAttribute("src"));
-    expect(icons).toEqual(["/api/tenants/perfume/icon", "/api/tenants/bags/icon"]);
+    // Fetched from iconUrl with the access token (AUTH-044) and shown as an image from an object URL.
+    const icons = Array.from(container.querySelectorAll("img"));
+    expect(icons.map((img) => img.dataset.iconUrl)).toEqual(["/api/tenants/perfume/icon", "/api/tenants/bags/icon"]);
+    await vi.waitFor(() => expect(icons.every((img) => img.getAttribute("src")?.startsWith("blob:"))).toBe(true));
+    expect(backend.calls.map((c) => c.path)).toEqual(expect.arrayContaining(["/api/tenants/perfume/icon", "/api/tenants/bags/icon"]));
     expect(container.querySelector("svg")).toBeNull();
   });
 });

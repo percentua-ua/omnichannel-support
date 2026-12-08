@@ -13,6 +13,7 @@ using SupportHub.DataLayer;
 using SupportHub.Integrations;
 using SupportHub.Integrations.Meta;
 using SupportHub.Integrations.Telegram;
+using SupportHub.Integrations.WhatsApp;
 using Telegram.Bot;
 
 namespace SupportHub.UnitTests;
@@ -71,12 +72,28 @@ public sealed class TenantOptionsTests
     [Trait("Req", "TEN-009")]
     public void An_incomplete_channel_section_fails_validation_naming_the_tenant()
     {
-        using var services = Build(new() { ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED" });
+        using var services = Build(new() { ["Tenants:bags:WhatsApp:AccessToken"] = "INVENTED-ACCESS-TOKEN" });
 
-        var error = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptionsMonitor<TelegramOptions>>().Get("bags"));
+        var error = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptionsMonitor<WhatsAppOptions>>().Get("bags"));
 
-        Assert.Contains("Tenants:bags:Telegram", error.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("123456:INVENTED", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Tenants:bags:WhatsApp", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("INVENTED-ACCESS-TOKEN", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Req", "TEN-009")]
+    [Trait("Req", "CHN-015")]
+    public void A_bot_token_alone_is_a_complete_telegram_section_and_a_left_over_webhook_secret_is_ignored()
+    {
+        using var services = Build(new()
+        {
+            ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED",
+            ["Tenants:bags:Telegram:WebhookSecret"] = "not a valid secret!"
+        });
+
+        var telegram = services.GetRequiredService<IOptionsMonitor<TelegramOptions>>().Get("bags");
+
+        Assert.Equal(64, telegram.WebhookSecret.Length);
     }
 
     [Theory]
@@ -103,9 +120,7 @@ public sealed class TenantOptionsTests
         using var services = Build(new()
         {
             ["Tenants:perfume:Telegram:BotToken"] = "111111:INVENTED",
-            ["Tenants:perfume:Telegram:WebhookSecret"] = "invented-secret-1",
-            ["Tenants:bags:Telegram:BotToken"] = "222222:INVENTED",
-            ["Tenants:bags:Telegram:WebhookSecret"] = "invented-secret-2"
+            ["Tenants:bags:Telegram:BotToken"] = "222222:INVENTED"
         });
         var bot = services.GetRequiredService<Func<ITelegramBotClient>>();
 
@@ -119,8 +134,7 @@ public sealed class TenantOptionsTests
     {
         using var services = Build(new()
         {
-            ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED",
-            ["Tenants:bags:Telegram:WebhookSecret"] = "invented-secret"
+            ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED"
         });
         var telegram = services.GetServices<IChannelAdapter>().Single(a => a.Channel == ChannelType.Telegram);
 

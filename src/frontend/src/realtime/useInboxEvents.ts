@@ -1,6 +1,7 @@
 import { HubConnectionBuilder, LogLevel, type HubConnection } from "@microsoft/signalr";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useRootApi } from "@/api/ApiProvider";
 import { tenantKeys } from "@/api/queries";
 
 export type LiveState = "connecting" | "live" | "reconnecting";
@@ -32,6 +33,7 @@ const maxRetryDelayMs = 30_000;
  */
 export function useInboxEvents(tenantId: string): LiveState {
   const queryClient = useQueryClient();
+  const api = useRootApi();
   const [state, setState] = useState<LiveState>("connecting");
 
   useEffect(() => {
@@ -39,7 +41,8 @@ export function useInboxEvents(tenantId: string): LiveState {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     const connection: HubConnection = new HubConnectionBuilder()
-      .withUrl(`/hubs/t/${tenantId}/inbox`)
+      // AUTH-044: the access token, refreshed when needed (WebSockets send it as ?access_token=).
+      .withUrl(`/hubs/t/${tenantId}/inbox`, { accessTokenFactory: () => api.auth.accessToken() })
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (ctx) => Math.min(1000 * 2 ** ctx.previousRetryCount, maxRetryDelayMs) })
       .configureLogging(LogLevel.Warning)
       .build();
@@ -85,7 +88,7 @@ export function useInboxEvents(tenantId: string): LiveState {
       clearTimeout(retryTimer);
       void connection.stop();
     };
-  }, [queryClient, tenantId]);
+  }, [api, queryClient, tenantId]);
 
   return state;
 }

@@ -37,7 +37,7 @@ per tenant in `appsettings.yaml`. Only the app's infrastructure is global: `Seri
   without values (TEN-008). Skipped for build-time OpenAPI generation (`TenantSettings.None`).
 - Each section is bound as **named options** per tenant: `services.AddTenantOptions<T>(configuration, tenants,
   section, isValid, rule)` binds `Tenants:<id>:<section>` under the name `<id>` and adds an ordinary options validator
-  with `ValidateOnStart` (for example "WebhookSecret is required when BotToken is set"; the message names the key,
+  with `ValidateOnStart` (for example "AccessToken, PhoneNumberId and BusinessAccountId are all required once one of them is set"; the message names the key,
   never a value). `IOptions<T>` is replaced by `TenantOptions<T>`, whose `Value` is
   `IOptionsMonitor<T>.Get(Current.Id)`. Consumers keep injecting `IOptions<T>` and must read `.Value` per call.
 - `TenantInfo` (record): `Id`, `Name`, `Description`, `Database`, `IconSvg?` (read once at startup), `PromptsFile?`

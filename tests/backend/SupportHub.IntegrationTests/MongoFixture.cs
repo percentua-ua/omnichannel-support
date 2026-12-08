@@ -63,6 +63,9 @@ public sealed class MongoFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>Skips the test when MongoDB is unavailable; for tests that talk to MongoDB before <see cref="CreateAppAsync"/>.</summary>
+    public void SkipWhenUnavailable() => Assert.SkipWhen(_skipReason is not null, _skipReason ?? "");
+
     /// <summary>
     /// Builds the real service graph with a fresh database per tenant and creates their indexes. Skips the test when
     /// MongoDB is unavailable. Deliberately not <c>async</c>: the calling test runs inside the first tenant from here on
@@ -76,7 +79,7 @@ public sealed class MongoFixture : IAsyncLifetime
         Action<IServiceCollection>? configureServices = null,
         IReadOnlyList<string>? tenants = null)
     {
-        Assert.SkipWhen(_skipReason is not null, _skipReason ?? "");
+        SkipWhenUnavailable();
 
         tenants ??= [Tenant];
         var settings = new Dictionary<string, string?> { ["Mongo:ConnectionString"] = _connectionString };

@@ -147,4 +147,10 @@ internal sealed class ConversationRepository(MongoContext context) : IConversati
             cancellationToken: cancellationToken);
         return result.MatchedCount == 1;
     }
+
+    public async Task<Conversation?> DeleteAsync(string id, IDbSession session, CancellationToken cancellationToken) =>
+        await context.Conversations.FindOneAndDeleteAsync<Conversation>(session.Handle(), x => x.Id == id, cancellationToken: cancellationToken);
+
+    public Task<bool> AnyForContactAsync(string contactId, IDbSession session, CancellationToken cancellationToken) =>
+        context.Conversations.Find(session.Handle(), x => x.ContactId == contactId).AnyAsync(cancellationToken);
 }

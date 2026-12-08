@@ -38,11 +38,20 @@ internal sealed class MongoInboxChangeFeed(MongoContext context, ILogger<MongoIn
             try
             {
                 var pipeline = new EmptyPipelineDefinition<ChangeStreamDocument<BsonDocument>>()
-                    .Match(new BsonDocument
+                    .Match(new BsonDocument("$or", new BsonArray
                     {
-                        ["ns.coll"] = new BsonDocument("$in", new BsonArray(WatchedCollections)),
-                        ["operationType"] = new BsonDocument("$in", new BsonArray { "insert", "update", "replace" })
-                    });
+                        new BsonDocument
+                        {
+                            ["ns.coll"] = new BsonDocument("$in", new BsonArray(WatchedCollections)),
+                            ["operationType"] = new BsonDocument("$in", new BsonArray { "insert", "update", "replace" })
+                        },
+                        // A deleted conversation (INB-030) is one event; the deletes of its messages and drafts are not sent.
+                        new BsonDocument
+                        {
+                            ["ns.coll"] = MongoContext.Collections.Conversations,
+                            ["operationType"] = "delete"
+                        }
+                    }));
                 var options = new ChangeStreamOptions
                 {
                     FullDocument = ChangeStreamFullDocumentOption.UpdateLookup,

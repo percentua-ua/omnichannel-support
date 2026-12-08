@@ -64,4 +64,9 @@ public interface IConversationRepository
 
     /// <returns>False when the conversation does not exist.</returns>
     Task<bool> MarkReadAsync(string id, CancellationToken cancellationToken);
+
+    /// <returns>The deleted conversation, or null when it does not exist.</returns>
+    Task<Conversation?> DeleteAsync(string id, IDbSession session, CancellationToken cancellationToken);
+
+    Task<bool> AnyForContactAsync(string contactId, IDbSession session, CancellationToken cancellationToken);
 }

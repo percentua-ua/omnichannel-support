@@ -119,11 +119,17 @@ services:
       Tenants__bags__Meta__AppId: ${Tenants__bags__Meta__AppId:-}
       Tenants__bags__Meta__AppSecret: ${Tenants__bags__Meta__AppSecret:-}
       Tenants__bags__Meta__VerifyToken: ${Tenants__bags__Meta__VerifyToken:-}
+      Tenants__bags__Instagram__AccessToken: ${Tenants__bags__Instagram__AccessToken:-}
+      Tenants__bags__Instagram__AccountId: ${Tenants__bags__Instagram__AccountId:-}
+      Tenants__bags__Instagram__GraphHost: ${Tenants__bags__Instagram__GraphHost:-graph.facebook.com}
       Tenants__bags__Telegram__BotToken: ${Tenants__bags__Telegram__BotToken:-}
       Tenants__bags__Telegram__WebhookUrl: ${Tenants__bags__Telegram__WebhookUrl:-}
-      Tenants__bags__Telegram__WebhookSecret: ${Tenants__bags__Telegram__WebhookSecret:-}
       Tenants__bags__Confluence__Email: ${Tenants__bags__Confluence__Email:-}
       Tenants__bags__Confluence__ApiToken: ${Tenants__bags__Confluence__ApiToken:-}
+      # Google sign-in (AUTH-002) and the token of knowledge-sync-cron (AUTH-026); users and roles are in appsettings.yaml.
+      Auth__Google__ClientId: ${Auth__Google__ClientId:-}
+      Auth__Google__ClientSecret: ${Auth__Google__ClientSecret:-}
+      Auth__ServiceToken: ${Auth__ServiceToken:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -149,6 +155,8 @@ services:
     environment:
       KNOWLEDGE_SYNC_CRON: ${KNOWLEDGE_SYNC_CRON:-0 3 * * *}
       KNOWLEDGE_SYNC_API: ${KNOWLEDGE_SYNC_API:-http://api:8080}
+      # Sent as `Authorization: Bearer` (AUTH-026); without it the API answers 401.
+      KNOWLEDGE_SYNC_TOKEN: ${Auth__ServiceToken:-}
       TZ: ${KNOWLEDGE_SYNC_TZ:-UTC}
     extra_hosts:
       - "host.docker.internal:host-gateway"

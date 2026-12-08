@@ -18,6 +18,7 @@ COPY src/backend/SupportHub.Common/ src/backend/SupportHub.Common/
 COPY src/backend/SupportHub.DataLayer/ src/backend/SupportHub.DataLayer/
 COPY src/backend/SupportHub.Core/ src/backend/SupportHub.Core/
 COPY src/backend/SupportHub.Integrations/ src/backend/SupportHub.Integrations/
+COPY src/backend/SupportHub.Auth/ src/backend/SupportHub.Auth/
 COPY src/backend/SupportHub.Api/ src/backend/SupportHub.Api/
 
 RUN dotnet publish src/backend/SupportHub.Api/SupportHub.Api.csproj \

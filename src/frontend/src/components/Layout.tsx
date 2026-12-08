@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useParams } from "react-router";
 import { TenantProvider, useTenant } from "@/api/ApiProvider";
 import { useTenants } from "@/api/queries";
-import { TenantIcon, TenantPicker } from "@/features/tenants/TenantPicker";
+import { UserMenu } from "@/auth/UserMenu";
+import { TenantIcon } from "@/features/tenants/TenantIcon";
+import { TenantPicker } from "@/features/tenants/TenantPicker";
 import { TenantSwitcher } from "@/features/tenants/TenantSwitcher";
 import { cn } from "@/lib/utils";
 import { useInboxEvents, type LiveState } from "@/realtime/useInboxEvents";
@@ -59,7 +61,7 @@ function Layout() {
   return (
     <div className="flex h-screen flex-col">
       <header className="flex h-12 shrink-0 items-center gap-6 border-b px-4">
-        <span className="flex items-center gap-2 font-semibold" title={tenant.description}>
+        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap font-semibold" title={tenant.description}>
           <TenantIcon tenant={tenant} />
           {tenant.name}
         </span>
@@ -79,6 +81,7 @@ function Layout() {
         <div className="ml-auto flex items-center gap-4">
           <TenantSwitcher />
           <LiveIndicator state={live} />
+          <UserMenu />
         </div>
       </header>
       <StatusBanner />

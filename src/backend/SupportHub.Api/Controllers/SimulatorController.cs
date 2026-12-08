@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using SupportHub.Auth;
 using SupportHub.Common.Dtos;
 using SupportHub.Core.Inbox;
 using SupportHub.Integrations.Simulator;
@@ -16,6 +18,7 @@ namespace SupportHub.Api.Controllers;
 public sealed class SimulatorController(IOptions<SimulatorOptions> options, InboxIngestService ingest, TimeProvider clock) : ControllerBase
 {
     [HttpPost("api/t/{tenantId}/simulator/messages")]
+    [Authorize(Policy = AuthPolicies.TenantAdmin)]
     public async Task<IResult> Send(SimulatedMessageRequest request, CancellationToken ct)
     {
         if (!options.Value.Enabled)

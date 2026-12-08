@@ -45,6 +45,7 @@ public sealed class JobWorkerTenantTests
         public Task MarkDeadAsync(Job job, string error, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<bool> RetryDeadAsync(string id, DateTime runAt, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<bool> HasPendingAsync(string type, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task DeleteNotRunningForConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<List<Job>> ListAsync(JobStatus? status, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 

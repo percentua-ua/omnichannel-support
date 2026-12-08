@@ -72,6 +72,7 @@ public sealed class TenancyTests(MongoFixture mongo)
     [Trait("Req", "TEN-033")]
     public async Task Every_tenant_database_gets_the_indexes_and_no_other_database_is_created()
     {
+        mongo.SkipWhenUnavailable();
         var before = await DatabaseNamesAsync();
         await using var app = await mongo.CreateAppAsync(tenants: TwoTenants);
 

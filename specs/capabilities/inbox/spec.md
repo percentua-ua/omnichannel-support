@@ -2,7 +2,7 @@
 title: Inbox and replies
 prefix: INB
 status: implemented
-version: 2
+version: 3
 ---
 
 # Inbox and replies
@@ -33,6 +33,10 @@ Store every customer message once, group messages into conversations, and let op
 - **INB-021** Conversations shall be listed newest first by `lastMessageAt`, filterable by status, paged with `before` + `limit` (max 100).
 - **INB-022** Messages shall be listed newest first by sent time, paged with `before` + `limit` (max 100).
 
+### Deleting a conversation
+
+- **INB-030** When a TenantAdmin (or SuperAdmin) calls `DELETE /api/t/{tenantId}/conversations/{id}`, the system shall permanently delete, in one transaction: the conversation, its messages, their raw payloads, its drafts, the stored attachment images of its messages (IMG-040; attachments are never kept as files), its jobs that are not running (pending, done or dead, found by the job's `conversationId`), and the contact when it has no other conversation; then answer 204, or 404 when the conversation does not exist in the tenant. A job already running shall finish without sending or writing anything back for the deleted conversation (a `send_reply` finds its message gone, a `describe_image` drops the image it stored, a draft is not saved because the draft lock is gone), so nothing of it is recreated; a later message from the customer starts a new conversation. The deletion shall be logged with ids and counts only, and open inboxes of the tenant shall be notified through the hub (`inboxChanged` with the conversation id) so they drop it.
+
 ## Acceptance criteria
 
 - **INB-002.a** Given a stored Telegram message `1:5`, when the same update is delivered again, then the message count stays the same and `unreadCount` doesn't change.
@@ -41,10 +45,15 @@ Store every customer message once, group messages into conversations, and let op
 - **INB-010.a** Given a pending draft, when the operator sends a manual reply, then the draft becomes `Obsolete`, a `Pending` outbound message and a `send_reply` job exist.
 - **INB-011.a** Given text `"   "`, when sending, then the API returns 400.
 - **INB-013.a** Given the channel is not configured, when the job fails 5 times, then the message status is `Failed`.
+- **INB-030.a** Given two conversations, the first with two messages, a draft, a stored image and two `send_reply` jobs of which one is running, when the first is deleted, then only the second conversation, its message, raw payload and contact remain, and the running job is the only job of the first conversation left.
+- **INB-030.b** Given an unknown conversation id, when it is deleted, then the answer is 404 (`DeleteAsync` returns false).
+- **INB-030.c** Given a queued reply of a deleted conversation, when its `send_reply` job runs, then nothing is sent and no conversation or message is recreated.
+- **INB-030.d** Given a deleted conversation, when the same customer writes again, then a new conversation with `unreadCount` 1 is created.
+- **INB-030.e** Given an Operator of the tenant, then `DELETE conversations/{id}` is 403; a TenantAdmin passes authorization.
 
 ## Interfaces
 
-- Collections: `contacts`, `conversations`, `messages`, `raw_events`.
+- Collections: `contacts`, `conversations`, `messages`, `raw_events`; INB-030 also deletes from `drafts`, `attachment_images` and `jobs` (`jobs.conversationId`, set by `send_reply` and `describe_image`). Every filter of the deletion is indexed: `conversations.contactId`, `jobs.conversationId`, `attachment_images.messageId`, besides the existing `messages`/`drafts` `conversationId` indexes.
 - Endpoints: see [API](../api/spec.md).
 
 ## Traceability
@@ -55,6 +64,7 @@ Store every customer message once, group messages into conversations, and let op
 | INB-010, INB-011 | `Inbox/ReplyService.cs` | — |
 | INB-012, INB-013 | `Inbox/SendReplyJobHandler.cs` | — |
 | INB-020..022 | `Inbox/ReplyService.cs`, `Inbox/InboxQueries.cs` | — |
+| INB-030 | `Inbox/ConversationDeletionService.cs`, `Api/Controllers/InboxController.cs`, `DataLayer/Repositories/*` (`Delete…`), `Jobs/JobQueue.cs` (`conversationId`), `Inbox/SendReplyJobHandler.cs`, `Images/DescribeImageJobHandler.cs`, `DataLayer/Mongo/InboxChangeFeed.cs`, `DataLayer/Mongo/MongoIndexInitializer.cs` | `ConversationDeletionTests`, `AuthorizationTests`, `DescribeImageJobTests` |
 
 ## Open questions
 

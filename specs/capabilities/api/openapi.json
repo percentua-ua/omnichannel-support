@@ -98,6 +98,38 @@
             "description": "Not Found"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "INB-030: the conversation and everything stored for it, for good. Open inboxes hear of it from the change stream.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
       }
     },
     "/api/t/{tenantId}/conversations/{id}/messages": {
@@ -1003,6 +1035,83 @@
         }
       }
     },
+    "/api/auth/sessions": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/revoke-user": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Every session of one user. The email travels in the body, never in the URL (it would land in logs).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeUserSessionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessionsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1148,10 +1257,79 @@
           }
         }
       }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Exchanges the refresh cookie for an access token, rotating the refresh token (AUTH-005..007).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "AUTH-024: who is signed in and their effective role per tenant.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccessTokenDto": {
+        "required": [
+          "accessToken",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A short-lived access token for `Authorization: Bearer`; the UI keeps it in memory only (AUTH-005)."
+      },
       "AiStatusDto": {
         "required": [
           "enabled",
@@ -1806,6 +1984,33 @@
           }
         }
       },
+      "MeDto": {
+        "required": [
+          "email",
+          "name",
+          "isSuperAdmin",
+          "tenants"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isSuperAdmin": {
+            "type": "boolean"
+          },
+          "tenants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantAccessDto"
+            }
+          }
+        },
+        "description": "The signed-in user (AUTH-024)."
+      },
       "MessageDirection": {
         "enum": [
           "Inbound",
@@ -2020,6 +2225,32 @@
           "Closed"
         ]
       },
+      "RevokedSessionsDto": {
+        "required": [
+          "revoked"
+        ],
+        "type": "object",
+        "properties": {
+          "revoked": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RevokeUserSessionsRequest": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SendMessageRequest": {
         "required": [
           "text"
@@ -2055,6 +2286,45 @@
             }
           }
         }
+      },
+      "SessionDto": {
+        "required": [
+          "id",
+          "email",
+          "name",
+          "createdAt",
+          "lastUsedAt",
+          "expiresAt",
+          "userAgent"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userAgent": {
+            "type": "string"
+          }
+        },
+        "description": "An active sign-in session, for SuperAdmins (AUTH-027)."
       },
       "SetStatusRequest": {
         "required": [
@@ -2151,6 +2421,22 @@
           }
         }
       },
+      "TenantAccessDto": {
+        "required": [
+          "id",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TenantRole"
+          }
+        },
+        "description": "A tenant the user may open and their effective role in it (TenantAdmin for a SuperAdmin)."
+      },
       "TenantDto": {
         "required": [
           "id",
@@ -2174,6 +2460,13 @@
           }
         },
         "description": "A tenant in the picker and header. string TenantDto.IconUrl must only be shown as an image: the SVG is editable in MongoDB."
+      },
+      "TenantRole": {
+        "enum": [
+          "Operator",
+          "TenantAdmin"
+        ],
+        "description": "A user's role in one tenant (AUTH-012); a higher value includes everything a lower one may do."
       },
       "TokenUsageDto": {
         "required": [
@@ -2246,6 +2539,9 @@
     },
     {
       "name": "Webhooks"
+    },
+    {
+      "name": "Auth"
     },
     {
       "name": "System"

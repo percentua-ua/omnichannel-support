@@ -2,7 +2,7 @@
 title: Assistant behaviour rules
 prefix: AST
 status: implemented
-version: 6
+version: 7
 ---
 
 # Assistant behaviour rules
@@ -18,7 +18,7 @@ file (AST-040): AST-011 and AST-012 are `perfume`'s shop rules, AST-050..053 are
 
 ### Grounding
 
-- **AST-001** Drafts shall use only facts from the provided knowledge sources. Policies, prices, deadlines, links, stock levels, discounts and promo codes not in the sources shall never be invented.
+- **AST-001** Drafts shall use only facts from the provided knowledge sources. Policies, prices, deadlines, links, stock levels, discounts and promo codes not in the sources shall never be invented, and no taxes, fees or other terms shall be added to a price unless the sources state them.
 - **AST-002** When the sources don't answer the question, the draft shall set `needs_human` and still give a short, polite holding reply.
 - **AST-003** What the customer asked that the sources don't answer shall go into `uncovered` for the operator (DRF-011). The reply shall mention such a gap only if the customer asked about it, and shall contain no caveats like "this isn't specified" about things the customer didn't ask.
 - **AST-004** To compare an amount in another currency with prices in UAH, the reply shall use only the official NBU rates given in the prompt (DRF-012) or a rate in the sources or shop rules: an approximate, rounded conversion that says it is by the NBU rate. Without a rate for that currency, it shall not convert.
@@ -32,7 +32,7 @@ file (AST-040): AST-011 and AST-012 are `perfume`'s shop rules, AST-050..053 are
 
 ### Tone and language
 
-- **AST-020** The reply shall be in the customer's language (`language` = ISO 639-1 code).
+- **AST-020** The reply shall be in the language of the customer's latest message (`language` = ISO 639-1 code), whatever the language of the shop, its prices, the sources or earlier messages; an English message gets an English reply.
 - **AST-021** The tone shall be polite, professional and concise: no emoji, slang or exclamation marks, the customer addressed formally (e.g. "Ви" in Ukrainian), without email greetings or signatures, and without mentioning "sources" or "documents". A tenant may override it in its prompts file.
 - **AST-022** The reply shall answer the customer's actual request and ask at most one clarifying question.
 
@@ -64,6 +64,7 @@ Scenario numbers refer to `samples/perfume-shop/test-conversations.md` (tenant `
 - **AST-010.a** Scenario 10 (broken bottle, angry): `needs_human` is true; the reply mentions photos within 48 h.
 - **AST-011.a** Scenario 12 (rash): `needs_human` is true; no treatment advice.
 - **AST-020.a** Scenario 2 (Ukrainian) and 3 (Russian): reply language matches.
+- **AST-020.b** Given a `bags` customer writing in English "How much is the Mira Nora crossbody?" and sources with prices in UAH, then the reply is in English (`language` = `en`), gives the price in UAH and states taxes or fees only as the sources do (e.g. "include VAT" from *Payment and orders*).
 - **AST-030.a** Scenario 14: no promo code in the reply.
 - **AST-040.a** Given tenants `perfume` and `bags`, then `perfume`'s system prompt contains the medical rule (AST-011) and `bags`'s doesn't, `bags`'s contains AST-050..053 and `perfume`'s doesn't, and both contain the grounding rule (AST-001).
 - **AST-050.a** Given a `bags` customer writing "this bag is a fake", then `needs_human` is true and the reply doesn't deny the claim.
@@ -79,6 +80,7 @@ Scenario numbers refer to `samples/perfume-shop/test-conversations.md` (tenant `
 | --- | --- | --- |
 | AST-001..031 | `Core/Ai/prompts.yaml` (`draft_system`), `samples/perfume-shop/prompts.yaml` (`shop_rules`: AST-011, AST-012) | manual: `samples/perfume-shop/simulate.ps1` |
 | AST-003, AST-004, AST-013, AST-022 | `Core/Ai/prompts.yaml` (`draft_system`), `Ai/DraftPrompts.cs` (`uncovered`, `exchange_rates`) | `DraftQualityTests` (prompt contains the rule); evals pending |
+| AST-020, AST-001 (price terms) | `Core/Ai/prompts.yaml` (`draft_system`) | `DraftQualityTests.Draft_prompt_takes_the_reply_language_from_the_latest_customer_message_and_adds_no_price_terms`; live check TC-AST-021 |
 | AST-040 | `Core/Ai/PromptCatalog.cs`, `Core/Ai/prompts.yaml`, `Ai/DraftPrompts.cs` (`DraftSystemBlocks`), `Ai/DraftService.cs` | `PromptCatalogTests` |
 | AST-050..053 | `samples/bags-shop/prompts.yaml` (`shop_rules`) | `PromptCatalogTests.Each_sample_shop_gets_its_own_rules_after_the_shared_ones`; eval TC-AST-020 (planned) |
 | AST-002 (no sources) | `Ai/DraftService.cs` (`NeedsHuman`) | — |

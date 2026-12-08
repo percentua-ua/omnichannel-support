@@ -88,7 +88,7 @@ public sealed class InboxIngestService(
                 foreach (var index in toDescribe)
                 {
                     await jobs.EnqueueAsync(JobTypes.DescribeImage, new DescribeImagePayload(inserted.Id, index), session, ct,
-                        DescribeImageJobHandler.MaxAttempts);
+                        DescribeImageJobHandler.MaxAttempts, conversationId: stored.Id);
                 }
                 return (stored, inserted);
             }, cancellationToken);

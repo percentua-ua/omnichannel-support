@@ -27,6 +27,26 @@ Mongo:
 Simulator:
   Enabled: false
 
+# Sign-in (specs/capabilities/auth). Google client id/secret and the service token are secrets: .env
+# (Auth__Google__ClientId, Auth__Google__ClientSecret, Auth__ServiceToken) or dotnet user-secrets, never here.
+# Users and roles live only here (AUTH-010); a change needs a restart. Roles per tenant: Operator or TenantAdmin.
+Auth:
+  Google:
+    ClientId: ""
+    ClientSecret: ""
+  ServiceToken: ""
+  # Sessions and token hashes (shared by all tenants).
+  Database: supporthub_auth
+  AccessTokenLifetime: "00:15:00"
+  RefreshTokenLifetime: "7.00:00:00"
+  SuperAdmins:
+    - seliverstovavaleriia@gmail.com
+  Users:
+    - Email: seliverstovalers@gmail.com
+      Tenants: { bags: TenantAdmin, perfume: TenantAdmin }
+    - Email: percentua@gmail.com
+      Tenants: { perfume: Operator }
+
 # Every tenant sets all of its own settings (TEN-009); there is no fallback to top-level keys.
 Tenants:
   perfume:
@@ -134,7 +154,6 @@ Tenants:
     Telegram:
       BotToken: ""
       WebhookUrl: ""
-      WebhookSecret: ""
     Confluence:
       BaseUrl: https://api.atlassian.com/ex/confluence/6adc5a2a-4c5a-4904-8e56-2c5c5d0908e9/
       Email: ""

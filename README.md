@@ -1,8 +1,23 @@
-# SupportHub
+# OmniChannelSupport
 
-Omnichannel customer support with AI drafts. Customer messages from messengers land in one inbox; for each
-question the system searches the company knowledge base (RAG over MongoDB Vector Search) and Claude drafts a
-reply with citations. A human operator approves, edits or rejects every draft before it is sent.
+OmniChannelSupport is a multi-tenant customer-support inbox with AI-drafted replies. It's primarily for online shops that
+handle customer questions on several messengers and want to spend less time on routine answers. Each shop (tenant) has
+its own channels, knowledge base and database. The AI drafts the reply, and a person sends it.
+
+> In code, projects and namespaces the product is still named `SupportHub` (`SupportHub.Api`, `SupportHub.slnx`, …).
+
+- **One inbox for every channel.** Messages from Instagram, WhatsApp, Telegram and Viber arrive in a single
+  real-time inbox for each business (tenant).
+- **Grounded AI drafts.** For every customer question, the system searches that business's knowledge base (hybrid RAG on
+  MongoDB Vector Search, with reranking). Claude then writes a draft reply that cites its sources, or flags the
+  question for a human when the knowledge base has no answer.
+- **A human decides.** An operator approves, edits or rejects each draft. Nothing reaches a customer without their
+  approval.
+- **Roles and security.** Staff sign in with Google. Each person gets a role per tenant (SuperAdmin, TenantAdmin or
+  Operator), and access can be revoked at once. Every incoming webhook is checked with its channel's own signature or
+  secret.
+- **Observability.** Logs are stored in Elasticsearch and traces in Grafana Tempo, with Grafana dashboards, cost tables
+  and email alerts.
 
 > **Spec-driven.** Behaviour is defined in [`specs/`](specs/README.md) first; code and tests implement it.
 > Test cases live in [`test-cases/`](test-cases/README.md). Read those before changing behaviour.
@@ -25,6 +40,7 @@ reply with citations. A human operator approves, edits or rejects every draft be
 - [Knowledge base (RAG)](#knowledge-base-rag)
 - [Data model](#data-model)
 - [Background work and coordination](#background-work-and-coordination)
+- [Sign-in and roles (Google OAuth)](#sign-in-and-roles-google-oauth)
 - [HTTP API and realtime](#http-api-and-realtime)
 - [Testing](#testing)
 - [Development workflow](#development-workflow)
@@ -45,7 +61,8 @@ reply with citations. A human operator approves, edits or rejects every draft be
 | Admin UI (React) | done — [`src/frontend/`](src/frontend), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
 | WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram works live (DMs in, replies out), the others are not yet tried against live accounts |
 | Observability: logs in Elasticsearch, traces in Grafana Tempo, Grafana dashboards, cost tables and email alerts | done — [ADR 0011](specs/decisions/0011-tempo-for-traces.md), see [Observability](#observability-logs-traces-dashboards-alerts) |
-| Authentication | not yet — don't expose publicly |
+| Sign-in and roles (Google OAuth, revocable bearer tokens, per-tenant roles) | done — see [Sign-in and roles](#sign-in-and-roles-google-oauth), spec [`specs/capabilities/auth`](specs/capabilities/auth/spec.md); not yet tried with a real Google account |
+| Webhook authentication (Meta signature, Telegram secret token, Viber signature) | done — see [HTTP API and realtime](#http-api-and-realtime) |
 
 ## Architecture
 
@@ -157,7 +174,7 @@ docker compose up -d mongodb
 cd src/backend/SupportHub.Api
 dotnet user-secrets set "Tenants:perfume:Anthropic:ApiKey" "<key>"
 dotnet user-secrets set "Tenants:perfume:Voyage:ApiKey" "<key>"
-dotnet user-secrets set "Tenants:bags:Telegram:BotToken" "<token>"     # optional, with WebhookUrl and WebhookSecret (see "Live Telegram")
+dotnet user-secrets set "Tenants:bags:Telegram:BotToken" "<token>"     # optional, with WebhookUrl (see "Live Telegram")
 
 # 3. Run API (Development: Markdown sample knowledge base + Simulator enabled)
 dotnet run
@@ -235,6 +252,25 @@ dotnet user-secrets set "Meta:VerifyToken" "<any random string>"
 # Telegram (optional): token, webhook URL and secret, see step 8
 dotnet user-secrets list   # check what is set
 ```
+
+### 3a. Google sign-in (once)
+
+The UI and API need a Google sign-in; users and roles are in `src/backend/SupportHub.Api/appsettings.yaml` under `Auth`
+(`SuperAdmins`, `Users` with `Tenants: { <tenantId>: Operator | TenantAdmin }`). Sign in at `http://localhost:5080` (or
+`http://localhost:5173` with the Vite dev server), never through the tunnel.
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services → OAuth consent screen: External,
+   publishing status *Testing*, add the staff accounts from `Auth` as test users.
+2. Credentials → Create credentials → OAuth client ID → *Web application*. Authorized JavaScript origins:
+   `http://localhost:5080`, `http://localhost:5173`; authorized redirect URIs: `http://localhost:5080/signin-google`,
+   `http://localhost:5173/signin-google`.
+3. Store the client id and secret: `dotnet user-secrets set "Auth:Google:ClientId" "<id>"` and
+   `"Auth:Google:ClientSecret" "<secret>"` (Docker: `Auth__Google__ClientId` / `Auth__Google__ClientSecret` in `.env`).
+   Without them the API still starts and the sign-in page says that Google sign-in is not configured.
+4. Docker only: set `Auth__ServiceToken` in `.env` to a long random value; the `knowledge-sync-cron` container uses it.
+
+A SuperAdmin sees all sessions on the *Sessions* page and can end any of them at once. How sign-in, tokens and roles
+work: [Sign-in and roles](#sign-in-and-roles-google-oauth).
 
 ### 4. Build the admin UI (once, and after changes under `src/frontend/`)
 
@@ -352,11 +388,13 @@ the same tunnel as Instagram:
    cd src/backend/SupportHub.Api
    dotnet user-secrets set "Tenants:bags:Telegram:BotToken" "<token from BotFather>"
    dotnet user-secrets set "Tenants:bags:Telegram:WebhookUrl" "https://<random>.trycloudflare.com/webhooks/bags/telegram"
-   dotnet user-secrets set "Tenants:bags:Telegram:WebhookSecret" (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ }))
    ```
 
-   For the Docker stack put the same values in `.env` as `Tenants__bags__Telegram__BotToken`,
-   `Tenants__bags__Telegram__WebhookUrl` and `Tenants__bags__Telegram__WebhookSecret`.
+   There is no webhook-secret setting: the secret Telegram must send in `X-Telegram-Bot-Api-Secret-Token` is the
+   SHA-256 of the bot token (lowercase hex, CHN-015), registered with the webhook on every start.
+
+   For the Docker stack put the same values in `.env` as `Tenants__bags__Telegram__BotToken` and
+   `Tenants__bags__Telegram__WebhookUrl`.
 4. Start (or restart) the API. It registers the webhook on every start and logs `Telegram webhook registered at …`.
 
 Write to the bot from your phone; the conversation shows up in the inbox, the draft a few seconds later.
@@ -433,6 +471,19 @@ Why: failures in this system are quiet. A webhook that stops receiving, a reply 
 failing look like "no customers wrote" until someone complains. The alerts catch those, the dashboards show trends
 (retries, draft confidence, needs-human rate, AI spend) before they turn into outages, and traces turn "what happened
 to this message?" into one search ([ADR 0011](specs/decisions/0011-tempo-for-traces.md)).
+
+> **ELK?** This stack uses only the "E" of ELK.
+>
+> - **E – Elasticsearch:** stores the logs. It runs as a single node with security off, on `127.0.0.1:9200`.
+> - **L – Logstash:** not used. Serilog writes ECS-formatted log lines straight to Elasticsearch through
+>   `Elastic.Serilog.Sinks`, into the data stream `logs-supporthub-default`.
+> - **K – Kibana:** not used. Grafana (`http://localhost:3000`) is the single UI for logs (Elasticsearch data source),
+>   traces (Tempo) and dashboards, so one screen can go from a log line to its trace.
+>
+> To use Kibana anyway, run it against the same Elasticsearch: create a data view for `logs-supporthub-*`, with
+> `@timestamp` as the time field. Logs are kept for 15 days (see *Storage and retention* below). In production, turn on
+> Elasticsearch security and point `Serilog:WriteTo:Elasticsearch:Args:nodes` (with an API key) at the cluster (see
+> [Deployment](#deployment)).
 
 ```
                  Serilog + Elastic.Serilog.Sinks (ECS)
@@ -590,7 +641,7 @@ secrets or environment variables. Every section below except `Mongo:ConnectionSt
 | --- | --- | --- |
 | `Mongo` | `ConnectionString` (global); `Database` per tenant | required; replica set needed |
 | `Inbox` | `DraftDebounce` (`00:00:05`) | wait after the last customer message |
-| `Telegram` | `BotToken`, `WebhookUrl`, `WebhookSecret` | enabled with a token; the webhook URL is registered at startup (locally a tunnel address) |
+| `Telegram` | `BotToken`, `WebhookUrl` | enabled with a token; the webhook URL is registered at startup with a secret derived from the token (SHA-256; locally a tunnel address) |
 | `Meta` | `AppId`, `AppSecret`, `VerifyToken`, `GraphApiVersion` (`v24.0`) | for the tenant's WhatsApp and Instagram (shared webhooks `/webhooks/meta/…`, routed by recipient) |
 | `WhatsApp` | `AccessToken`, `PhoneNumberId`, `BusinessAccountId` | enabled when all three are set; webhook `/webhooks/meta/whatsapp` |
 | `Instagram` | `AccessToken`, `AccountId`, `GraphHost` (`graph.facebook.com`; `graph.instagram.com` for Instagram-login tokens) | enabled when token and account id are set; webhook `/webhooks/meta/instagram` |
@@ -627,10 +678,11 @@ Every integration is optional (NFR-005): missing configuration disables the feat
   ([ADR 0013](specs/decisions/0013-uploaded-knowledge-and-daily-sync.md)). From a terminal:
 
   ```powershell
-  curl.exe -F "files=@shipping.md" -F "files=@returns.md" http://localhost:5080/api/t/perfume/knowledge/documents
+  curl.exe -H "Authorization: Bearer <token>" -F "files=@shipping.md" -F "files=@returns.md" http://localhost:5080/api/t/perfume/knowledge/documents
   ```
 
-  Up to 1 MB per file, UTF-8. There is no sign-in yet: anyone who can reach the API can change the knowledge base.
+  Up to 1 MB per file, UTF-8. Needs TenantAdmin: `<token>` is a signed-in admin's access token (the service token
+  may only list tenants and queue a sync; see [Sign-in and roles](#sign-in-and-roles-google-oauth)).
 
 **Sync** (startup, after uploads and deletes, on demand, and daily from the `knowledge-sync-cron` container; at most one queued): changed documents are chunked
 (≤ 2,400 characters, ~300 overlap), embedded with the configured provider (Voyage or Ollama) and upserted with deterministic ids; removed documents
@@ -679,12 +731,104 @@ Indexes are created idempotently at startup (`MongoIndexInitializer`). Enums are
 | `TelegramWebhookRegistrar` | registers `Telegram:WebhookUrl` at startup | — |
 | `InboxChangeNotifier` | change stream (`InboxChangeFeed` in DataLayer) → SignalR | resumes with resume token |
 
+## Sign-in and roles (Google OAuth)
+
+Staff sign in with Google; the API then issues its **own** short-lived bearer tokens and keeps them server-side, so a
+SuperAdmin can cut anyone off at once. Code: `src/backend/SupportHub.Auth`; behaviour:
+[auth spec](specs/capabilities/auth/spec.md); one-time Google setup: [step 3a](#3a-google-sign-in-once).
+
+**Roles** (from configuration only, read on every request):
+
+| Role | Scope | Can |
+| --- | --- | --- |
+| `SuperAdmin` | all tenants | everything, plus the *Sessions* page (list and revoke sessions) |
+| `TenantAdmin` | listed tenants | everything an Operator can, plus knowledge sync / upload / delete, job retry, simulator, delete chat |
+| `Operator` | listed tenants | inbox, conversations, approve / reject / edit drafts, send replies and templates, read knowledge, jobs list |
+
+```yaml
+# src/backend/SupportHub.Api/appsettings.yaml
+Auth:
+  Google: { ClientId: "", ClientSecret: "" }     # secrets: Auth__Google__* in .env / user-secrets, never here
+  ServiceToken: ""                               # secret: Auth__ServiceToken (knowledge-sync-cron)
+  Database: supporthub_auth
+  AccessTokenLifetime: "00:15:00"
+  RefreshTokenLifetime: "7.00:00:00"
+  SuperAdmins: [ admin@example.com ]
+  Users:
+    - Email: lead@example.com
+      Tenants: { bags: TenantAdmin, perfume: TenantAdmin }
+    - Email: agent@example.com
+      Tenants: { perfume: Operator }
+```
+
+Emails match case-insensitively; an unknown tenant or role, a duplicate email or a user without tenants stops the API
+at startup. Adding, removing or changing a user is a config edit plus restart (`docker compose up -d api`); a removed
+user loses access on their next request, even with a valid token. Every account also has to be a *test user* on the
+Google consent screen while the app is in *Testing*.
+
+**Sign-in flow**
+
+1. The UI has no access token → `GET /auth/login?returnUrl=/…` (local paths only) → Google sign-in.
+2. Google returns to `/signin-google`. The API checks the email is verified and configured: unknown → `/no-access`
+   (no session); known → a new session, the refresh token in a cookie, redirect to `returnUrl` (default: the list of
+   tenants the user can open).
+3. The UI calls `POST /auth/refresh` and gets `{ accessToken, expiresAt }`; it keeps the access token in memory only and
+   sends it as `Authorization: Bearer …` (SignalR: `?access_token=…`, masked in logs and traces).
+4. A minute before expiry, or after a 401, the UI refreshes again (one refresh at a time per tab). If that fails, it
+   shows the sign-in page.
+
+**Tokens and where they live**
+
+| | Lifetime | Browser | Server (MongoDB `supporthub_auth`) |
+| --- | --- | --- | --- |
+| Access token | 15 min | JavaScript memory only | `auth_tokens`: SHA-256 hash, session id, expiry (TTL index) |
+| Refresh token | 7 days, renewed on each refresh | cookie `SupportHub.Refresh`: HttpOnly, `SameSite=Strict`, `Path=/auth` | `auth_tokens`: SHA-256 hash, rotated-at |
+| Session | until the refresh token expires | — | `auth_sessions`: email, name, user agent, created / last used / expires, revoked at + reason (TTL index) |
+
+- Tokens are random and stored only as hashes; every API call hashes the bearer token and looks it up, so a revoked
+  token stops working at once (no cache).
+- Each refresh **rotates** the refresh token. Presenting an old one within 30 s (two tabs refreshing together) only
+  returns an access token; later it counts as theft and revokes the whole session.
+- `/auth/refresh` and `/auth/logout` require the header `X-Requested-With: SupportHub` (with `SameSite=Strict`, this
+  blocks cross-site calls). API calls use the bearer header, so they need no CSRF token.
+
+**Revoking access**
+
+| How | Endpoint |
+| --- | --- |
+| Sign out (own session) | `POST /auth/logout` |
+| SuperAdmin: one session | `DELETE /api/auth/sessions/{id}` (*Sessions* page) |
+| SuperAdmin: every session of a user | `POST /api/auth/sessions/revoke-user` `{ "email": "…" }` |
+| Automatic | refresh-token reuse; user removed from configuration |
+
+Revoking marks the session `revokedAt` and deletes its tokens; open SignalR connections of that session are closed
+within seconds (checked again every 30 s). To keep someone out for good, also remove them from `Auth`.
+
+**Service token.** `Auth:ServiceToken` (a long random value, `Auth__ServiceToken` in `.env`) lets the `knowledge-sync-cron`
+container run the daily sync. It may call exactly two endpoints, `GET /api/tenants` and
+`POST /api/t/{tenantId}/knowledge/sync` (in every tenant); every other endpoint answers 403 to it. Empty = disabled.
+
+**Troubleshooting**
+
+| Symptom | Cause / fix |
+| --- | --- |
+| Google: `redirect_uri_mismatch` | You opened the UI through the tunnel or another port. Sign in at `http://localhost:5080` (or `:5173`), or add that exact `…/signin-google` URI to the OAuth client. |
+| Google: `access_denied` / "app has not completed verification" | The account isn't a test user on the consent screen. |
+| *No access* page after Google | The email isn't in `Auth:SuperAdmins` / `Auth:Users` (or the API wasn't restarted after the change). |
+| Sign-in page says Google sign-in is not configured | `Auth__Google__ClientId` / `ClientSecret` missing; after editing `.env` run `docker compose up -d api`. |
+| Sign-in fails when the API restarted while you were on Google's page | Expected: the short-lived Google state cookie is tied to the API's data-protection keys; just sign in again. Existing sessions survive restarts. |
+| Nightly knowledge sync gets 401 | `Auth__ServiceToken` not set (or different) for the API and `knowledge-sync-cron`. |
+
 ## HTTP API and realtime
 
 - REST endpoints: [`specs/capabilities/api/spec.md`](specs/capabilities/api/spec.md).
 - Machine-readable contract: [`specs/capabilities/api/openapi.json`](specs/capabilities/api/openapi.json),
   **regenerated on every build** — a diff in it is an API change. Served at runtime on `/openapi/v1.json`.
 - Tenant routes: `/api/t/{tenantId}/…`; tenant list `GET /api/tenants`, icons `GET /api/tenants/{id}/icon`.
+- Sign-in: `GET /auth/login` (Google), `POST /auth/refresh`, `POST /auth/logout`, `GET /api/me`; every other API call
+  needs `Authorization: Bearer <access token>` ([Sign-in and roles](#sign-in-and-roles-google-oauth)). Anonymous:
+  `/health`, `/webhooks/**`, the sign-in endpoints and the UI's static files; 401 without a valid token, 403 for a
+  role or tenant the user doesn't have.
 - SignalR hub `/hubs/t/{tenantId}/inbox`, event `inboxChanged { entity, id, conversationId }`.
 - Telegram webhook `POST /webhooks/{tenantId}/telegram` with header `X-Telegram-Bot-Api-Secret-Token`.
 - Meta webhooks `GET|POST /webhooks/meta/whatsapp` and `/webhooks/meta/instagram`, shared by all tenants and routed by
@@ -733,7 +877,7 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - **Database:** MongoDB 8.3+ replica set with `mongot` 1.70+ (`mongodb/mongodb-community-server` +
   `mongodb/mongodb-community-search`), or MongoDB Atlas. `mongodb-atlas-local` is for development and CI only.
 - **App:** one container/process of `SupportHub.Api`; scale horizontally — locks and atomic claims prevent duplicate work.
-- **Telegram:** use `Webhook` mode with a public HTTPS URL and a random `WebhookSecret` in production.
+- **Telegram:** use a public HTTPS URL; the webhook secret is always derived from the bot token (SHA-256), so there is nothing else to set.
 - **Meta and Viber:** webhooks need a public HTTPS URL; subscribe the `messages` field in the Meta app and use a
   random `Meta:VerifyToken`.
 - **Secrets:** environment variables or a secret store; nothing in config files.
@@ -755,11 +899,12 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
   `traceparent` header to third parties; it carries no business data.
 - Local Elasticsearch, Tempo and Grafana run without login on `127.0.0.1`; `.env` holds API keys and the
   SMTP app password and is git-ignored.
-- No authentication yet: the API and hub must stay on a private network until it is added.
+- Google sign-in with per-tenant roles from configuration (`Auth` in `appsettings.yaml`); sessions are server-side, tokens
+  are stored only as SHA-256 hashes, and SuperAdmins can revoke them ([auth spec](specs/capabilities/auth/spec.md)).
 
 ## Known gaps
 
-- No authentication or operator assignment.
+- No operator assignment; users and roles change only with a config edit and restart.
 - WhatsApp and Viber haven't been tried against live accounts yet (smoke case TC-CHN-028; Viber webhook registration
   TC-CHN-041). Instagram (Unified-login token) passed live end to end on 2026-11-30: DMs arrive with the sender's
   profile and approved replies are delivered (TC-CHN-036).

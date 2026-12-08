@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ImageOff, Loader2, Paperclip } from "lucide-react";
 import { useTenant } from "@/api/ApiProvider";
 import type { Message } from "@/api/client";
+import { useProtectedUrl } from "@/auth/useProtectedUrl";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,8 @@ export function MessageBubble({ message }: { message: Message }) {
 /** IMG-030, IMG-043: the attachment chip, the image thumbnail while it is kept, and the description once it is ready. */
 function AttachmentItem({ attachment, imageUrl }: { attachment: Attachment; imageUrl: string }) {
   const [expired, setExpired] = useState(false);
+  // AUTH-044: fetched with the access token; a 404 means the stored image expired.
+  const image = useProtectedUrl(attachment.hasImage ? imageUrl : null);
   return (
     <li className="flex flex-col gap-1">
       <span className="inline-flex items-center gap-1 opacity-80" title={attachment.describeError ?? undefined}>
@@ -62,15 +65,16 @@ function AttachmentItem({ attachment, imageUrl }: { attachment: Attachment; imag
         )}
       </span>
       {attachment.hasImage &&
-        (expired ? (
+        (expired || image.failed ? (
           <span className="inline-flex items-center gap-1 opacity-70">
             <ImageOff className="size-3" />
             Image expired
           </span>
         ) : (
-          <a href={imageUrl} target="_blank" rel="noreferrer" className="w-fit">
+          <a href={image.url ?? undefined} target="_blank" rel="noreferrer" className="w-fit">
             <img
-              src={imageUrl}
+              src={image.url ?? undefined}
+              data-image-url={imageUrl}
               alt={attachment.description ?? attachment.type}
               loading="lazy"
               className="max-h-40 max-w-full rounded border object-contain"

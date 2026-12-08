@@ -54,6 +54,7 @@ specs/
 | [Admin UI](capabilities/admin-ui/spec.md) | UI | implemented |
 | [Image descriptions](capabilities/images/spec.md) · [design](capabilities/images/design.md) | IMG | implemented |
 | [Tenants](capabilities/tenancy/spec.md) · [catalog](capabilities/tenancy/catalog.md) · [design](capabilities/tenancy/design.md) | TEN | implemented |
+| [Sign-in, sessions and roles](capabilities/auth/spec.md) | AUTH | implemented |
 
 Decisions: [decisions/README.md](decisions/README.md). `../omnichannel-support-plan.md` is the original planning
 document; these specs supersede it.

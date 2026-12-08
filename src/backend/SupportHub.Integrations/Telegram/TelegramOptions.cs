@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace SupportHub.Integrations.Telegram;
 
 /// <summary>
@@ -16,8 +19,10 @@ public sealed class TelegramOptions
     /// </summary>
     public string WebhookUrl { get; set; } = "";
 
-    /// <summary>Sent by Telegram in <c>X-Telegram-Bot-Api-Secret-Token</c>; 1-256 chars of A-Z, a-z, 0-9, _ and -.</summary>
-    public string WebhookSecret { get; set; } = "";
-
     public bool IsEnabled => !string.IsNullOrWhiteSpace(BotToken);
+
+    // Not a setting (CHN-015): the lowercase hex SHA-256 of the bot token, 64 characters, a valid secret_token; empty
+    // without a bot. Registered with setWebhook and compared with X-Telegram-Bot-Api-Secret-Token.
+    public string WebhookSecret =>
+        IsEnabled ? Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BotToken))) : "";
 }

@@ -178,7 +178,7 @@ public sealed class ReplyService(
         };
         await messages.InsertAsync(message, session, ct);
         // The job stores the current trace context, so its sending shows up inside this request's trace.
-        var job = await jobs.EnqueueAsync(JobTypes.SendReply, new SendReplyPayload(message.Id), session, ct);
+        var job = await jobs.EnqueueAsync(JobTypes.SendReply, new SendReplyPayload(message.Id), session, ct, conversationId: message.ConversationId);
         Activity.Current?.SetTag("supporthub.conversation_id", conversation.Id);
         Activity.Current?.SetTag("supporthub.message_id", message.Id);
         logger.LogInformation("Reply {MessageId} by {AuthorType} queued for conversation {ConversationId} as job {JobId}",

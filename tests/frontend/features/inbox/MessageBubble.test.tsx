@@ -1,8 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { Message } from "@/api/client";
 import { MessageBubble } from "@/features/inbox/MessageBubble";
-import { inTenant } from "@tests/helpers/fakeApi";
+import { fakeBackend, renderWithApi } from "@tests/helpers/fakeApi";
+
+const imagePath = "/api/t/perfume/messages/m1/attachments/0/image";
+
+function renderBubble(value: Message, imageStatus = 200) {
+  const backend = fakeBackend({ [`GET ${imagePath}`]: () => (imageStatus === 200 ? { text: "jpeg bytes" } : { status: imageStatus }) });
+  return { backend, ...renderWithApi(<MessageBubble message={value} />, backend) };
+}
 
 type Attachment = Message["attachments"][number];
 
@@ -47,32 +54,27 @@ function message(attachments: Attachment[]): Message {
 
 describe("message bubble", () => {
   it("IMG-030 shows the image description and visible text once it is ready", () => {
-    render(
-      <MessageBubble
-        message={message([
-          attachment({ describeStatus: "Done", description: "Cracked cap of a 30 ml serum bottle", visibleText: "Hydra Serum" }),
-        ])}
-      />,
-      { wrapper: inTenant() },
-    );
+    renderBubble(message([attachment({ describeStatus: "Done", description: "Cracked cap of a 30 ml serum bottle", visibleText: "Hydra Serum" })]));
 
     expect(screen.getByText("Cracked cap of a 30 ml serum bottle")).toBeInTheDocument();
     expect(screen.getByText(/Hydra Serum/)).toBeInTheDocument();
   });
 
   it("IMG-030 says the image is being described while it is pending", () => {
-    render(<MessageBubble message={message([attachment({ describeStatus: "Pending" })])} />, { wrapper: inTenant() });
+    renderBubble(message([attachment({ describeStatus: "Pending" })]));
 
     expect(screen.getByText(/describing/)).toBeInTheDocument();
     expect(screen.queryByTestId("image-description")).not.toBeInTheDocument();
   });
 
-  it("IMG-043 shows a thumbnail linking to the stored image, and 'Image expired' once it is gone", () => {
-    render(<MessageBubble message={message([attachment({ hasImage: true, describeStatus: "Done", description: "A parcel" })])} />, { wrapper: inTenant() });
+  it("IMG-043 shows a thumbnail linking to the stored image, and 'Image expired' once it is gone", async () => {
+    const { backend } = renderBubble(message([attachment({ hasImage: true, describeStatus: "Done", description: "A parcel" })]));
 
     const image = screen.getByRole("img", { name: "A parcel" });
-    expect(image).toHaveAttribute("src", "/api/t/perfume/messages/m1/attachments/0/image");
-    expect(image.closest("a")).toHaveAttribute("href", "/api/t/perfume/messages/m1/attachments/0/image");
+    // AUTH-044: fetched with the access token and shown from an object URL.
+    await vi.waitFor(() => expect(image.getAttribute("src")).toMatch(/^blob:/));
+    expect(image.closest("a")).toHaveAttribute("href", image.getAttribute("src"));
+    expect(backend.calls.map((c) => c.path)).toContain(imagePath);
 
     fireEvent.error(image);
 
@@ -80,8 +82,14 @@ describe("message bubble", () => {
     expect(screen.queryByRole("img", { name: "A parcel" })).not.toBeInTheDocument();
   });
 
+  it("IMG-043 shows 'Image expired' when the stored image is gone", async () => {
+    renderBubble(message([attachment({ hasImage: true, describeStatus: "Done", description: "A parcel" })]), 404);
+
+    expect(await screen.findByText("Image expired")).toBeInTheDocument();
+  });
+
   it("IMG-043 shows no thumbnail when no image was kept", () => {
-    render(<MessageBubble message={message([attachment({ type: "sticker" })])} />, { wrapper: inTenant() });
+    renderBubble(message([attachment({ type: "sticker" })]));
 
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText("sticker")).toBeInTheDocument();

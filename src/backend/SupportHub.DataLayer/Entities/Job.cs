@@ -20,6 +20,8 @@ public sealed class Job
     public DateTime CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 
+    public string? ConversationId { get; set; }
+
     /// <summary>W3C <c>traceparent</c> of the operation that queued the job; every attempt continues that trace.</summary>
     public string? TraceParent { get; set; }
 }

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\src\backend\SupportHub.Auth\SupportHub.Auth.csproj" />
     <ProjectReference Include="..\..\..\src\backend\SupportHub.Common\SupportHub.Common.csproj" />
     <ProjectReference Include="..\..\..\src\backend\SupportHub.DataLayer\SupportHub.DataLayer.csproj" />
     <ProjectReference Include="..\..\..\src\backend\SupportHub.Core\SupportHub.Core.csproj" />

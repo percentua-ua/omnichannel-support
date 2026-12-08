@@ -61,7 +61,7 @@
 - **Level:** manual · **Type:** smoke · **Priority:** high
 - **Automation:** manual
 
-**Steps:** Start the tunnel; configure `Tenants:bags:Telegram:BotToken`, `…:WebhookUrl` (tunnel address + `/webhooks/bags/telegram`) and `…:WebhookSecret`; start the API. Write to the bot from a phone. Approve or send a reply.
+**Steps:** Start the tunnel; configure `Tenants:bags:Telegram:BotToken` and `…:WebhookUrl` (tunnel address + `/webhooks/bags/telegram`); the webhook secret is derived from the token (CHN-015); start the API. Write to the bot from a phone. Approve or send a reply.
 **Expected:** The conversation appears in the inbox; the reply arrives in Telegram; message status `Sent`.
 
 ### ~~TC-CHN-009~~ — Only one instance polls Telegram
@@ -73,8 +73,8 @@
 - **Level:** manual · **Type:** functional · **Priority:** medium
 - **Automation:** manual
 
-**Steps:** Bot token, public URL (or tunnel) and secret configured; start the app; call `getWebhookInfo` for the bot.
-**Expected:** The URL is registered; updates arrive via `/webhooks/bags/telegram`.
+**Steps:** Bot token and public URL (or tunnel) configured; start the app; call `getWebhookInfo` for the bot; send the bot a message; then POST to the webhook with a wrong `X-Telegram-Bot-Api-Secret-Token`.
+**Expected:** The URL is registered; updates arrive via `/webhooks/bags/telegram` (Telegram sends the derived secret); the forged POST is 401 and logs one warning without the payload.
 
 ### TC-CHN-011 — Simulator endpoint is absent when disabled
 - **Refs:** CHN-020
@@ -460,3 +460,51 @@ database is not checked end to end (the API tests have no database).
 **Steps:** Post an Instagram entry for an unknown account and one for `perfume`'s account, both signed with a secret of
 no tenant; post `not json` to the WhatsApp webhook without a signature.
 **Expected:** 401 for all three: the answer doesn't depend on whether the recipient is ours, and nothing is parsed or logged.
+
+### TC-CHN-057 — Telegram webhook secret is derived from the bot token
+- **Refs:** CHN-015
+- **Level:** unit · **Type:** security · **Priority:** high
+- **Automation:** automated — `TelegramWebhookSecretTests.The_webhook_is_registered_with_the_derived_secret_token`
+
+**Steps:** Bot token `123456:INVENTED-TOKEN`; start the webhook registrar against a stub Bot API; also read the secret for another token and without a token (`TelegramWebhookSecretTests.The_secret_is_the_sha256_of_the_bot_token`, `…Without_a_bot_there_is_no_secret`).
+**Expected:** `setWebhook` carries `secret_token` = lowercase hex SHA-256 of the bot token (64 characters of `[0-9a-f]`), different per token and not containing it; no token, no secret.
+
+### TC-CHN-058 — Telegram endpoint accepts only the derived secret
+- **Refs:** CHN-015, CHN-016
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `TelegramWebhookTests.Only_the_sha256_of_the_bot_token_passes_the_secret_check`, `TelegramWebhookTests.Returns_401_for_missing_or_wrong_secret`, `TelegramWebhookTests.A_webhook_secret_left_in_the_configuration_is_ignored`
+
+**Steps:** Bot configured; POST (body `not json`) with no header, an empty header, a wrong secret, the bot token as header, then the derived secret; then with a left-over `Tenants:bags:Telegram:WebhookSecret`, POST with that value and with the derived secret.
+**Expected:** 401, 401, 401, 401, then 400 (past the secret check); with the left-over key the app starts, its value is 401 and the derived secret 400.
+
+### TC-CHN-059 — Rejected Telegram update is logged without payload or secret
+- **Refs:** CHN-016
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** automated — `TelegramWebhookTests.A_rejected_update_logs_a_warning_without_the_payload_or_the_secret`
+
+**Steps:** POST an update with invented customer text and a guessed secret.
+**Expected:** 401; exactly one warning naming the tenant and the header, without the text or the guessed secret.
+
+### TC-CHN-060 — Viber webhook rejects a missing or empty signature
+- **Refs:** CHN-050
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `ViberWebhookTests.A_missing_or_empty_signature_is_rejected`
+
+**Steps:** Viber configured; POST a `webhook` event without `X-Viber-Content-Signature`, then with an empty one.
+**Expected:** 401 both times.
+
+### TC-CHN-061 — Viber signature covers the raw bytes
+- **Refs:** CHN-050
+- **Level:** api · **Type:** security · **Priority:** medium
+- **Automation:** automated — `ViberWebhookTests.The_signature_covers_the_raw_bytes_not_the_parsed_json`
+
+**Steps:** POST a `webhook` event with extra spaces, signed once as its compact JSON form and once as sent.
+**Expected:** 401 for the compact-form signature; 200 for the signature of the bytes sent.
+
+### TC-CHN-062 — Meta webhook rejects a delivery without signature
+- **Refs:** CHN-026
+- **Level:** api · **Type:** security · **Priority:** high
+- **Automation:** automated — `MetaWebhookTests.A_delivery_without_the_signature_header_is_rejected`
+
+**Steps:** POST a valid Instagram body for `perfume`'s account to `/webhooks/meta/instagram` and `/webhooks/meta/whatsapp` with no `X-Hub-Signature-256` header.
+**Expected:** 401 both times; nothing stored.

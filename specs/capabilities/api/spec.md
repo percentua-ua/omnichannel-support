@@ -2,7 +2,7 @@
 title: HTTP API and realtime events
 prefix: API
 status: implemented
-version: 8
+version: 10
 ---
 
 # HTTP API and realtime events
@@ -13,22 +13,31 @@ The contract between the backend and the [admin UI](../admin-ui/spec.md). Enums 
 The exact request/response schemas are in [`openapi.json`](openapi.json), generated from the code on every build (API-004).
 The endpoints are ASP.NET Core MVC controllers with attribute routing, one per area (`Api/Controllers`); actions return
 typed results, so the OpenAPI document lists every response.
+Every endpoint except `/health`, the webhooks and `/auth/*` needs `Authorization: Bearer <access token>` and the role
+listed in [auth/spec.md](../auth/spec.md) (AUTH-020..027): 401 without a valid token, 403 without the role.
 
 ## Requirements
 
 - **API-001** Routes with `{id}` shall accept only 24-character hex ObjectIds; anything else returns 404.
 - **API-002** Errors shall be returned as RFC 7807 problem details (`application/problem+json`).
 - **API-003** The endpoints below shall exist with the listed results.
-- **API-006** Every route in the table below except `/health`, `/api/tenants` and `/api/tenants/{id}/icon` shall be served under the tenant prefix: `/api/system/status` is `/api/t/{tenantId}/system/status`, and so on ([TEN-020](../tenancy/spec.md)); an unknown tenant returns 404 (TEN-021) and the routes without the prefix return 404.
+- **API-006** Every route in the table below except `/health`, `/api/tenants`, `/api/tenants/{id}/icon`, `/api/me`, `/api/auth/sessions*` and `/auth/*` shall be served under the tenant prefix: `/api/system/status` is `/api/t/{tenantId}/system/status`, and so on ([TEN-020](../tenancy/spec.md)); an unknown tenant returns 404 (TEN-021) and the routes without the prefix return 404.
 
 | Method | Route | Result |
 | --- | --- | --- |
 | GET | `/health` | 200 `{ status }` |
-| GET | `/api/tenants` | `TenantDto[]` `{ id, name, description, iconUrl }` ordered by id (TEN-023) |
+| POST | `/auth/refresh` (refresh cookie, `X-Requested-With: SupportHub`) | `AccessTokenDto` `{ accessToken, expiresAt }` / 401 / 403 (AUTH-005) |
+| POST | `/auth/logout` (`X-Requested-With: SupportHub`) | 204 / 403 (AUTH-004) |
+| GET | `/api/me` | `MeDto` `{ email, name, isSuperAdmin, tenants[{ id, role }] }` (AUTH-024) |
+| GET | `/api/auth/sessions` | `SessionDto[]` (SuperAdmin, AUTH-027) |
+| DELETE | `/api/auth/sessions/{id}` | 204 / 404 (SuperAdmin) |
+| POST | `/api/auth/sessions/revoke-user` `RevokeUserSessionsRequest { email }` | `RevokedSessionsDto` `{ revoked }` / 400 (SuperAdmin, AUTH-027) |
+| GET | `/api/tenants` | `TenantDto[]` `{ id, name, description, iconUrl }` ordered by id (TEN-023), only the tenants the user may access (AUTH-023) |
 | GET | `/api/tenants/{id}/icon` | `image/svg+xml` with CSP `default-src 'none'; style-src 'unsafe-inline'` and `nosniff` / 404 (TEN-028) |
 | GET | `/api/system/status` | `SystemStatusDto` `{ channels, ai, embeddings, knowledgeSources }` |
 | GET | `/api/conversations?status&before&limit` | `ConversationDto[]` |
 | GET | `/api/conversations/{id}` | `{ conversation, contact }` / 404 |
+| DELETE | `/api/conversations/{id}` | 204 / 404 (TenantAdmin; permanent, INB-030) |
 | GET | `/api/conversations/{id}/messages?before&limit` | `Message[]` newest first |
 | GET | `/api/conversations/{id}/draft` | pending `Draft` / 204 |
 | POST | `/api/conversations/{id}/messages` `{ text }` | 202 message / 400 / 404 / 409 (CHN-062) |
@@ -52,7 +61,9 @@ typed results, so the OpenAPI document lists every response.
 `ConversationDto`: `id, contactId, channel, title, status, lastMessageAt, lastMessagePreview, unreadCount, isDrafting, lastDraftError, replyWindow { state, endsAt }` (CHN-061). `Draft`: `id, conversationId, triggerMessageIds, text, confidence, needsHuman, reason, uncovered, language, searchQuery, citations[], status, finalText, rejectReason, reviewedAt, model, usage, createdAt` (`uncovered`: DRF-011). `Message` has `template { name, language, parameters[] }` (null for normal messages).
 
 Channel webhooks (`/webhooks/{tenantId}/telegram`, `/webhooks/{tenantId}/viber` per tenant, TEN-041; the shared Meta `/webhooks/meta/whatsapp`, `/webhooks/meta/instagram`, CHN-029) are called by the
-channels, not the admin UI; their contract is in the [channel specs](../channels/spec.md).
+channels, not the admin UI; their contract is in the [channel specs](../channels/spec.md). Each authenticates the sender before
+parsing: Telegram by `X-Telegram-Bot-Api-Secret-Token` (CHN-015, CHN-016), Viber by `X-Viber-Content-Signature` (CHN-050), Meta by
+`X-Hub-Signature-256` (CHN-026); a missing or wrong header is 401.
 The Confluence webhook `POST /webhooks/confluence` (header `X-Webhook-Secret`; body ignored, ≤ 64 KB) is called by a
 Confluence Automation rule (not implemented yet: that spec is a draft) and answers 202 (sync queued or already queued) / 401 / 404 (disabled) / 409 (sync disabled) /
 413; its contract is in [knowledge/confluence-webhook.md](../knowledge/confluence-webhook.md) (KNW-040..047).
@@ -62,7 +73,7 @@ Confluence Automation rule (not implemented yet: that spec is a draft) and answe
 
 ### Realtime
 
-- **API-010** The SignalR hub `/hubs/t/{tenantId}/inbox` shall emit `inboxChanged` `{ entity: "conversation" | "message" | "draft", id, conversationId }` for every insert, update or replace in `conversations`, `messages` and `drafts`, sourced from that tenant's MongoDB change stream (TEN-053).
+- **API-010** The SignalR hub `/hubs/t/{tenantId}/inbox` shall emit `inboxChanged` `{ entity: "conversation" | "message" | "draft", id, conversationId }` for every insert, update or replace in `conversations`, `messages` and `drafts`, and for every deleted conversation (INB-030; `entity: "conversation"`, the deletes of its messages and drafts are not sent), sourced from that tenant's MongoDB change stream (TEN-053).
 - **API-011** The change stream shall resume after transient errors and restart from "now" when its resume point is lost.
 - **API-012** The built admin UI shall be served from `wwwroot` with fallback to `index.html`.
 

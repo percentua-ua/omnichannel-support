@@ -1,6 +1,7 @@
 using MongoDB.Bson;
 using MongoDB.Driver;
 using SupportHub.DataLayer.Mongo;
+using SupportHub.DataLayer.Transactions;
 
 namespace SupportHub.DataLayer.Repositories;
 
@@ -32,6 +33,18 @@ internal sealed class AttachmentImageRepository(MongoContext context) : IAttachm
                      & Builders<BsonDocument>.Filter.Gt("expireAt", now);
         var document = await context.AttachmentImages.Find(filter).FirstOrDefaultAsync(cancellationToken);
         return document is null ? null : new StoredImage(document["mimeType"].AsString, document["bytes"].AsByteArray);
+    }
+
+    public Task DeleteForMessagesAsync(IReadOnlyCollection<string> messageIds, IDbSession? session, CancellationToken cancellationToken)
+    {
+        if (messageIds.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+        var filter = Builders<BsonDocument>.Filter.In("messageId", messageIds);
+        return session.Handle() is { } handle
+            ? context.AttachmentImages.DeleteManyAsync(handle, filter, cancellationToken: cancellationToken)
+            : context.AttachmentImages.DeleteManyAsync(filter, cancellationToken);
     }
 
     private static string Key(string messageId, int index) => $"{messageId}:{index}";

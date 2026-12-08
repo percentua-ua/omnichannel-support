@@ -2,7 +2,7 @@
 title: Tenants
 prefix: TEN
 status: implemented
-version: 6
+version: 8
 ---
 
 # Tenants
@@ -23,7 +23,7 @@ The tenant catalog (display name, description, icon) and the tenant list API are
   space `BAGS`, Telegram only). Both databases start empty. Each tenant has all of its own settings and its own
   assistant shop rules ([AST-040](../assistant-rules/spec.md)). WhatsApp and Instagram webhooks are shared URLs routed
   by recipient ([CHN-024, CHN-029](../channels/meta.md)).
-- Out: authentication and roles (later: Google sign-in; superadmin / tenant-admin / tenant-operator, ADR 0014),
+- Out: authentication and roles (Google sign-in, per-tenant roles: [auth/spec.md](../auth/spec.md), ADR 0015),
   adding tenants at runtime, an eval set for `bags` (follow-up).
 
 ## Requirements
@@ -38,7 +38,7 @@ The tenant catalog (display name, description, icon) and the tenant list API are
 - **TEN-006** If two tenants have the same `WhatsApp:PhoneNumberId` or `Instagram:AccountId` (the shared Meta webhooks are routed by them), the system shall refuse to start, naming both tenants and the key but not the value.
 - **TEN-007** *Removed* (v5): every tenant sets all of its own settings (TEN-009), so there are no tenant-only keys to look for outside `Tenants`; top-level copies of tenant settings are simply not read.
 - **TEN-008** When configuration validation fails, the system shall report every problem found in one startup error, without secret values.
-- **TEN-009** Each tenant shall read all of its settings only from `Tenants:<id>:` (`Anthropic`, `Voyage`, `Embeddings`, `Ollama`, `Meta`, the channels, the knowledge sources, `Inbox`, `Images`, `Assistant`), with no fallback to top-level keys; only `Serilog`, `Tracing`, `Mongo:ConnectionString`, `Simulator` and `AllowedHosts` are global. If a configured channel or provider section of a tenant is incomplete (for example `Telegram:BotToken` without `Telegram:WebhookSecret`, or Instagram or WhatsApp configured without `Meta:AppSecret` and `Meta:VerifyToken`), the system shall refuse to start, naming the tenant and the section but not the values.
+- **TEN-009** Each tenant shall read all of its settings only from `Tenants:<id>:` (`Anthropic`, `Voyage`, `Embeddings`, `Ollama`, `Meta`, the channels, the knowledge sources, `Inbox`, `Images`, `Assistant`), with no fallback to top-level keys; only `Serilog`, `Tracing`, `Mongo:ConnectionString`, `Simulator` and `AllowedHosts` are global. If a configured channel or provider section of a tenant is incomplete (for example WhatsApp with only some of `AccessToken`, `PhoneNumberId` and `BusinessAccountId`, or Instagram or WhatsApp configured without `Meta:AppSecret` and `Meta:VerifyToken`; Telegram needs only `BotToken`, its webhook secret is derived from it, CHN-015), the system shall refuse to start, naming the tenant and the section but not the values.
 - **TEN-010** If a tenant's optional `Assistant:PromptsFile` is set and the file (absolute, or relative to the content root) doesn't exist, is larger than 32 KB, isn't a YAML map of strings, has a key that isn't a default prompt key or an empty value, the system shall refuse to start, naming the path and the problem ([AST-040](../assistant-rules/spec.md)).
 - **TEN-014** The system shall read its settings files from `appsettings.yaml` and then `appsettings.{Environment}.yaml` in the content root, each optional and each overriding the one before; user secrets, environment variables and command-line arguments shall override both. `appsettings*.json` files shall not be read. If a settings file is not valid YAML, its root is not a map, or it sets the same key twice (keys are case-insensitive), the system shall refuse to start, naming the file.
 
@@ -89,7 +89,7 @@ The tenant catalog (display name, description, icon) and the tenant list API are
 - **TEN-005.a** Given both tenants with `Mongo:Database = supporthub_x`, then startup fails naming both tenants; given `supporthub.bags`, `admin` or `supporthub_system`, startup fails naming the tenant.
 - **TEN-006.a** Given the same `Instagram:AccountId` for `perfume` and `bags`, then startup fails naming both tenants and `Instagram:AccountId`, and the error text doesn't contain the id.
 - **TEN-008.a** Given a missing `Name` and a duplicate database, then one startup error lists both problems.
-- **TEN-009.a** Given `Tenants:bags:Inbox:DraftDebounce = 00:00:10` and no such key for `perfume`, then `bags` waits 10 s and `perfume` the default 5 s; outside any tenant the settings can't be read. Given `Tenants:bags:Telegram:BotToken` without `WebhookSecret`, startup fails naming `Tenants:bags:Telegram` and not the token. Given `Tenants:bags:Instagram` or `Tenants:bags:WhatsApp` configured without `Meta:AppSecret`, startup fails naming `Tenants:bags:Meta`.
+- **TEN-009.a** Given `Tenants:bags:Inbox:DraftDebounce = 00:00:10` and no such key for `perfume`, then `bags` waits 10 s and `perfume` the default 5 s; outside any tenant the settings can't be read. Given only `Tenants:bags:WhatsApp:AccessToken`, startup fails naming `Tenants:bags:WhatsApp` but not the token. Given `Tenants:bags:Telegram:BotToken` alone, the section is complete (CHN-015). Given `Tenants:bags:Instagram` or `Tenants:bags:WhatsApp` configured without `Meta:AppSecret`, startup fails naming `Tenants:bags:Meta`.
 - **TEN-010.a** Given `Tenants:bags:Assistant:PromptsFile` pointing to a missing file, then startup fails naming the path; given a 33 KB file, a misspelled key `shop_rule` or an empty `shop_rules`, it fails too.
 - **TEN-020.a** Given the app runs, then `GET /api/t/perfume/conversations` is 200 and `GET /api/conversations` is 404.
 - **TEN-021.a** Given no tenant `shoes`, then `GET /api/t/shoes/conversations`, `POST /webhooks/shoes/telegram` and `POST /hubs/t/shoes/inbox/negotiate` return 404; `GET /api/t/Perfume/conversations` returns 404.

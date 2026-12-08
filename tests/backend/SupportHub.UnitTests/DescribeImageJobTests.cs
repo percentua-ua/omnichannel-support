@@ -26,15 +26,20 @@ public sealed class DescribeImageJobTests : IDisposable
     private readonly FakeDownloader _downloader = new();
     private readonly StubHttpHandler _claudeHttp;
     private HttpStatusCode _claudeStatus = HttpStatusCode.OK;
+    private Action _duringClaudeCall = () => { };
 
     public DescribeImageJobTests()
     {
-        _claudeHttp = new StubHttpHandler(_ => (_claudeStatus, JsonSerializer.Serialize(new
+        _claudeHttp = new StubHttpHandler(_ =>
         {
-            content = new object[] { new { type = "thinking", thinking = "" }, new { type = "text", text = DescriptionJson } },
-            stop_reason = "end_turn",
-            usage = new { input_tokens = 1600, output_tokens = 80 }
-        })));
+            _duringClaudeCall();
+            return (_claudeStatus, JsonSerializer.Serialize(new
+            {
+                content = new object[] { new { type = "thinking", thinking = "" }, new { type = "text", text = DescriptionJson } },
+                stop_reason = "end_turn",
+                usage = new { input_tokens = 1600, output_tokens = 80 }
+            }));
+        });
         _messages.Add(new Message
         {
             Id = "m1",
@@ -118,6 +123,30 @@ public sealed class DescribeImageJobTests : IDisposable
         await Handler(downloaders: []).HandleAsync(Job(), TestContext.Current.CancellationToken);
 
         Assert.Equal(ImageDescribeStatus.Skipped, Stored.DescribeStatus);
+    }
+
+    [Fact]
+    [Trait("Req", "INB-030")]
+    public async Task A_message_deleted_while_its_image_is_stored_keeps_no_image_and_skips_claude()
+    {
+        _images.OnSave = () => _messages.Remove("m1");
+
+        await Handler().HandleAsync(Job(), TestContext.Current.CancellationToken);
+
+        Assert.Empty(_images.Saved);
+        Assert.Empty(_claudeHttp.Requests);
+    }
+
+    [Fact]
+    [Trait("Req", "INB-030")]
+    public async Task A_message_deleted_while_claude_describes_it_keeps_no_image()
+    {
+        _duringClaudeCall = () => _messages.Remove("m1");
+
+        await Handler().HandleAsync(Job(), TestContext.Current.CancellationToken);
+
+        Assert.Single(_claudeHttp.Requests);
+        Assert.Empty(_images.Saved);
     }
 
     [Fact]
@@ -245,9 +274,18 @@ public sealed class DescribeImageJobTests : IDisposable
     {
         public List<(string MessageId, int Index, StoredImage Image, DateTime ExpireAt)> Saved { get; } = [];
 
+        public Action OnSave { get; set; } = () => { };
+
         public Task SaveAsync(string messageId, int index, StoredImage image, DateTime createdAt, DateTime expireAt, CancellationToken cancellationToken)
         {
             Saved.Add((messageId, index, image, expireAt));
+            OnSave();
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteForMessagesAsync(IReadOnlyCollection<string> messageIds, IDbSession? session, CancellationToken cancellationToken)
+        {
+            Saved.RemoveAll(s => messageIds.Contains(s.MessageId));
             return Task.CompletedTask;
         }
 
@@ -263,6 +301,8 @@ public sealed class DescribeImageJobTests : IDisposable
 
         public Message Get(string id) => _messages[id];
 
+        public void Remove(string id) => _messages.Remove(id);
+
         public Task<Message?> GetAsync(string id, CancellationToken cancellationToken) => Task.FromResult(_messages.GetValueOrDefault(id));
 
         public Task<List<Message>> ListAsync(string conversationId, DateTime? before, int limit, CancellationToken cancellationToken) =>
@@ -270,10 +310,14 @@ public sealed class DescribeImageJobTests : IDisposable
                 .Where(m => m.ConversationId == conversationId && (before is null || m.SentAt < before))
                 .OrderByDescending(m => m.SentAt).Take(limit).ToList());
 
-        public Task SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken)
+        public Task<bool> SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken)
         {
-            _messages[id].Attachments[index] = attachment;
-            return Task.CompletedTask;
+            if (!_messages.TryGetValue(id, out var message))
+            {
+                return Task.FromResult(false);
+            }
+            message.Attachments[index] = attachment;
+            return Task.FromResult(true);
         }
 
         public Task<bool> ExistsAsync(ChannelType channel, string externalId, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -281,5 +325,6 @@ public sealed class DescribeImageJobTests : IDisposable
         public Task<bool> HasMessagesAfterAsync(string conversationId, DateTime createdAfter, IDbSession? session, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task MarkSentAsync(string id, string externalId, DateTime sentAt, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task MarkFailedAsync(string id, string error, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<DeletedMessages> DeleteByConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

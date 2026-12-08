@@ -64,10 +64,14 @@ internal sealed class DescribeImageJobHandler(
             return;
         }
 
-        attachment = await StoreForOperatorsAsync(message.Id, index, attachment, prepared, cancellationToken);
+        if (await StoreForOperatorsAsync(message.Id, index, attachment, prepared, cancellationToken) is not { } stored)
+        {
+            return;
+        }
+        attachment = stored;
         var description = await DescribeAsync(message, prepared, cancellationToken);
 
-        await messages.SetAttachmentAsync(message.Id, index, attachment with
+        var saved = await messages.SetAttachmentAsync(message.Id, index, attachment with
         {
             DescribeStatus = ImageDescribeStatus.Done,
             Description = description.Description,
@@ -77,6 +81,11 @@ internal sealed class DescribeImageJobHandler(
             DescribedAt = clock.GetUtcNow().UtcDateTime,
             DescribeError = null
         }, cancellationToken);
+        if (!saved)
+        {
+            await DeletedMeanwhileAsync(message.Id, index, cancellationToken);
+            return;
+        }
 
         logger.LogInformation("Image {AttachmentIndex} of message {MessageId} described as {ImageKind} ({Width}×{Height})",
             index, message.Id, description.Kind, prepared.Width, prepared.Height);
@@ -142,9 +151,9 @@ internal sealed class DescribeImageJobHandler(
 
     /// <summary>
     /// IMG-040, IMG-041: keeps the prepared image for operators before Claude is called, so it can be opened even if the
-    /// description fails. Returns the attachment as saved.
+    /// description fails. Returns the attachment as saved, or null when the message was deleted meanwhile (INB-030).
     /// </summary>
-    private async Task<Attachment> StoreForOperatorsAsync(string messageId, int index, Attachment attachment, PreparedImage prepared, CancellationToken cancellationToken)
+    private async Task<Attachment?> StoreForOperatorsAsync(string messageId, int index, Attachment attachment, PreparedImage prepared, CancellationToken cancellationToken)
     {
         var settings = imageOptions.Value;
         if (!settings.StoreForOperators || attachment.HasImage)
@@ -156,8 +165,19 @@ internal sealed class DescribeImageJobHandler(
         await images.SaveAsync(messageId, index, new StoredImage(prepared.MimeType, prepared.Bytes),
             now, now.AddDays(settings.RetentionDays), cancellationToken);
         var stored = attachment with { HasImage = true };
-        await messages.SetAttachmentAsync(messageId, index, stored, cancellationToken);
+        if (!await messages.SetAttachmentAsync(messageId, index, stored, cancellationToken))
+        {
+            await DeletedMeanwhileAsync(messageId, index, cancellationToken);
+            return null;
+        }
         return stored;
+    }
+
+    /// <summary>INB-030: the conversation was deleted while the job ran; the image it may have stored goes too.</summary>
+    private async Task DeletedMeanwhileAsync(string messageId, int index, CancellationToken cancellationToken)
+    {
+        await images.DeleteForMessagesAsync([messageId], session: null, cancellationToken);
+        logger.LogWarning("Image {AttachmentIndex} of message {MessageId}: the message was deleted while it was described", index, messageId);
     }
 
     /// <summary>Asks Claude to describe the image in the light of the customer's recent text (IMG-013, IMG-014).</summary>

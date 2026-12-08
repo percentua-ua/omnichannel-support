@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Google sign-in, users and roles from configuration, and the authorization policies (specs/capabilities/auth). -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SupportHub.Common\SupportHub.Common.csproj" />
+    <ProjectReference Include="..\SupportHub.Core\SupportHub.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SupportHub.Api" />
+    <InternalsVisibleTo Include="SupportHub.UnitTests" />
+    <InternalsVisibleTo Include="SupportHub.ApiTests" />
+  </ItemGroup>
+
+</Project>

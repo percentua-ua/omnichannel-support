@@ -42,6 +42,10 @@ public static class DependencyInjection
         services.AddSingleton<IKnowledgeDocumentRepository, KnowledgeDocumentRepository>();
         services.AddSingleton<IAttachmentImageRepository, AttachmentImageRepository>();
 
+        // Sign-in sessions: a shared database, not a tenant one (AUTH-004).
+        services.AddOptions<AuthStoreOptions>().Bind(configuration.GetSection(AuthStoreOptions.SectionName));
+        services.AddSingleton<IAuthSessionRepository, AuthSessionRepository>();
+
         return services;
     }
 }

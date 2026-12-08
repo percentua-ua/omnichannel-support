@@ -74,8 +74,7 @@ public static class DependencyInjection
 
     private static void AddTelegram(IServiceCollection services, IConfiguration configuration, TenantSettings tenants)
     {
-        services.AddTenantOptions<TelegramOptions>(configuration, tenants, TelegramOptions.SectionName,
-            o => !o.IsEnabled || !string.IsNullOrWhiteSpace(o.WebhookSecret), "WebhookSecret is required when BotToken is set");
+        services.AddTenantOptions<TelegramOptions>(configuration, tenants, TelegramOptions.SectionName);
         services.AddSingleton<TelegramUpdateProcessor>();
         services.AddHttpClient(nameof(TelegramBotClient)).ForSingletonConsumers();
         // The bot client takes its token at construction; it is cheap, so every use builds one for the current tenant.

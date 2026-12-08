@@ -36,6 +36,12 @@ public interface IJobRepository
     /// <summary>True when a job of <paramref name="type"/> is waiting in the queue (pending, not yet running).</summary>
     Task<bool> HasPendingAsync(string type, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes every job of the conversation that is not running right now (pending, done or dead). Running jobs finish
+    /// on their own and find nothing left to work on.
+    /// </summary>
+    Task DeleteNotRunningForConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken);
+
     /// <summary>Newest first.</summary>
     Task<List<Job>> ListAsync(JobStatus? status, int limit, CancellationToken cancellationToken);
 }

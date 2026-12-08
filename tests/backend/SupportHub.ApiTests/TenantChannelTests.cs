@@ -5,22 +5,26 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using SupportHub.Common.Dtos;
 using SupportHub.Common.Enums;
+using SupportHub.Integrations.Telegram;
 
 namespace SupportHub.ApiTests;
 
-/// <summary>Telegram configured for <c>bags</c> only, with invented secrets.</summary>
+/// <summary>Telegram configured for <c>bags</c> only, with invented bot tokens.</summary>
 public sealed class TenantChannelTests
 {
+    private const string BagsBotToken = "123456:INVENTED-BAGS";
+    private const string PerfumeBotToken = "654321:INVENTED-PERFUME";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private static string SecretOf(string botToken) => new TelegramOptions { BotToken = botToken }.WebhookSecret;
 
     private static ApiFactory Factory() => new()
     {
         Settings = new Dictionary<string, string?>
         {
-            ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED-BAGS",
-            ["Tenants:bags:Telegram:WebhookSecret"] = "bags-secret",
-            ["Tenants:perfume:Telegram:BotToken"] = "654321:INVENTED-PERFUME",
-            ["Tenants:perfume:Telegram:WebhookSecret"] = "perfume-secret"
+            ["Tenants:bags:Telegram:BotToken"] = BagsBotToken,
+            ["Tenants:perfume:Telegram:BotToken"] = PerfumeBotToken
         }
     };
 
@@ -32,8 +36,7 @@ public sealed class TenantChannelTests
         {
             Settings = new Dictionary<string, string?>
             {
-                ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED-BAGS",
-                ["Tenants:bags:Telegram:WebhookSecret"] = "bags-secret"
+                ["Tenants:bags:Telegram:BotToken"] = BagsBotToken
             }
         };
         using var client = factory.CreateClient();
@@ -53,8 +56,7 @@ public sealed class TenantChannelTests
         {
             Settings = new Dictionary<string, string?>
             {
-                ["Tenants:bags:Telegram:BotToken"] = "123456:INVENTED-BAGS",
-                ["Tenants:bags:Telegram:WebhookSecret"] = "bags-secret"
+                ["Tenants:bags:Telegram:BotToken"] = BagsBotToken
             }
         };
         using var client = factory.CreateClient();
@@ -66,7 +68,7 @@ public sealed class TenantChannelTests
                 // An update without a message: accepted and ignored, nothing to store.
                 Content = new StringContent("""{"update_id":1}""", Encoding.UTF8, "application/json")
             };
-            request.Headers.Add("X-Telegram-Bot-Api-Secret-Token", "bags-secret");
+            request.Headers.Add("X-Telegram-Bot-Api-Secret-Token", SecretOf(BagsBotToken));
             using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
             return response.StatusCode;
         }
@@ -85,7 +87,7 @@ public sealed class TenantChannelTests
         {
             Content = new StringContent("{}", Encoding.UTF8, "application/json")
         };
-        request.Headers.Add("X-Telegram-Bot-Api-Secret-Token", "perfume-secret");
+        request.Headers.Add("X-Telegram-Bot-Api-Secret-Token", SecretOf(PerfumeBotToken));
 
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 

@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { createTokenManager, type TokenManager } from "@/auth/tokenManager";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
@@ -18,6 +19,9 @@ export type SystemStatus = Schemas["SystemStatusDto"];
 export type ReplyWindow = Schemas["ReplyWindowDto"];
 export type WhatsAppTemplate = Schemas["WhatsAppTemplateDto"];
 export type Tenant = Schemas["TenantDto"];
+export type Me = Schemas["MeDto"];
+export type TenantRole = Schemas["TenantRole"];
+export type Session = Schemas["SessionDto"];
 
 /** A failed API call; `message` is the problem details `detail` (API-002) when present. */
 export class ApiError extends Error {
@@ -40,12 +44,58 @@ function unwrap<T>({ data, error, response }: Result<T>): T {
   return data as T;
 }
 
-/** The API without a tenant: the tenant list, and a factory for one tenant's API. */
+function withToken(request: Request, token: string | null) {
+  if (!token) {
+    return request;
+  }
+  const headers = new Headers(request.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return new Request(request, { headers });
+}
+
+/**
+ * AUTH-044: every call carries the access token; a 401 refreshes it once (single-flight) and retries once, and when the
+ * refresh fails the app is told to show the sign-in page.
+ */
+export function createAuthorizedFetch(fetchImpl: typeof fetch, tokens: TokenManager): typeof fetch {
+  return async (input, init) => {
+    const request = new Request(input, init);
+    const retry = request.clone();
+    const response = await fetchImpl(withToken(request, tokens.current()));
+    if (response.status !== 401) {
+      return response;
+    }
+    const token = await tokens.refresh();
+    if (!token) {
+      tokens.signOut();
+      return response;
+    }
+    return fetchImpl(withToken(retry, token));
+  };
+}
+
+/** The API without a tenant: sign-in state, the user, the tenant list, sessions, and a factory for one tenant's API. */
 export function createApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)) {
-  const client = createClient<paths>({ baseUrl: window.location.origin, fetch: fetchImpl });
+  const tokens = createTokenManager(fetchImpl);
+  const authorizedFetch = createAuthorizedFetch(fetchImpl, tokens);
+  const client = createClient<paths>({ baseUrl: window.location.origin, fetch: authorizedFetch });
   return {
+    auth: tokens,
+    me: async () => unwrap(await client.GET("/api/me")),
     tenants: async () => unwrap(await client.GET("/api/tenants")),
-    tenant: (tenantId: string) => createTenantApi(client, fetchImpl, tenantId),
+    tenant: (tenantId: string) => createTenantApi(client, authorizedFetch, tenantId),
+    /** A protected file (icon, attachment image, knowledge file) as a Blob: `<img>` and links cannot send the token. */
+    blob: async (path: string) => {
+      const response = await authorizedFetch(new URL(path, window.location.origin));
+      if (!response.ok) {
+        throw new ApiError(response.status, `Request failed (${response.status})`);
+      }
+      return response.blob();
+    },
+    sessions: async () => unwrap(await client.GET("/api/auth/sessions")),
+    revokeSession: async (id: string) => unwrap(await client.DELETE("/api/auth/sessions/{id}", { params: { path: { id } } })),
+    /** AUTH-027: the email goes in the body, never in the URL. */
+    revokeUserSessions: async (email: string) => unwrap(await client.POST("/api/auth/sessions/revoke-user", { body: { email } })),
   };
 }
 
@@ -63,6 +113,7 @@ function createTenantApi(client: ReturnType<typeof createClient<paths>>, fetchIm
     conversations: async (status?: ConversationStatus) =>
       unwrap(await client.GET("/api/t/{tenantId}/conversations", { params: { path: { tenantId }, query: { status, limit: 100 } } })),
     conversation: async (conversationId: string) => unwrap(await client.GET("/api/t/{tenantId}/conversations/{id}", id(conversationId))),
+    deleteConversation: async (conversationId: string) => unwrap(await client.DELETE("/api/t/{tenantId}/conversations/{id}", id(conversationId))),
     messages: async (conversationId: string) =>
       unwrap(
         await client.GET("/api/t/{tenantId}/conversations/{id}/messages", {

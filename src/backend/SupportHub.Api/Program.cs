@@ -8,6 +8,7 @@ using SupportHub.Api.Controllers;
 using SupportHub.Api.Mapping;
 using SupportHub.Api.Observability;
 using SupportHub.Api.Realtime;
+using SupportHub.Auth;
 using SupportHub.Core;
 using SupportHub.Core.Configuration;
 using SupportHub.Core.Tenancy;
@@ -23,13 +24,18 @@ var isOpenApiGeneration = Assembly.GetEntryAssembly()?.GetName().Name == "GetDoc
 
 // The tenants are read and validated once, before the container is built; any problem stops startup.
 var tenants = isOpenApiGeneration ? TenantSettings.None : TenantSettings.Load(builder.Configuration, builder.Environment.ContentRootPath);
+// Users and roles come from configuration only (AUTH-010); same rule: any problem stops startup.
+var users = isOpenApiGeneration ? AuthSettings.None : AuthSettings.Load(builder.Configuration, tenants);
 
 builder.AddSupportHubObservability();
 builder.Services
     .AddDataLayer(builder.Configuration)
     .AddCore(builder.Configuration, tenants)
-    .AddIntegrations(builder.Configuration, tenants);
+    .AddIntegrations(builder.Configuration, tenants)
+    .AddSupportHubAuth(users);
 builder.Services.AddHostedService<InboxChangeNotifier>();
+builder.Services.AddSingleton<HubSessionRegistry>();
+builder.Services.AddHostedService<HubSessionMonitor>();
 
 builder.Services.Configure<RouteOptions>(options => options.SetParameterPolicy<ObjectIdRouteConstraint>(ObjectIdRouteConstraint.Name));
 // Controllers return typed IResults (written with the HTTP JSON options) and bind request bodies with the MVC JSON options.
@@ -51,7 +57,8 @@ builder.Services.AddControllers(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
-    });
+    })
+    .AddSupportHubAuthControllers();
 builder.Services.AddSignalR().AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, _, _) =>
@@ -79,17 +86,19 @@ app.UseStatusCodePages();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-// Routing first, so the tenant in the path is known before any endpoint (and, later, authorization) runs.
+// Routing first, so the tenant in the path is known before authorization (ADR 0014, 0015) and any endpoint run.
 app.UseRouting();
 app.UseTenantResolution();
+app.UseSupportHubAuth();
 
 app.MapOpenApi();
 app.MapControllers();
 app.MapHub<InboxHub>(InboxHub.Route);
-foreach (var prefix in new[] { "/api", "/hubs", "/webhooks" })
+// Unknown routes and the UI shell are anonymous (AUTH-020): a 404 or the sign-in page reveals nothing.
+foreach (var prefix in new[] { "/api", "/hubs", "/webhooks", "/auth" })
 {
-    app.MapFallback($"{prefix}/{{**path}}", () => Results.NotFound()).ExcludeFromDescription();
+    app.MapFallback($"{prefix}/{{**path}}", () => Results.NotFound()).ExcludeFromDescription().AllowAnonymous();
 }
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Run();

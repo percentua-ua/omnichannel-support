@@ -64,3 +64,5 @@ if ($tunnel -and $metaAppId) {
 }
 
 Write-Host "Ready: http://localhost:5080 (UI/API), http://localhost:3000 (Grafana). Stop: ./scripts/dev/stop-local.ps1" -ForegroundColor Green
+# Sign-in works only here, not through the tunnel (the tunnel serves webhooks); see README "Google sign-in".
+Write-Host "Sign in at http://localhost:5080" -ForegroundColor Green

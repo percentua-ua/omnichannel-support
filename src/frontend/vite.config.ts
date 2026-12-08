@@ -28,6 +28,9 @@ export default defineConfig({
     proxy: {
       "/api": api,
       "/hubs": { target: api, ws: true },
+      // Sign-in (AUTH-001): the Host header stays localhost:5173, so Google returns to http://localhost:5173/signin-google.
+      "/auth": { target: api, changeOrigin: false },
+      "/signin-google": { target: api, changeOrigin: false },
     },
     fs: { allow: [".", tests] },
   },

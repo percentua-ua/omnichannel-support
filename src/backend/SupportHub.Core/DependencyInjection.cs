@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddSingleton<InboxIngestService>();
         services.AddSingleton<ReplyService>();
         services.AddSingleton<InboxQueries>();
+        services.AddSingleton<ConversationDeletionService>();
         services.AddSingleton<IJobHandler, SendReplyJobHandler>();
     }
 

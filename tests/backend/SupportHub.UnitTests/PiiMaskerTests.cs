@@ -19,4 +19,24 @@ public sealed class PiiMaskerTests
     [InlineData("tracking 20450012345678")]
     public void Keeps_numbers_that_are_not_cards(string input) =>
         Assert.Equal(input, PiiMasker.Mask(input));
+
+    [Theory]
+    [Trait("Req", "AUTH-009")]
+    [InlineData("jane.doe@example.com", "ja***@example.com")]
+    [InlineData("a@example.com", "a***@example.com")]
+    [InlineData("not-an-email", "[email]")]
+    [InlineData("@example.com", "[email]")]
+    [InlineData(null, "[email]")]
+    public void Emails_are_masked_for_logs(string? email, string expected) =>
+        Assert.Equal(expected, PiiMasker.MaskEmail(email));
+
+    [Theory]
+    [Trait("Req", "AUTH-009")]
+    [InlineData("?access_token=abc.DEF-123&id=1", "?access_token=***&id=1")]
+    [InlineData("/hubs/t/perfume/inbox?id=1&access_token=abc", "/hubs/t/perfume/inbox?id=1&access_token=***")]
+    [InlineData("GET http://localhost/hubs/t/perfume/inbox?ACCESS_TOKEN=abc HTTP/1.1", "GET http://localhost/hubs/t/perfume/inbox?ACCESS_TOKEN=*** HTTP/1.1")]
+    [InlineData("?id=1&my_access_token=abc", "?id=1&my_access_token=abc")]
+    [InlineData("no token here", "no token here")]
+    public void Access_tokens_in_query_strings_are_masked(string text, string expected) =>
+        Assert.Equal(expected, PiiMasker.MaskAccessTokens(text));
 }

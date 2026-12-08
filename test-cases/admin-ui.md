@@ -109,3 +109,11 @@ delivery error; the conversation is marked read; the simulator form only shows w
 
 **Steps:** Open Knowledge; upload a `.md` file; view an uploaded file; delete it and confirm.
 **Expected:** The upload is sent as `files`; the file's Markdown is shown; the delete request is sent and the list refreshes.
+
+### TC-UI-014 — Delete chat
+- **Refs:** UI-016
+- **Level:** unit · **Type:** functional · **Priority:** high
+- **Automation:** automated — `tests/frontend/features/inbox/ConversationView.test.tsx`
+
+**Steps:** As TenantAdmin open a conversation, click Delete chat and confirm; repeat and cancel; open it as an Operator.
+**Expected:** The confirmation says it is permanent; after confirming `DELETE /api/t/perfume/conversations/c1` is sent and the list is shown; cancelling sends nothing; the Operator has no Delete chat button.

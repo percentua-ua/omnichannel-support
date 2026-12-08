@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SupportHub.Common.Helpers;
@@ -20,6 +21,7 @@ namespace SupportHub.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("webhooks/meta")]
+[AllowAnonymous]
 [Tags("Webhooks")]
 // The 403 and 404 of the handshake have no body.
 [ProducesErrorResponseType(typeof(void))]

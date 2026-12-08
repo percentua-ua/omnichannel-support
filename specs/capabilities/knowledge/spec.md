@@ -2,7 +2,7 @@
 title: Knowledge sync and search
 prefix: KNW
 status: implemented
-version: 6
+version: 7
 ---
 
 # Knowledge sync and search
@@ -32,7 +32,7 @@ Knowledge is per tenant ([TEN-052](../tenancy/spec.md)): each tenant has its own
 - **KNW-012** Re-indexing shall upsert chunks by deterministic id (`source:sourceId:chunkIndex`) and then delete leftover higher indexes, so a document is never missing from search. Both steps run in one transaction, so a failed re-index leaves the old chunks (and the old version on chunk 0, which KNW-010 compares) and the next sync re-indexes the document again.
 - **KNW-013** Sections shall be packed into chunks of at most 2,400 characters; small sections are merged, larger ones split by paragraph, sentence, then word, with ~300 characters overlap between pieces of one section. Empty sections are skipped.
 - **KNW-014** Each chunk shall be embedded as `"<title> > <heading path>\n\n<text>"` with the selected embeddings provider (KNW-017); Voyage gets `input_type: document` and `Voyage:Dimensions`.
-- **KNW-015** The sync shall run per tenant as a `knowledge_sync` job on startup, after uploads and deletes (KNW-007), and on demand (`POST /api/t/{tenantId}/knowledge/sync`). The daily run comes from the `knowledge-sync-cron` container, which on `KNOWLEDGE_SYNC_CRON` (default `0 3 * * *`) in `KNOWLEDGE_SYNC_TZ` (default `UTC`) reads `GET <KNOWLEDGE_SYNC_API>/api/tenants` (default `http://api:8080`) and calls that endpoint for every tenant, continuing after a failed tenant and exiting non-zero if any failed. At most one sync per tenant may wait in the queue; a sync requested while another runs is queued behind it.
+- **KNW-015** The sync shall run per tenant as a `knowledge_sync` job on startup, after uploads and deletes (KNW-007), and on demand (`POST /api/t/{tenantId}/knowledge/sync`). The daily run comes from the `knowledge-sync-cron` container, which on `KNOWLEDGE_SYNC_CRON` (default `0 3 * * *`) in `KNOWLEDGE_SYNC_TZ` (default `UTC`) reads `GET <KNOWLEDGE_SYNC_API>/api/tenants` (default `http://api:8080`) with `Authorization: Bearer <KNOWLEDGE_SYNC_TOKEN>` (the API service token, [AUTH-026](../auth/spec.md)) and calls that endpoint for every tenant, continuing after a failed tenant and exiting non-zero if any failed. At most one sync per tenant may wait in the queue; a sync requested while another runs is queued behind it.
 - **KNW-016** Each sync shall record per source: last run, last success, documents seen/changed/deleted, chunks written, last error.
 
 ### Embeddings provider

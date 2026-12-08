@@ -3,17 +3,22 @@ import { render } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { ApiProvider, TenantProvider } from "@/api/ApiProvider";
-import { createApi, type ConversationDto, type Draft, type SystemStatus, type Tenant } from "@/api/client";
+import { createApi, type ConversationDto, type Draft, type Me, type SystemStatus, type Tenant } from "@/api/client";
+import { MeProvider } from "@/auth/MeProvider";
 
 /** `text` sends a plain body (e.g. a Markdown file) instead of JSON. */
 type Reply = { status?: number; body?: unknown; text?: string };
-type Handler = (request: { url: URL; params: Record<string, string>; body: unknown }) => Reply;
+type Handler = (request: { url: URL; params: Record<string, string>; body: unknown; headers: Headers }) => Reply;
 export type Call = { method: string; path: string; search: URLSearchParams; body: unknown };
 
-/** In-memory backend: routes like `"GET /api/conversations/:id"` → handler. Unmatched routes return 404. */
+/**
+ * In-memory backend: routes like `"GET /api/conversations/:id"` → handler. Unmatched routes return 404. Signed in as
+ * a SuperAdmin unless `POST /auth/refresh` or `GET /api/me` are overridden.
+ */
 export function fakeBackend(routes: Record<string, Handler>) {
   const calls: Call[] = [];
-  const compiled = Object.entries(routes).map(([key, handler]) => {
+  const requests: Request[] = [];
+  const compiled = Object.entries({ ...signedIn, ...routes }).map(([key, handler]) => {
     const [method, pattern] = key.split(" ") as [string, string];
     const names: string[] = [];
     const regex = new RegExp(`^${pattern.replace(/:(\w+)/g, (_, name: string) => (names.push(name), "([^/]+)"))}$`);
@@ -23,6 +28,7 @@ export function fakeBackend(routes: Record<string, Handler>) {
   const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
+    requests.push(request.clone());
     const body = await readBody(request);
     calls.push({ method: request.method, path: url.pathname, search: url.searchParams, body });
 
@@ -30,7 +36,7 @@ export function fakeBackend(routes: Record<string, Handler>) {
       const match = route.method === request.method ? route.regex.exec(url.pathname) : null;
       if (match) {
         const params = Object.fromEntries(route.names.map((n, i) => [n, match[i + 1]!]));
-        const reply = route.handler({ url, params, body });
+        const reply = route.handler({ url, params, body, headers: request.headers });
         const status = reply.status ?? 200;
         if (reply.text !== undefined) {
           return new Response(reply.text, { status, headers: { "Content-Type": "text/markdown; charset=utf-8" } });
@@ -46,7 +52,7 @@ export function fakeBackend(routes: Record<string, Handler>) {
     return new Response(null, { status: 404 });
   };
 
-  return { fetch: fetch as typeof globalThis.fetch, calls };
+  return { fetch: fetch as typeof globalThis.fetch, calls, requests };
 }
 
 /** JSON bodies are parsed; multipart bodies become `{ field: [file names] }`. */
@@ -60,6 +66,25 @@ async function readBody(request: Request): Promise<unknown> {
   const text = await request.text();
   return text ? JSON.parse(text) : undefined;
 }
+
+export const me = (overrides: Partial<Me> = {}): Me => ({
+  email: "admin@example.test",
+  name: "Invented Admin",
+  isSuperAdmin: true,
+  tenants: [
+    { id: "bags", role: "TenantAdmin" },
+    { id: "perfume", role: "TenantAdmin" },
+  ],
+  ...overrides,
+});
+
+/** An Operator of `perfume` only. */
+export const operatorMe = me({ email: "operator@example.test", isSuperAdmin: false, tenants: [{ id: "perfume", role: "Operator" }] });
+
+const signedIn: Record<string, Handler> = {
+  "POST /auth/refresh": () => ({ body: { accessToken: "token-1", expiresAt: "2099-01-01T00:00:00Z" } }),
+  "GET /api/me": () => ({ body: me() }),
+};
 
 export const tenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   id: "perfume",
@@ -77,14 +102,16 @@ export function inTenant(value: Tenant = tenant()) {
 }
 
 /** Feature components render inside `perfume` (the app shell resolves the tenant itself, from `GET /api/tenants`). */
-export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeBackend>, path = "/t/perfume/inbox") {
+export function renderWithApi(ui: ReactElement, backend: ReturnType<typeof fakeBackend>, path = "/t/perfume/inbox", user: Me = me()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const api = createApi(backend.fetch);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ApiProvider api={api}>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[path]}>
-          <TenantProvider tenant={tenant()}>{children}</TenantProvider>
+          <MeProvider me={user}>
+            <TenantProvider tenant={tenant()}>{children}</TenantProvider>
+          </MeProvider>
         </MemoryRouter>
       </QueryClientProvider>
     </ApiProvider>

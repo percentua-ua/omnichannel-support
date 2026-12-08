@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router";
 import type { ConversationStatus } from "@/api/client";
 import { useSystemStatus } from "@/api/queries";
+import { useIsTenantAdmin } from "@/auth/useAccess";
 import { ConversationList } from "./ConversationList";
 import { ConversationView } from "./ConversationView";
 import { SimulatorForm } from "./SimulatorForm";
@@ -10,7 +11,9 @@ export function InboxPage() {
   const { conversationId } = useParams();
   const [status, setStatus] = useState<ConversationStatus | undefined>();
   const { data: system } = useSystemStatus();
-  const simulator = system?.channels.includes("Simulator") ?? false;
+  // AUTH-043: the simulator is a TenantAdmin action.
+  const isAdmin = useIsTenantAdmin();
+  const simulator = isAdmin && (system?.channels.includes("Simulator") ?? false);
 
   return (
     <div className="grid h-full grid-cols-[22rem_1fr]">

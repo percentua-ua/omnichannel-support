@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using Mapster;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using SupportHub.Auth;
 using SupportHub.Common.Dtos;
 using SupportHub.Core.Knowledge;
 using SupportHub.DataLayer.Repositories;
@@ -13,6 +15,7 @@ namespace SupportHub.Api.Controllers;
 /// <summary>The tenant's knowledge base: sync, search and uploaded Markdown documents (KNW-005..007).</summary>
 [ApiController]
 [Route("api/t/{tenantId}/knowledge")]
+[Authorize(Policy = AuthPolicies.TenantOperator)]
 [Tags("Knowledge")]
 public sealed class KnowledgeController(KnowledgeDocumentService documents) : ControllerBase
 {
@@ -26,6 +29,8 @@ public sealed class KnowledgeController(KnowledgeDocumentService documents) : Co
     }
 
     [HttpPost("sync")]
+    [Authorize(Policy = AuthPolicies.TenantAdmin)]
+    [AllowServiceToken]
     public async Task<Results<Accepted, ProblemHttpResult>> Sync(
         KnowledgeSyncRequest request,
         [FromServices] KnowledgeSyncTrigger trigger,
@@ -64,6 +69,7 @@ public sealed class KnowledgeController(KnowledgeDocumentService documents) : Co
         TypedResults.Ok((await documents.ListAsync(ct)).Adapt<List<KnowledgeDocumentDto>>());
 
     [HttpPost("documents")]
+    [Authorize(Policy = AuthPolicies.TenantAdmin)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<Results<Ok<List<KnowledgeDocumentDto>>, ProblemHttpResult>> UploadDocuments([Required] IFormFileCollection files, CancellationToken ct)
     {
@@ -94,6 +100,7 @@ public sealed class KnowledgeController(KnowledgeDocumentService documents) : Co
             : TypedResults.NotFound();
 
     [HttpDelete("documents/{id:objectId}")]
+    [Authorize(Policy = AuthPolicies.TenantAdmin)]
     public async Task<Results<NoContent, NotFound>> DeleteDocument(string id, CancellationToken ct) =>
         await documents.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 }

@@ -24,6 +24,11 @@ public interface IMessageRepository
 
     Task MarkFailedAsync(string id, string error, CancellationToken cancellationToken);
 
+    /// <summary>Deletes every message of the conversation.</summary>
+    /// <returns>The ids of the deleted messages and of their raw events, for deleting what hangs off them.</returns>
+    Task<DeletedMessages> DeleteByConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken);
+
     /// <summary>Replaces the attachment at <paramref name="index"/> (image description results, IMG-015).</summary>
-    Task SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken);
+    /// <returns>False when the message no longer exists (its conversation was deleted).</returns>
+    Task<bool> SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken);
 }

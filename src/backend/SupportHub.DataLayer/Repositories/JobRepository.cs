@@ -79,6 +79,12 @@ internal sealed class JobRepository(MongoContext context) : IJobRepository
     public Task<bool> HasPendingAsync(string type, CancellationToken cancellationToken) =>
         context.Jobs.Find(x => x.Type == type && x.Status == JobStatus.Pending).AnyAsync(cancellationToken);
 
+    public Task DeleteNotRunningForConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken) =>
+        context.Jobs.DeleteManyAsync(
+            session.Handle(),
+            x => x.ConversationId == conversationId && x.Status != JobStatus.Running,
+            cancellationToken: cancellationToken);
+
     public Task<List<Job>> ListAsync(JobStatus? status, int limit, CancellationToken cancellationToken)
     {
         var filter = status is null ? Builders<Job>.Filter.Empty : Builders<Job>.Filter.Eq(x => x.Status, status.Value);

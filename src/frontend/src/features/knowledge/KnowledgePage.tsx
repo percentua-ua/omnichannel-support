@@ -15,26 +15,31 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useIsTenantAdmin } from "@/auth/useAccess";
+import { useDownload } from "@/auth/useDownload";
 import { dateTime } from "@/lib/format";
 
 function SyncStatus() {
   const { data } = useKnowledgeStatus();
   const sync = useSyncKnowledge();
+  const isAdmin = useIsTenantAdmin();
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Knowledge base</CardTitle>
         <Badge variant="outline">{data?.chunkCount ?? 0} chunks</Badge>
-        <div className="ml-auto flex gap-2">
-          <Button size="sm" disabled={sync.isPending} onClick={() => sync.mutate(false)}>
-            <RefreshCw />
-            Sync now
-          </Button>
-          <Button size="sm" variant="outline" disabled={sync.isPending} onClick={() => sync.mutate(true)}>
-            Full re-index
-          </Button>
-        </div>
+        {isAdmin && (
+          <div className="ml-auto flex gap-2">
+            <Button size="sm" disabled={sync.isPending} onClick={() => sync.mutate(false)}>
+              <RefreshCw />
+              Sync now
+            </Button>
+            <Button size="sm" variant="outline" disabled={sync.isPending} onClick={() => sync.mutate(true)}>
+              Full re-index
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-2">
         {sync.error && <p className="text-sm text-destructive">{sync.error.message}</p>}
@@ -77,6 +82,8 @@ function fileSize(bytes: number) {
 
 function UploadedDocuments() {
   const tenant = useTenant();
+  const isAdmin = useIsTenantAdmin();
+  const download = useDownload();
   const { data } = useKnowledgeDocuments();
   const upload = useUploadKnowledgeDocuments();
   const remove = useDeleteKnowledgeDocument();
@@ -106,8 +113,9 @@ function UploadedDocuments() {
       <CardHeader>
         <CardTitle>Uploaded files</CardTitle>
         <Badge variant="outline">{data?.length ?? 0} files</Badge>
-        <div className="ml-auto">
-          <input
+        {isAdmin && (
+          <div className="ml-auto">
+            <input
             ref={picker}
             type="file"
             accept=".md,text/markdown"
@@ -120,7 +128,8 @@ function UploadedDocuments() {
             <Upload />
             Upload .md files
           </Button>
-        </div>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-2">
         {upload.error && <p className="text-sm text-destructive">{upload.error.message}</p>}
@@ -150,20 +159,25 @@ function UploadedDocuments() {
                       <Button size="sm" variant="ghost" aria-label={`View ${d.fileName}`} onClick={() => setViewing(d)}>
                         <Eye />
                       </Button>
-                      <Button size="sm" variant="ghost" aria-label={`Download ${d.fileName}`} asChild>
-                        <a href={`/api/t/${tenant.id}/knowledge/documents/${d.id}/content`} download={d.fileName}>
-                          <Download />
-                        </a>
-                      </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`Delete ${d.fileName}`}
-                        disabled={remove.isPending}
-                        onClick={() => onDelete(d)}
+                        aria-label={`Download ${d.fileName}`}
+                        onClick={() => void download(`/api/t/${tenant.id}/knowledge/documents/${d.id}/content`, d.fileName)}
                       >
-                        <Trash2 />
+                        <Download />
                       </Button>
+                      {isAdmin && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Delete ${d.fileName}`}
+                          disabled={remove.isPending}
+                          onClick={() => onDelete(d)}
+                        >
+                          <Trash2 />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -43,14 +43,18 @@ public sealed class MetaWebhookTests
     private static string InstagramBody(params string[] accounts) =>
         $$"""{"object":"instagram","entry":[{{string.Join(",", accounts.Select(a => $$"""{"id":"{{a}}","time":1795600000000,"messaging":[]}"""))}}]}""";
 
-    private static async Task<HttpStatusCode> PostAsync(WebApplicationFactory<Program> factory, string path, string body, string signature)
+    /// <param name="signature">Null sends no <c>X-Hub-Signature-256</c> header at all.</param>
+    private static async Task<HttpStatusCode> PostAsync(WebApplicationFactory<Program> factory, string path, string body, string? signature)
     {
         using var client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative))
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json")
         };
-        request.Headers.Add("X-Hub-Signature-256", signature);
+        if (signature is not null)
+        {
+            request.Headers.Add("X-Hub-Signature-256", signature);
+        }
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
         return response.StatusCode;
     }
@@ -118,7 +122,7 @@ public sealed class MetaWebhookTests
     [Trait("Req", "CHN-024")]
     public async Task An_entry_for_no_tenant_is_ignored_with_200_and_one_masked_warning()
     {
-        var log = new RecordingLogger();
+        var log = new RecordingLogger<MetaWebhooksController>();
         await using var tenants = Factory();
         await using var factory = tenants.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddSingleton<ILogger<MetaWebhooksController>>(log)));
@@ -145,6 +149,18 @@ public sealed class MetaWebhookTests
         Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(factory, "/webhooks/meta/instagram", unknown, Sign(unknown, "any-secret")));
         Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(factory, "/webhooks/meta/instagram", ours, Sign(ours, "any-secret")));
         Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(factory, "/webhooks/meta/whatsapp", "not json", ""));
+    }
+
+    [Theory]
+    [Trait("Req", "CHN-026")]
+    [InlineData("/webhooks/meta/instagram")]
+    [InlineData("/webhooks/meta/whatsapp")]
+    public async Task A_delivery_without_the_signature_header_is_rejected(string path)
+    {
+        await using var factory = Factory();
+        var body = InstagramBody(PerfumeAccount);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(factory, path, body, signature: null));
     }
 
     [Fact]
@@ -176,37 +192,5 @@ public sealed class MetaWebhookTests
         using var response = await VerifyAsync(factory, "whatsapp", "abc");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
-
-    /// <summary>Keeps the rendered warnings of the controller.</summary>
-    private sealed class RecordingLogger : ILogger<MetaWebhooksController>
-    {
-        private readonly List<string> _warnings = [];
-
-        public IReadOnlyList<string> Warnings
-        {
-            get
-            {
-                lock (_warnings)
-                {
-                    return [.. _warnings];
-                }
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (logLevel == LogLevel.Warning)
-            {
-                lock (_warnings)
-                {
-                    _warnings.Add(formatter(state, exception));
-                }
-            }
-        }
     }
 }

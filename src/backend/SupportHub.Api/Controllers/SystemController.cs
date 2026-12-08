@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using SupportHub.Auth;
 using SupportHub.Common.Dtos;
 using SupportHub.Core.Ai;
 using SupportHub.Core.Integrations;
@@ -13,10 +15,12 @@ namespace SupportHub.Api.Controllers;
 public sealed class SystemController : ControllerBase
 {
     [HttpGet("health")]
+    [AllowAnonymous]
     public Ok<HealthDto> Health() => TypedResults.Ok(new HealthDto("ok"));
 
     // The channels and knowledge sources the tenant in the route has configured.
     [HttpGet("api/t/{tenantId}/system/status")]
+    [Authorize(Policy = AuthPolicies.TenantOperator)]
     public Ok<SystemStatusDto> GetStatus(
         [FromServices] IEnumerable<IChannelAdapter> channels,
         [FromServices] IEnumerable<IKnowledgeSource> sources,

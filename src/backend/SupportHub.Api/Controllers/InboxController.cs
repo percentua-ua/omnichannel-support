@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Mapster;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using SupportHub.Auth;
 using SupportHub.Api.Mapping;
 using SupportHub.Common.Dtos;
 using SupportHub.Common.Enums;
@@ -12,6 +14,7 @@ namespace SupportHub.Api.Controllers;
 /// <summary>Conversations, messages, drafts and WhatsApp templates of the tenant in the route.</summary>
 [ApiController]
 [Route("api/t/{tenantId}")]
+[Authorize(Policy = AuthPolicies.TenantOperator)]
 public sealed class InboxController(InboxQueries queries, ReplyService replies, TimeProvider clock) : ControllerBase
 {
     private const int MaxPageSize = 100;
@@ -36,6 +39,13 @@ public sealed class InboxController(InboxQueries queries, ReplyService replies, 
         var contact = await queries.GetContactAsync(conversation.ContactId, ct);
         return TypedResults.Ok(new ConversationDetailsDto(conversation.AdaptAt<ConversationDto>(clock.GetUtcNow().UtcDateTime), contact?.Adapt<ContactDto>()));
     }
+
+    /// <summary>INB-030: the conversation and everything stored for it, for good. Open inboxes hear of it from the change stream.</summary>
+    [HttpDelete("conversations/{id:objectId}")]
+    [Tags("Conversations")]
+    [Authorize(Policy = AuthPolicies.TenantAdmin)]
+    public async Task<Results<NoContent, NotFound>> DeleteConversation(string id, [FromServices] ConversationDeletionService deletion, CancellationToken ct) =>
+        await deletion.DeleteAsync(id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     [HttpGet("conversations/{id:objectId}/messages")]
     [Tags("Conversations")]

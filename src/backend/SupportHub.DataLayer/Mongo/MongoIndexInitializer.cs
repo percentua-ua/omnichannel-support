@@ -39,7 +39,11 @@ public sealed class MongoIndexInitializer(
                 new CreateIndexOptions { Name = "lastMessageAt" }),
             new CreateIndexModel<Conversation>(
                 Builders<Conversation>.IndexKeys.Ascending(x => x.DraftDueAt),
-                new CreateIndexOptions { Name = "draftDueAt" })
+                new CreateIndexOptions { Name = "draftDueAt" }),
+            // Conversation deletion (INB-030) checks whether the contact has another conversation.
+            new CreateIndexModel<Conversation>(
+                Builders<Conversation>.IndexKeys.Ascending(x => x.ContactId),
+                new CreateIndexOptions { Name = "contactId" })
         ], ct);
 
         await context.Messages.Indexes.CreateManyAsync(
@@ -72,7 +76,12 @@ public sealed class MongoIndexInitializer(
                 new CreateIndexOptions { Name = "status_runAt" }),
             new CreateIndexModel<Job>(
                 Builders<Job>.IndexKeys.Ascending(x => x.CompletedAt),
-                new CreateIndexOptions { Name = "ttl_completedAt", ExpireAfter = TimeSpan.FromDays(7) })
+                new CreateIndexOptions { Name = "ttl_completedAt", ExpireAfter = TimeSpan.FromDays(7) }),
+            // Conversation deletion (INB-030). Not partial: the planner can't prove that an equality match implies a
+            // $type filter, and the TTL above keeps the collection small anyway.
+            new CreateIndexModel<Job>(
+                Builders<Job>.IndexKeys.Ascending(x => x.ConversationId),
+                new CreateIndexOptions { Name = "conversationId" })
         ], ct);
 
         await context.KnowledgeChunks.Indexes.CreateOneAsync(new CreateIndexModel<KnowledgeChunk>(
@@ -88,9 +97,16 @@ public sealed class MongoIndexInitializer(
             new CreateIndexOptions { Name = "ttl_createdAt", ExpireAfter = TimeSpan.FromDays(30) }), cancellationToken: ct);
 
         // Each image carries its own expiry (IMG-040), so a retention change needs no index rebuild.
-        await context.AttachmentImages.Indexes.CreateOneAsync(new CreateIndexModel<BsonDocument>(
-            Builders<BsonDocument>.IndexKeys.Ascending("expireAt"),
-            new CreateIndexOptions { Name = "ttl_expireAt", ExpireAfter = TimeSpan.Zero }), cancellationToken: ct);
+        await context.AttachmentImages.Indexes.CreateManyAsync(
+        [
+            new CreateIndexModel<BsonDocument>(
+                Builders<BsonDocument>.IndexKeys.Ascending("expireAt"),
+                new CreateIndexOptions { Name = "ttl_expireAt", ExpireAfter = TimeSpan.Zero }),
+            // Conversation deletion (INB-030) removes the images of its messages.
+            new CreateIndexModel<BsonDocument>(
+                Builders<BsonDocument>.IndexKeys.Ascending("messageId"),
+                new CreateIndexOptions { Name = "messageId" })
+        ], ct);
     }
 
     private async Task CreateSearchIndexesAsync(CancellationToken ct)

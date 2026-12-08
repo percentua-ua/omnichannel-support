@@ -73,6 +73,19 @@ public sealed class DraftQualityTests
         Assert.Contains("Never correct, contradict or take", draftSystem, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("Req", "AST-020")]
+    [Trait("Req", "AST-001")]
+    public void Draft_prompt_takes_the_reply_language_from_the_latest_customer_message_and_adds_no_price_terms()
+    {
+        var draftSystem = TestTenants.DefaultPrompts().Get(PromptCatalog.DraftSystem);
+
+        Assert.Contains("Reply in the language of the customer's latest message", draftSystem, StringComparison.Ordinal);
+        Assert.Contains("that never changes the reply language", draftSystem, StringComparison.Ordinal);
+        Assert.Contains("writes in English gets an English reply", draftSystem, StringComparison.Ordinal);
+        Assert.Contains("Don't add taxes, fees, discounts or other terms to a price", draftSystem, StringComparison.Ordinal);
+    }
+
     private static Draft Build(string modelOutput)
     {
         var history = new List<Message> { new() { Id = "m1", Direction = MessageDirection.Inbound, Text = "How wide is the bag?" } };

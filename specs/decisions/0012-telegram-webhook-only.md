@@ -19,6 +19,10 @@ start the app registers `Telegram:WebhookUrl` with `Telegram:WebhookSecret`. Loc
 address plus `/webhooks/telegram`, set through `.env` or user secrets. The polling worker, its lease and
 `Telegram:Mode` are removed.
 
+> **Amended 2026-12-08:** `Telegram:WebhookSecret` is no longer a setting. The secret registered as `secret_token`
+> and checked in `X-Telegram-Bot-Api-Secret-Token` is the lowercase hex SHA-256 of the bot token (CHN-015), so a
+> bot token is all that is needed; a leftover `WebhookSecret` value is ignored.
+
 ## Consequences
 
 - One way in for every channel; less code and no Telegram-specific lease.

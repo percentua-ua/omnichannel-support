@@ -84,7 +84,35 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** INB-030: the conversation and everything stored for it, for good. Open inboxes hear of it from the change stream. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1056,6 +1084,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/revoke-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Every session of one user. The email travels in the body, never in the URL (it would land in logs). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RevokeUserSessionsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RevokedSessionsDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1277,10 +1422,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchanges the refresh cookie for an access token, rotating the refresh token (AUTH-005..007). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccessTokenDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AUTH-024: who is signed in and their effective role per tenant. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A short-lived access token for `Authorization: Bearer`; the UI keeps it in memory only (AUTH-005). */
+        AccessTokenDto: {
+            accessToken: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         AiStatusDto: {
             enabled: boolean;
             model: string;
@@ -1453,6 +1709,13 @@ export interface components {
         KnowledgeSyncRequest: {
             full: boolean;
         };
+        /** @description The signed-in user (AUTH-024). */
+        MeDto: {
+            email: string;
+            name: string;
+            isSuperAdmin: boolean;
+            tenants: components["schemas"]["TenantAccessDto"][];
+        };
         /** @enum {unknown} */
         MessageDirection: "Inbound" | "Outbound";
         MessageDto: {
@@ -1503,6 +1766,13 @@ export interface components {
         };
         /** @enum {unknown} */
         ReplyWindowState: "Open" | "TemplateOnly" | "HumanAgent" | "Closed";
+        RevokedSessionsDto: {
+            /** Format: int32 */
+            revoked: number;
+        };
+        RevokeUserSessionsRequest: {
+            email: null | string;
+        };
         SendMessageRequest: {
             text: string;
         };
@@ -1510,6 +1780,19 @@ export interface components {
             name: string;
             language: string;
             parameters: null | string[];
+        };
+        /** @description An active sign-in session, for SuperAdmins (AUTH-027). */
+        SessionDto: {
+            id: string;
+            email: string;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            userAgent: string;
         };
         SetStatusRequest: {
             status: components["schemas"]["ConversationStatus"];
@@ -1537,6 +1820,11 @@ export interface components {
             embeddings: components["schemas"]["EmbeddingsStatusDto"];
             knowledgeSources: string[];
         };
+        /** @description A tenant the user may open and their effective role in it (TenantAdmin for a SuperAdmin). */
+        TenantAccessDto: {
+            id: string;
+            role: components["schemas"]["TenantRole"];
+        };
         /** @description A tenant in the picker and header. string TenantDto.IconUrl must only be shown as an image: the SVG is editable in MongoDB. */
         TenantDto: {
             id: string;
@@ -1544,6 +1832,11 @@ export interface components {
             description: string;
             iconUrl: string;
         };
+        /**
+         * @description A user's role in one tenant (AUTH-012); a higher value includes everything a lower one may do.
+         * @enum {unknown}
+         */
+        TenantRole: "Operator" | "TenantAdmin";
         TokenUsageDto: {
             /** Format: int32 */
             inputTokens: number;

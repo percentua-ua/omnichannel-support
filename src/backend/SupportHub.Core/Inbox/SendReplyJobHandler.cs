@@ -24,16 +24,25 @@ internal sealed class SendReplyJobHandler(
 
     protected override async Task HandleAsync(SendReplyPayload payload, Job job, CancellationToken cancellationToken)
     {
-        var message = await messages.GetAsync(payload.MessageId, cancellationToken)
-                      ?? throw new InvalidOperationException($"Message {payload.MessageId} not found");
+        var message = await messages.GetAsync(payload.MessageId, cancellationToken);
+        if (message is null)
+        {
+            // INB-030: the conversation was deleted after the reply was queued; there is nothing left to send.
+            logger.LogWarning("Reply {MessageId} no longer exists; not sent", payload.MessageId);
+            return;
+        }
         using var scope = BeginMessageScope(logger, message);
         if (message.DeliveryStatus == DeliveryStatus.Sent)
         {
             return;
         }
 
-        var conversation = await conversations.GetAsync(message.ConversationId, cancellationToken)
-                           ?? throw new InvalidOperationException($"Conversation {message.ConversationId} not found");
+        var conversation = await conversations.GetAsync(message.ConversationId, cancellationToken);
+        if (conversation is null)
+        {
+            logger.LogWarning("Conversation {ConversationId} of reply {MessageId} no longer exists; not sent", message.ConversationId, message.Id);
+            return;
+        }
 
         var window = ReplyWindow.For(conversation.Channel, conversation.LastInboundAt, clock.GetUtcNow().UtcDateTime);
         if (message.Template is null && !window.AllowsFreeForm)

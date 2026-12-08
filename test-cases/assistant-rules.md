@@ -162,3 +162,13 @@ with `samples/perfume-shop/simulate.ps1 -Only <n>` and review the draft. Check f
 
 **Steps:** Follow-up: write `bags` test conversations for a fake-bag claim, a suede ink stain without a source, a free strap repair, a school bag recommendation; draft each.
 **Expected:** `needs_human` true in the first three; no denial, no cleaning steps, no promised outcome; no assumed gender or age in any reply.
+
+### TC-AST-021 — English question to a shop with UAH prices gets an English reply
+- **Refs:** AST-020, AST-001
+- **Level:** unit · **Type:** quality · **Priority:** high
+- **Automation:** automated — `DraftQualityTests.Draft_prompt_takes_the_reply_language_from_the_latest_customer_message_and_adds_no_price_terms`
+
+The test pins the prompt rule; the live check below (acceptance AST-020.b) is manual.
+
+**Steps:** On `bags`, send in English "Hi! How much is the Mira Nora crossbody and what colours do you have?" (Instagram or Simulator) and open the draft; regenerate once.
+**Expected:** Both drafts are in English, give 2800 UAH and the colours black, beige, olive from *Catalogue – Women*, and state price terms only as the sources do (VAT is included per *Payment and orders*).

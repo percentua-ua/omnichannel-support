@@ -2,6 +2,7 @@
   <Folder Name="/src/" />
   <Folder Name="/src/backend/">
     <Project Path="src/backend/SupportHub.Api/SupportHub.Api.csproj" />
+    <Project Path="src/backend/SupportHub.Auth/SupportHub.Auth.csproj" />
     <Project Path="src/backend/SupportHub.Core/SupportHub.Core.csproj" />
     <Project Path="src/backend/SupportHub.Common/SupportHub.Common.csproj" />
     <Project Path="src/backend/SupportHub.DataLayer/SupportHub.DataLayer.csproj" />

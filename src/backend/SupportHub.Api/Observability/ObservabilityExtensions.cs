@@ -5,6 +5,7 @@ using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
+using SupportHub.Common.Helpers;
 using SupportHub.Common.Observability;
 using SupportHub.Common.Tenancy;
 
@@ -26,6 +27,7 @@ internal static class ObservabilityExtensions
     {
         // ReadFrom.Services picks up enrichers registered in the container.
         builder.Services.AddSingleton<ILogEventEnricher, TenantLogEnricher>();
+        builder.Services.AddSingleton<ILogEventEnricher, AccessTokenLogMasker>();
         builder.Services.AddSerilog((services, logger) => logger
             .ReadFrom.Configuration(builder.Configuration)
             .ReadFrom.Services(services));
@@ -51,6 +53,14 @@ internal static class ObservabilityExtensions
                     options.Filter = context =>
                         context.Request.Path.StartsWithSegments("/webhooks")
                         || (context.Request.Path.StartsWithSegments("/api") && !HttpMethods.IsGet(context.Request.Method));
+                    // AUTH-009: /hubs is filtered out above, and the query is redacted by default; never let a token through anyway.
+                    options.EnrichWithHttpRequest = (activity, _) =>
+                    {
+                        if (activity.GetTagItem("url.query") is string query)
+                        {
+                            activity.SetTag("url.query", PiiMasker.MaskAccessTokens(query));
+                        }
+                    };
                 })
                 // Serilog's own bulk calls to Elasticsearch are not traced (they are infrastructure, not app work).
                 .AddHttpClientInstrumentation(options => options.FilterHttpRequestMessage = request =>

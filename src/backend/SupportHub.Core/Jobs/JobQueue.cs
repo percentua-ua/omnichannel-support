@@ -21,12 +21,14 @@ public sealed class JobQueue(IJobRepository jobs, TimeProvider clock)
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(10);
 
     /// <param name="session">Enqueue inside this transaction, so the job exists only if the rest of it commits.</param>
+    /// <param name="conversationId">The conversation the job works on; its queued jobs go when it is deleted (INB-030).</param>
     public async Task<Job> EnqueueAsync<TPayload>(
         string type,
         TPayload payload,
         IDbSession? session,
         CancellationToken cancellationToken,
-        int maxAttempts = 5)
+        int maxAttempts = 5,
+        string? conversationId = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var job = new Job
@@ -37,7 +39,8 @@ public sealed class JobQueue(IJobRepository jobs, TimeProvider clock)
             RunAt = now,
             MaxAttempts = maxAttempts,
             CreatedAt = now,
-            TraceParent = Telemetry.CurrentTraceParent()
+            TraceParent = Telemetry.CurrentTraceParent(),
+            ConversationId = conversationId
         };
 
         await jobs.InsertAsync(job, session, cancellationToken);

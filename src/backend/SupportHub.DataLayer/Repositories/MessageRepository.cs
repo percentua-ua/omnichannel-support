@@ -58,9 +58,24 @@ internal sealed class MessageRepository(MongoContext context) : IMessageReposito
                 .Set(x => x.DeliveryError, error),
             cancellationToken: cancellationToken);
 
-    public Task SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken) =>
-        context.Messages.UpdateOneAsync(
+    public async Task<bool> SetAttachmentAsync(string id, int index, Attachment attachment, CancellationToken cancellationToken)
+    {
+        var result = await context.Messages.UpdateOneAsync(
             x => x.Id == id,
             Builders<Message>.Update.Set($"attachments.{index}", attachment),
             cancellationToken: cancellationToken);
+        return result.MatchedCount > 0;
+    }
+
+    public async Task<DeletedMessages> DeleteByConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken)
+    {
+        var handle = session.Handle();
+        var references = await context.Messages.Find(handle, x => x.ConversationId == conversationId)
+            .Project(x => new { x.Id, x.RawEventId })
+            .ToListAsync(cancellationToken);
+        await context.Messages.DeleteManyAsync(handle, x => x.ConversationId == conversationId, cancellationToken: cancellationToken);
+        return new DeletedMessages(
+            [.. references.Select(r => r.Id)],
+            [.. references.Select(r => r.RawEventId).OfType<string>()]);
+    }
 }

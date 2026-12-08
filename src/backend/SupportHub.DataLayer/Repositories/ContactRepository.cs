@@ -28,4 +28,7 @@ internal sealed class ContactRepository(MongoContext context) : IContactReposito
             ReturnDocument = ReturnDocument.After
         }, cancellationToken);
     }
+
+    public Task DeleteAsync(string id, IDbSession session, CancellationToken cancellationToken) =>
+        context.Contacts.DeleteOneAsync(session.Handle(), x => x.Id == id, cancellationToken: cancellationToken);
 }

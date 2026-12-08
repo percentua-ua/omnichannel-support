@@ -24,6 +24,8 @@ public interface IDraftRepository
     Task<bool> TryApproveAsync(
         string id, DraftStatus status, string finalText, DateTime reviewedAt, IDbSession session, CancellationToken cancellationToken);
 
+    Task DeleteByConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken);
+
     /// <returns>False when the draft is missing or no longer pending.</returns>
     Task<bool> TryRejectAsync(string id, string? reason, DateTime reviewedAt, CancellationToken cancellationToken);
 }

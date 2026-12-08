@@ -33,12 +33,12 @@ missing, `admin`, `supporthub_system`, `supporthub.bags`, and the same name twic
 ### TC-TEN-004 — Each tenant reads only its own settings; incomplete sections are rejected
 - **Refs:** TEN-009, TEN-007
 - **Level:** unit · **Type:** functional · **Priority:** medium
-- **Automation:** automated — `TenantOptionsTests.Each_tenant_reads_only_its_own_settings`
+- **Automation:** automated — `TenantOptionsTests.Each_tenant_reads_only_its_own_settings`, `TenantOptionsTests.An_incomplete_channel_section_fails_validation_naming_the_tenant`, `TenantOptionsTests.A_bot_token_alone_is_a_complete_telegram_section_and_a_left_over_webhook_secret_is_ignored`
 
 **Steps:** With `Tenants:bags:Inbox:DraftDebounce=00:00:10` and a top-level `Inbox:DraftDebounce=00:00:20`, read `IOptions<InboxOptions>` inside `Enter(bags)`, inside
-`Enter(perfume)` and outside any tenant; then resolve the `bags` Telegram options with a `BotToken` and no `WebhookSecret`.
-**Expected:** `bags` sees 10 s, `perfume` the default 5 s (the top-level value is not read, TEN-007), outside a tenant it throws; the Telegram options fail validation naming
-`Tenants:bags:Telegram` and not the token.
+`Enter(perfume)` and outside any tenant; then resolve the `bags` WhatsApp options with only an `AccessToken`; then the `bags` Telegram options with a `BotToken` and a left-over `WebhookSecret` with spaces and `!`.
+**Expected:** `bags` sees 10 s, `perfume` the default 5 s (the top-level value is not read, TEN-007), outside a tenant it throws; the WhatsApp options fail validation naming
+`Tenants:bags:WhatsApp` and not the token; the Telegram options are valid (the left-over secret is ignored, CHN-015).
 
 
 ### TC-TEN-005 — Routes need a known tenant in the path

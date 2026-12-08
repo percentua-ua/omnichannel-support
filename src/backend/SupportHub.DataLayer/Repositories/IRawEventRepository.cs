@@ -10,4 +10,6 @@ public interface IRawEventRepository
     /// <returns>The id of the stored event.</returns>
     Task<string> InsertAsync(
         ChannelType channel, string rawJson, DateTime receivedAt, IDbSession session, CancellationToken cancellationToken);
+
+    Task DeleteAsync(IReadOnlyCollection<string> ids, IDbSession session, CancellationToken cancellationToken);
 }

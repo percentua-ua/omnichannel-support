@@ -2,7 +2,7 @@
 title: Admin UI
 prefix: UI
 status: implemented
-version: 7
+version: 8
 ---
 
 # Admin UI
@@ -40,6 +40,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 - **UI-013** The operator shall be able to change the status or close the conversation.
 - **UI-014** The conversation view shall show the reply window (`replyWindow`, CHN-061) above the reply box: for `Open` with an `endsAt`, when the window closes; for `HumanAgent`, that replies are sent with the human agent tag and until when; for `TemplateOnly`, that only approved templates can be sent; for `Closed`, that replies can't be sent until the customer writes again. In `TemplateOnly` and `Closed`, the reply box and Approve & send are disabled.
 - **UI-015** In `TemplateOnly`, the view shall offer a template picker: the approved templates (`/api/channels/whatsapp/templates`) with their body, one input per parameter and a Send button (enabled when every parameter is filled) that calls `POST /api/conversations/{id}/messages/template`. An error shows the problem detail.
+- **UI-016** For a TenantAdmin or SuperAdmin of the tenant, the conversation view shall offer "Delete chat"; it asks for confirmation, saying the conversation, its messages, drafts and images are deleted permanently for everyone, then calls `DELETE /api/t/{tenantId}/conversations/{id}` (INB-030) and returns to the conversation list. Operators do not see it.
 
 ### Draft review
 
@@ -70,6 +71,8 @@ A web app where operators work the unified inbox: read conversations, review AI 
 - **UI-014.b** Given a conversation in `HumanAgent`, then the human agent note is shown and the reply box is enabled.
 - **UI-014.c** Given a conversation in `TemplateOnly` with a pending draft, then Approve & send is disabled.
 - **UI-015.a** Given `TemplateOnly` and approved template `order_update` with 2 parameters, when the operator picks it, fills `Olena` and `#1042` and clicks Send template, then `POST /api/conversations/{id}/messages/template` is called with `{ name: "order_update", language: "uk", parameters: ["Olena", "#1042"] }`.
+- **UI-016.a** Given a TenantAdmin viewing a conversation, when Delete chat is clicked and confirmed, then the confirmation text says the deletion is permanent, `DELETE /api/t/perfume/conversations/c1` is sent and the conversation list is shown; when cancelled, nothing is sent.
+- **UI-016.b** Given an Operator, then the conversation view has no Delete chat button.
 - **UI-020.a** Given a pending draft with 2 citations and `needsHuman: true`, then the card shows the badge, the reason and 2 links.
 - **UI-021.a** Given the operator edits the draft text and clicks Approve & send, then `POST /api/drafts/{id}/approve` is called with `finalText` = edited text.
 - **UI-023.a** Given another operator already approved the draft, when this operator clicks Approve, then the message "This draft was already handled" is shown.
@@ -91,6 +94,7 @@ A web app where operators work the unified inbox: read conversations, review AI 
 | UI-013 | `src/frontend/src/features/inbox/ConversationView.tsx` | `ConversationView.test.tsx` |
 | UI-014 | `src/frontend/src/features/inbox/ReplyWindowNotice.tsx`, `ReplyBox.tsx`, `DraftCard.tsx` | `ReplyWindow.test.tsx` |
 | UI-015 | `src/frontend/src/features/inbox/TemplatePicker.tsx` | `ReplyWindow.test.tsx` |
+| UI-016 | `src/frontend/src/features/inbox/ConversationView.tsx`, `src/frontend/src/api/queries.ts` (`useDeleteConversation`) | `ConversationView.test.tsx` |
 | UI-020..024 | `src/frontend/src/features/inbox/DraftPanel.tsx`, `DraftCard.tsx` | `DraftPanel.test.tsx` |
 | UI-030..032 | `src/frontend/src/features/knowledge/KnowledgePage.tsx` | `KnowledgePage.test.tsx` |
 | UI-040 | `src/frontend/src/features/jobs/JobsPage.tsx` | `JobsPage.test.tsx` |

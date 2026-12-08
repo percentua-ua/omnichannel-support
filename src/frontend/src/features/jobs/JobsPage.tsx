@@ -4,6 +4,7 @@ import type { JobStatus } from "@/api/client";
 import { useJobs, useRetryJob } from "@/api/queries";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useIsTenantAdmin } from "@/auth/useAccess";
 import { dateTime, jobStatusLabels } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ export function JobsPage() {
   const [status, setStatus] = useState<JobStatus | undefined>();
   const { data: jobs = [], isLoading } = useJobs(status);
   const retry = useRetryJob();
+  const isAdmin = useIsTenantAdmin();
 
   return (
     <div className="mx-auto h-full max-w-6xl space-y-4 overflow-y-auto p-6">
@@ -66,7 +68,7 @@ export function JobsPage() {
               <td className="whitespace-nowrap">{dateTime(job.runAt)}</td>
               <td className="max-w-md break-words text-destructive">{job.lastError}</td>
               <td className="text-right">
-                {job.status === "Dead" && (
+                {isAdmin && job.status === "Dead" && (
                   <Button variant="outline" size="sm" disabled={retry.isPending} onClick={() => retry.mutate(job.id)}>
                     <RotateCcw />
                     Retry

@@ -120,6 +120,22 @@ export function useSetStatus(conversationId: string) {
   });
 }
 
+/** INB-030, UI-016: permanent; the cached conversation is dropped and the list refreshed. */
+export function useDeleteConversation(conversationId: string) {
+  const keys = useKeys();
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.deleteConversation(conversationId),
+    onSuccess: () => {
+      for (const key of [keys.conversation(conversationId), keys.messages(conversationId), keys.draft(conversationId)]) {
+        queryClient.removeQueries({ queryKey: key });
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
+  });
+}
+
 export function useRegenerateDraft(conversationId: string) {
   const api = useApi();
   const invalidate = useInvalidateConversation();
@@ -230,5 +246,31 @@ export function useSimulateCustomer() {
   return useMutation({
     mutationFn: ({ customerName, text }: { customerName: string; text: string }) => api.simulateCustomer(customerName, text),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
+  });
+}
+
+const sessionsKey = ["sessions"] as const;
+
+/** AUTH-046: active sign-in sessions (SuperAdmin). */
+export function useSessions() {
+  const api = useRootApi();
+  return useQuery({ queryKey: sessionsKey, queryFn: api.sessions });
+}
+
+export function useRevokeSession() {
+  const api = useRootApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.revokeSession(id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sessionsKey }),
+  });
+}
+
+export function useRevokeUserSessions() {
+  const api = useRootApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => api.revokeUserSessions(email),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: sessionsKey }),
   });
 }

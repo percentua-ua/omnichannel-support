@@ -54,4 +54,7 @@ internal sealed class DraftRepository(MongoContext context) : IDraftRepository
             cancellationToken: cancellationToken);
         return result.ModifiedCount == 1;
     }
+
+    public Task DeleteByConversationAsync(string conversationId, IDbSession session, CancellationToken cancellationToken) =>
+        context.Drafts.DeleteManyAsync(session.Handle(), x => x.ConversationId == conversationId, cancellationToken: cancellationToken);
 }
