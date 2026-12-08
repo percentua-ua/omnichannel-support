@@ -4,6 +4,11 @@ OmniChannelSupport is a multi-tenant customer-support inbox with AI-drafted repl
 handle customer questions on several messengers and want to spend less time on routine answers. Each shop (tenant) has
 its own channels, knowledge base and database. The AI drafts the reply, and a person sends it.
 
+[![Watch the demo](docs/media/supporthub-demo.png)](docs/media/supporthub-demo.mp4)
+
+*The demo: Instagram questions answered from a Confluence knowledge base, a new page uploaded and used at
+once, a photo question, sessions, and the Grafana dashboards, logs and traces.*
+
 > In code, projects and namespaces the product is still named `SupportHub` (`SupportHub.Api`, `SupportHub.slnx`, …).
 
 - **One inbox for every channel.** Messages from Instagram, WhatsApp, Telegram and Viber arrive in a single
