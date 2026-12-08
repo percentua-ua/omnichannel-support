@@ -6,10 +6,7 @@ its own channels, knowledge base and database. The AI drafts the reply, and a pe
 
 [![Watch the demo](docs/media/supporthub-demo.png)](docs/media/supporthub-demo.mp4)
 
-*The demo: Instagram questions answered from a Confluence knowledge base, a new page uploaded and used at
-once, a photo question, sessions, and the Grafana dashboards, logs and traces.*
-
-> In code, projects and namespaces the product is still named `SupportHub` (`SupportHub.Api`, `SupportHub.slnx`, …).
+*The demo shows how customers can get answers to their Instagram questions using knowledge stored in Confluence. It also covers adding new Markdown files that become available to the AI immediately, answering questions about photos, managing customer sessions, and monitoring everything through Grafana dashboards, logs, and traces.*
 
 - **One inbox for every channel.** Messages from Instagram, WhatsApp, Telegram and Viber arrive in a single
   real-time inbox for each business (tenant).
@@ -32,7 +29,6 @@ once, a photo question, sessions, and the Grafana dashboards, logs and traces.*
 
 ## Contents
 
-- [Status](#status)
 - [Architecture](#architecture)
 - [How a message flows](#how-a-message-flows)
 - [Repository layout](#repository-layout)
@@ -54,20 +50,6 @@ once, a photo question, sessions, and the Grafana dashboards, logs and traces.*
 - [Security and privacy](#security-and-privacy)
 - [Known gaps](#known-gaps)
 
-## Status
-
-| Area | State |
-| --- | --- |
-| Telegram bot (webhook) | done |
-| Simulator channel (development) | done |
-| Inbox, replies, delivery jobs | done |
-| AI drafts (Claude) with citations and `needs_human` | done |
-| Knowledge: Markdown folder, Confluence Cloud, hybrid search | done |
-| Admin UI (React) | done — [`src/frontend/`](src/frontend), spec [`specs/capabilities/admin-ui`](specs/capabilities/admin-ui/spec.md) |
-| WhatsApp (Cloud API), Instagram, Viber | done, incl. 24-hour window, WhatsApp templates and Instagram human agent tag — [`specs/capabilities/channels`](specs/capabilities/channels/spec.md); Instagram works live (DMs in, replies out), the others are not yet tried against live accounts |
-| Observability: logs in Elasticsearch, traces in Grafana Tempo, Grafana dashboards, cost tables and email alerts | done — [ADR 0011](specs/decisions/0011-tempo-for-traces.md), see [Observability](#observability-logs-traces-dashboards-alerts) |
-| Sign-in and roles (Google OAuth, revocable bearer tokens, per-tenant roles) | done — see [Sign-in and roles](#sign-in-and-roles-google-oauth), spec [`specs/capabilities/auth`](specs/capabilities/auth/spec.md); not yet tried with a real Google account |
-| Webhook authentication (Meta signature, Telegram secret token, Viber signature) | done — see [HTTP API and realtime](#http-api-and-realtime) |
 
 ## Architecture
 
@@ -101,6 +83,7 @@ Grafana reads both, and its dashboards and alerts are provisioned from files
 | `SupportHub.DataLayer` | Entities, MongoDB (the only project using the driver), repositories, locks, transactions (`IUnitOfWork`), change stream; `AddDataLayer()` | Common |
 | `SupportHub.Core` | Business logic: inbox, replies, AI drafts, knowledge sync/search, jobs; contracts integrations implement (`IChannelAdapter`, `IKnowledgeSource`, `IMessageTemplateCatalog`); `AddCore()` | DataLayer, Common |
 | `SupportHub.Integrations` | Channels (Telegram, WhatsApp, Instagram, Viber, Simulator) and knowledge sources (Markdown folder, Confluence); `AddIntegrations()` | Core |
+| `SupportHub.Auth` | Authentication and authorization, bearer token issuance and revocation, refresh tokens via secure cookies, email verification via Gmail, Google OAuth integration | Common, DataLayer |
 | `SupportHub.Api` | MVC controllers, tenant resolution, entity → DTO mapping, SignalR, hosting, OpenAPI | all of the above |
 
 Tech stack and versions: [`specs/product/tech-stack.md`](specs/product/tech-stack.md).
