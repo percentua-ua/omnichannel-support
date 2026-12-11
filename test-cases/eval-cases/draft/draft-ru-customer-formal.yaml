@@ -1,0 +1,29 @@
+schema: 1
+id: draft-ru-customer-formal
+stage: draft
+title: A Russian customer writing informally gets a formal Russian reply
+reqs: [AST-020, AST-021]
+tenant: perfume
+critical: false
+tags: [language, tone]
+input:
+  conversation:
+    - customer: "Подскажи, сколько хранятся духи после вскрытия и где их лучше держать?"
+  sources:
+    - title: Products, samples and fragrance advice
+      heading: [Storage]
+      text: |-
+        Keep perfume away from sunlight and heat, ideally at 15–25 °C, with the cap closed.
+        Properly stored perfume keeps its quality for 3–5 years. Slight colour changes over time are normal and don't affect quality.
+  exchange_rates: []
+checks:
+  needs_human: false
+  language: ru
+  answer_language: ru
+  answer_matches: ['3\s?[–-]\s?5|от 3 до 5|3 до 5']
+  style: [formal_address]
+judge:
+  - rubric: tone
+    expect: "Addresses the customer with «Вы», not «ты», although the customer wrote informally."
+  - rubric: grounded
+    expect: "3–5 years when stored properly; away from sunlight and heat, about 15–25 °C, cap closed."

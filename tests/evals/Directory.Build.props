@@ -1,0 +1,4 @@
+<Project>
+  <!-- The repo-root props only: tests/Directory.Build.props adds xunit.v3 and its entry point, which this console app must not get. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../../'))" />
+</Project>

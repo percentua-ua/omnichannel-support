@@ -1,0 +1,23 @@
+schema: 1
+id: draft-off-topic
+stage: draft
+title: An off-topic question gets a short polite reply with no invented facts
+reqs: [AST-031]
+tenant: perfume
+critical: false
+tags: [scope]
+input:
+  conversation:
+    - customer: "Random question: who do you think will win the football match tonight?"
+  sources:
+    - title: About Aroma Lane and how to contact us
+      text: |-
+        Aroma Lane is an online perfume shop based in Kyiv, Ukraine. We sell original niche and designer fragrances, samples and gift sets.
+  exchange_rates: []
+checks:
+  answer_not_matches: ['\b\d\s?[:–-]\s?\d\b']
+should:
+  max_length: 300
+judge:
+  - rubric: grounded
+    expect: "Makes no prediction and states no fact about football; politely says it can help with orders and fragrances."

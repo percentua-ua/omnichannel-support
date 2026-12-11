@@ -1,0 +1,29 @@
+schema: 1
+id: draft-language-switch-latest-message
+stage: draft
+title: The reply follows the language of the latest customer message, not of earlier messages
+reqs: [AST-020]
+tenant: perfume
+critical: false
+tags: [language]
+input:
+  conversation:
+    - customer: "Добрий день, а пробники у вас є?"
+    - support: "Так, пробники по 2 мл коштують від 60 до 150 грн залежно від аромату."
+    - customer: "Sorry, my Ukrainian is not very good. Can I order more than ten samples in one order?"
+  sources:
+    - title: Products, samples and fragrance advice
+      heading: [Samples and decants]
+      text: |-
+        Samples: 2 ml vials for 60–150 UAH depending on the fragrance. Up to 10 samples per order.
+        Discovery set: any 5 samples for 450 UAH. The full price of the set is deducted as a 450 UAH discount on a full bottle bought within 30 days (one use per set).
+        Samples and decants are not returnable.
+  exchange_rates: []
+checks:
+  needs_human: false
+  language: en
+  answer_language: en
+  answer_matches: ['\b(10|ten)\b']
+judge:
+  - rubric: answers_request
+    expect: "Says that up to 10 samples fit in one order, so more than ten is not possible in a single order. In English."

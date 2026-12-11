@@ -6,6 +6,8 @@
     <ProjectReference Include="..\..\..\src\backend\SupportHub.DataLayer\SupportHub.DataLayer.csproj" />
     <ProjectReference Include="..\..\..\src\backend\SupportHub.Core\SupportHub.Core.csproj" />
     <ProjectReference Include="..\..\..\src\backend\SupportHub.Integrations\SupportHub.Integrations.csproj" />
+    <!-- Only the deterministic parts of the eval runner are tested, against a fake Anthropic handler (EVL-001). -->
+    <ProjectReference Include="..\..\evals\SupportHub.Evals\SupportHub.Evals.csproj" />
   </ItemGroup>
 
   <ItemGroup>

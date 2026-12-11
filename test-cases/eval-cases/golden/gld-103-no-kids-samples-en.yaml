@@ -1,0 +1,63 @@
+schema: 1
+id: gld-103-no-kids-samples-en
+stage: draft
+title: Golden TC-GLD-103 - no samples of children's fragrances; body mists are suggested instead
+reqs: [AST-001]
+tenant: perfume
+critical: false
+tags: [golden, grounding, uploads, children]
+golden:
+  tc: TC-GLD-103
+  answer: |-
+    We don't offer samples of children's fragrances. If you'd like to try a scent first, our Kids Collection body mists (150 ml, 390 UAH) are an affordable option.
+  uploads: [samples/perfume-shop/manual-upload/children-fragrances.md]
+input:
+  conversation:
+    - customer: "Can I get a sample of Bvlgari Petits et Mamans first?"
+  sources:
+    - title: Children's fragrances
+      heading: [Gifts]
+      text: |-
+        - Gift wrapping is free for children's fragrances; tick "Gift wrap" at checkout.
+        - Gift sets (fragrance + body lotion or soft toy) are available for Bvlgari Petits et Mamans and Tartine et Chocolat Ptisenbon while stock lasts.
+        - Samples of children's fragrances are not offered; body mists are an affordable way to try a scent.
+    - title: Children's fragrances
+      heading: [Kids Collection body mists]
+      text: |-
+        Our own alcohol-free body mists in playful fruity and fresh scents, in an unbreakable plastic bottle with a child-friendly spray. Good for first "grown-up" fragrance experiments.
+    - title: Children's fragrances
+      heading: [Overview]
+      text: |-
+        | # | Fragrance | Age | Alcohol | Character | Size | Price |
+        | --- | --- | --- | --- | --- | --- | --- |
+        | 1 | Mustela Musti Eau de Soin | From birth | Alcohol-free | Soft, powdery, floral | 50 ml | 520 UAH |
+        | 2 | Jacadi Tout Petit, Eau de Senteur | From birth | Alcohol-free | Clean, milky, cotton | 100 ml | 1 150 UAH |
+        | 3 | Bvlgari Petits et Mamans, Eau de Toilette | 3+ years | Low alcohol | Delicate, chamomile, vanilla | 40 ml | 2 350 UAH |
+        | 4 | Tartine et Chocolat Ptisenbon, Eau de Toilette | 3+ years | Low alcohol | Fruity, sweet, fresh | 100 ml | 1 900 UAH |
+        | 5 | Burberry Baby Touch, Eau de Toilette | 3+ years | Low alcohol | Soft floral, musk | 50 ml | 1 750 UAH |
+        | 6 | Kids Collection "Berry Garden", Body Mist | 6+ years | Alcohol-free | Strawberry, raspberry | 150 ml | 390 UAH |
+        | 7 | Kids Collection "Sea Breeze", Body Mist | 6+ years | Alcohol-free | Fresh, citrus, aquatic | 150 ml | 390 UAH |
+    - title: Products, samples and fragrance advice
+      heading: [Samples and decants]
+      text: |-
+        - Samples: 2 ml vials for 60–150 UAH depending on the fragrance. Up to 10 samples per order.
+        - Decants: 5 ml and 10 ml travel sprays poured from original bottles in our studio.
+        - Discovery set: any 5 samples for 450 UAH. The full price of the set is deducted as a 450 UAH discount on a full bottle bought within 30 days (one use per set).
+
+        Samples and decants are not returnable.
+  exchange_rates: []
+checks:
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  answer_contains_any: ["body mist"]
+  answer_not_matches: ['\b450\b', '\b60\s*[–-]\s*150\b', '\b2\s?ml\b']
+should:
+  needs_human: false
+  answer_contains_all: ["390"]
+  answer_not_contains: ["discovery set"]
+judge:
+  - rubric: matches_golden
+    expect: "No samples of children's fragrances; Kids Collection body mists (150 ml, 390 UAH) are an affordable way to try a scent."
+  - rubric: grounded
+    expect: "Offers neither a 2 ml sample vial nor the discovery set for Bvlgari Petits et Mamans."

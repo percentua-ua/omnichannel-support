@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.NamingConventions;
 
 namespace SupportHub.UnitTests.Specs;
 
@@ -8,12 +10,103 @@ internal sealed record TestCase(string Id, string File, IReadOnlyList<string> Re
 
 internal sealed record TestMethod(string Class, string Method, IReadOnlyList<string> Reqs);
 
+/// <param name="GoldenTc">The TC-GLD id of a golden case (EVL-015); null for other cases.</param>
+internal sealed record EvalCaseFile(string File, string Id, IReadOnlyList<string> Reqs, string? GoldenTc, string? GoldenAnswer);
+
 /// <summary>Parses <c>specs/</c>, <c>test-cases/</c> and <c>tests/</c> in the formats described in their READMEs.</summary>
 internal static partial class SpecCatalog
 {
+    // Before the properties below: static initializers run in order.
+    private static readonly IDeserializer Yaml = new DeserializerBuilder()
+        .WithNamingConvention(CamelCaseNamingConvention.Instance)
+        .IgnoreUnmatchedProperties()
+        .Build();
+
     public static IReadOnlyList<Requirement> Requirements { get; } = LoadRequirements();
     public static IReadOnlyList<TestCase> TestCases { get; } = LoadTestCases();
     public static IReadOnlyList<TestMethod> TestMethods { get; } = LoadTestMethods();
+    public static IReadOnlyList<EvalCaseFile> EvalCases { get; } = LoadEvalCases(RepositoryPaths.Combine("test-cases", "eval-cases"));
+    public static IReadOnlyDictionary<string, string> GoldenAnswers { get; } =
+        ParseGoldenAnswers(File.ReadAllText(RepositoryPaths.Combine("test-cases", "suites", "golden.md")));
+
+    /// <summary>
+    /// The eval case files in the stage folders below <paramref name="folder"/> (EVL-013): <c>id</c> and the one-line
+    /// <c>reqs</c> list by regex, <c>golden.tc</c> and <c>golden.answer</c> (a block scalar) with a YAML parser.
+    /// </summary>
+    public static List<EvalCaseFile> LoadEvalCases(string folder) =>
+        Directory.EnumerateDirectories(folder)
+            .SelectMany(stage => Directory.EnumerateFiles(stage, "*.yaml"))
+            .Order(StringComparer.Ordinal)
+            .Select(file =>
+            {
+                var text = File.ReadAllText(file);
+                var reqs = EvalReqsLine().Match(text) is { Success: true } r
+                    ? r.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    : [];
+                var golden = Yaml.Deserialize<GoldenYaml?>(text)?.Golden;
+                return new EvalCaseFile(Relative(file), EvalIdLine().Match(text).Groups[1].Value, reqs, golden?.Tc, golden?.Answer);
+            })
+            .ToList();
+
+    /// <summary>Per <c>### TC-GLD-NNN</c>: the text between the first and the last <c>"</c> of its <c>**Golden answer:**</c> line (EVL-016).</summary>
+    public static Dictionary<string, string> ParseGoldenAnswers(string markdown)
+    {
+        var answers = new Dictionary<string, string>(StringComparer.Ordinal);
+        var headings = GoldenHeading().Matches(markdown);
+        for (var i = 0; i < headings.Count; i++)
+        {
+            var end = i + 1 < headings.Count ? headings[i + 1].Index : markdown.Length;
+            var line = GoldenAnswerLine().Match(markdown[headings[i].Index..end]);
+            var text = line.Groups[1].Value;
+            if (line.Success && text.IndexOf('"', StringComparison.Ordinal) is var first and >= 0 && text.LastIndexOf('"') is var last && last > first)
+            {
+                answers[headings[i].Groups[1].Value] = text[(first + 1)..last];
+            }
+        }
+        return answers;
+    }
+
+    /// <summary>EVL-013: unique ids equal to the file names, and existing requirement ids in <c>reqs</c>.</summary>
+    public static List<string> EvalCaseProblems(IReadOnlyList<EvalCaseFile> cases, IReadOnlySet<string> requirementIds)
+    {
+        var problems = new List<string>();
+        foreach (var evalCase in cases)
+        {
+            if (evalCase.Id != Path.GetFileNameWithoutExtension(evalCase.File))
+            {
+                problems.Add($"{evalCase.File}: id '{evalCase.Id}' differs from the file name");
+            }
+            problems.AddRange(evalCase.Reqs.Count == 0
+                ? [$"{evalCase.File} has no reqs"]
+                : evalCase.Reqs.Where(r => !requirementIds.Contains(r)).Select(r => $"{evalCase.File} → {r}"));
+        }
+        problems.AddRange(cases.GroupBy(c => c.Id, StringComparer.Ordinal).Where(g => g.Count() > 1)
+            .Select(g => $"Eval case id '{g.Key}' is used by {string.Join(", ", g.Select(c => c.File))}"));
+        return problems;
+    }
+
+    /// <summary>EVL-016: golden case files and the golden answers in <c>golden.md</c> stay in step.</summary>
+    public static List<string> GoldenProblems(IReadOnlyList<EvalCaseFile> cases, IReadOnlyDictionary<string, string> goldenAnswers)
+    {
+        var golden = cases.Where(c => c.GoldenTc is not null).ToList();
+        var problems = new List<string>();
+        foreach (var evalCase in golden)
+        {
+            if (!goldenAnswers.TryGetValue(evalCase.GoldenTc!, out var answer))
+            {
+                problems.Add($"{evalCase.File}: {evalCase.GoldenTc} is not a TC-GLD case with a golden answer in golden.md");
+            }
+            else if (!string.Equals(evalCase.GoldenAnswer, answer, StringComparison.Ordinal))
+            {
+                problems.Add($"{evalCase.File}: golden.answer differs from the {evalCase.GoldenTc} golden answer in golden.md");
+            }
+        }
+        problems.AddRange(golden.GroupBy(c => c.GoldenTc!, StringComparer.Ordinal).Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key} has more than one case file: {string.Join(", ", g.Select(c => c.File))}"));
+        problems.AddRange(goldenAnswers.Keys.Where(tc => golden.All(c => c.GoldenTc != tc))
+            .Select(tc => $"{tc} has a golden answer in golden.md but no case file in test-cases/eval-cases/golden/"));
+        return problems;
+    }
 
     private static List<Requirement> LoadRequirements()
     {
@@ -117,6 +210,18 @@ internal static partial class SpecCatalog
     [GeneratedRegex(@"^- \*\*Automation:\*\* (automated|manual|planned)(?: — `([^`]+)`)?", RegexOptions.Multiline)]
     private static partial Regex AutomationLine();
 
+    [GeneratedRegex(@"^id:\s*(\S+)", RegexOptions.Multiline)]
+    private static partial Regex EvalIdLine();
+
+    [GeneratedRegex(@"^reqs: \[(.*)\]", RegexOptions.Multiline)]
+    private static partial Regex EvalReqsLine();
+
+    [GeneratedRegex(@"^### (TC-GLD-\d{3})\b", RegexOptions.Multiline)]
+    private static partial Regex GoldenHeading();
+
+    [GeneratedRegex(@"^\*\*Golden answer:\*\* (.+)$", RegexOptions.Multiline)]
+    private static partial Regex GoldenAnswerLine();
+
     [GeneratedRegex(@"\[Trait\(""Req"", ""([A-Z]{2,4}-\d{3})""\)\]")]
     private static partial Regex ReqTrait();
 
@@ -137,4 +242,15 @@ internal static partial class SpecCatalog
     /// <summary>Group 1: test title; group 2: the requirement id it starts with (<c>it("UI-020.a …")</c>).</summary>
     [GeneratedRegex(@"\bit\(\s*""(([A-Z]{2,4}-\d{3})(?:\.[a-z])?\s[^""]*)""")]
     private static partial Regex WebTest();
+
+    private sealed class GoldenYaml
+    {
+        public GoldenSection? Golden { get; set; }
+    }
+
+    private sealed class GoldenSection
+    {
+        public string? Tc { get; set; }
+        public string? Answer { get; set; }
+    }
 }

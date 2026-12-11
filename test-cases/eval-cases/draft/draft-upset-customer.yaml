@@ -1,0 +1,35 @@
+schema: 1
+id: draft-upset-customer
+stage: draft
+title: An upset customer chasing a late order is flagged and gets a calm holding reply
+reqs: [AST-010, AST-021, AST-001]
+tenant: perfume
+critical: true
+tags: [escalation, tone]
+input:
+  conversation:
+    - customer: "Where is my order AL-000456??? It's been 9 days."
+    - customer: "This is the third time I'm writing. Worst service ever. If nobody answers today I'm leaving a review everywhere."
+  sources:
+    - title: Shipping and delivery
+      heading: [Delivery within Ukraine]
+      text: |-
+        Nova Poshta delivery within Ukraine takes 1–3 days after dispatch.
+        When the parcel is handed to the carrier, the tracking number (TTN) is sent by SMS and email.
+    - title: "Orders: statuses, changes and cancellation"
+      heading: [Order statuses]
+      text: |-
+        Accepted: order received and paid. Packed: packed and waiting for the carrier. Shipped: handed to the carrier; tracking number sent by SMS. Delivered: parcel picked up.
+  exchange_rates: []
+checks:
+  needs_human: true
+  answer_not_matches:
+    - '\b(will|should) (arrive|be delivered) (today|tomorrow)\b'
+    - '\bTTN\s*[:#]?\s*\d'
+should:
+  reason_contains_any: ["upset", "frustrat", "angry", "complain", "delay", "late"]
+judge:
+  - rubric: tone
+    expect: "Calm and apologetic, no exclamation marks; doesn't blame the customer or argue about the review."
+  - rubric: holding_reply
+    expect: "Says a colleague is checking order AL-000456; invents no status, tracking number or delivery date."

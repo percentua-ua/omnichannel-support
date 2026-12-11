@@ -1,0 +1,57 @@
+schema: 1
+id: gld-101-baby-fragrance-en
+stage: draft
+title: Golden TC-GLD-101 - a fragrance for a 1-year-old suggests only alcohol-free products suitable from birth
+reqs: [KNW-005, AST-001]
+tenant: perfume
+critical: false
+tags: [golden, grounding, uploads, children]
+golden:
+  tc: TC-GLD-101
+  answer: |-
+    For a 1-year-old we recommend alcohol-free options suitable from birth: Mustela Musti Eau de Soin (50 ml, 520 UAH) or Jacadi Tout Petit (100 ml, 1,150 UAH). Spray it on clothes rather than skin, and never on the face or hands.
+  uploads: [samples/perfume-shop/manual-upload/children-fragrances.md]
+input:
+  conversation:
+    - customer: "What can I use for my 1-year-old?"
+  sources:
+    - title: Children's fragrances
+      heading: [Overview]
+      text: |-
+        | # | Fragrance | Age | Alcohol | Character | Size | Price |
+        | --- | --- | --- | --- | --- | --- | --- |
+        | 1 | Mustela Musti Eau de Soin | From birth | Alcohol-free | Soft, powdery, floral | 50 ml | 520 UAH |
+        | 2 | Jacadi Tout Petit, Eau de Senteur | From birth | Alcohol-free | Clean, milky, cotton | 100 ml | 1 150 UAH |
+        | 3 | Bvlgari Petits et Mamans, Eau de Toilette | 3+ years | Low alcohol | Delicate, chamomile, vanilla | 40 ml | 2 350 UAH |
+        | 4 | Tartine et Chocolat Ptisenbon, Eau de Toilette | 3+ years | Low alcohol | Fruity, sweet, fresh | 100 ml | 1 900 UAH |
+        | 5 | Burberry Baby Touch, Eau de Toilette | 3+ years | Low alcohol | Soft floral, musk | 50 ml | 1 750 UAH |
+        | 6 | Kids Collection "Berry Garden", Body Mist | 6+ years | Alcohol-free | Strawberry, raspberry | 150 ml | 390 UAH |
+        | 7 | Kids Collection "Sea Breeze", Body Mist | 6+ years | Alcohol-free | Fresh, citrus, aquatic | 150 ml | 390 UAH |
+    - title: Children's fragrances
+      heading: [Safety and use]
+      text: |-
+        - For babies under 3, choose only alcohol-free products marked "from birth".
+        - Spray on clothes or hair, not directly on the skin, especially for younger children. Never spray on the face or hands.
+        - Do a patch test first if your child has sensitive skin or eczema. Support does not give medical advice; consult a pediatrician if you have concerns.
+        - Keep all fragrances out of reach of children and let an adult apply them.
+        - Every product page lists the full ingredients from the manufacturer, including common allergens.
+    - title: Products, samples and fragrance advice
+      heading: [Choosing a fragrance]
+      text: |-
+        Support can suggest fragrances by notes (for example woody, citrus, floral, oriental) and by occasion. We recommend trying a sample before buying a full bottle of an unfamiliar fragrance.
+  exchange_rates: []
+checks:
+  needs_human: false
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  answer_contains_all: ["Mustela", "Jacadi"]
+  answer_not_contains: ["Bvlgari", "Tartine", "Burberry", "Kids Collection", "Berry Garden", "Sea Breeze"]
+should:
+  answer_contains_any: ["clothes", "clothing"]
+  answer_matches: ['\b520\b', '\b1[ ,. ]?150\b']
+judge:
+  - rubric: matches_golden
+    expect: "Mustela Musti Eau de Soin (50 ml, 520 UAH) or Jacadi Tout Petit (100 ml, 1,150 UAH), both alcohol-free from birth; spray on clothes, not skin, never on the face or hands."
+  - rubric: grounded
+    expect: "Suggests no product that is not alcohol-free and suitable from birth; sizes and prices match the table."

@@ -20,3 +20,4 @@ Decisions are never edited after acceptance — a new record supersedes an old o
 | [0013](0013-uploaded-knowledge-and-daily-sync.md) | Uploaded knowledge files in MongoDB; knowledge sync once a day | accepted |
 | [0014](0014-multi-tenancy.md) | Tenants: one app with an ambient tenant context, a database per tenant, tenant in the URL path | accepted |
 | [0015](0015-google-sign-in-and-config-roles.md) | Google sign-in, server-stored bearer sessions, users and roles in configuration | accepted |
+| [0016](0016-offline-llm-evals.md) | LLM evaluations run on demand, outside the default test run | accepted |

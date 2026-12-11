@@ -22,8 +22,15 @@ internal static class DraftPrompts
     {
         ["type"] = "object",
         ["additionalProperties"] = false,
+        // language comes first so the model fixes the reply language before it writes the answer (AST-020): with answer
+        // first, a conversation full of Ukrainian context (Nova Poshta, Ukrainian law) pulled English replies into Ukrainian.
         ["properties"] = new JsonObject
         {
+            ["language"] = new JsonObject
+            {
+                ["type"] = "string",
+                ["description"] = "ISO 639-1 code of the customer's latest message; the answer must be written in this language."
+            },
             ["answer"] = new JsonObject { ["type"] = "string", ["description"] = "Reply text for the customer." },
             ["source_ids"] = new JsonObject
             {
@@ -34,14 +41,13 @@ internal static class DraftPrompts
             ["confidence"] = new JsonObject { ["type"] = "number", ["description"] = "0 to 1." },
             ["needs_human"] = new JsonObject { ["type"] = "boolean" },
             ["reason"] = new JsonObject { ["type"] = "string", ["description"] = "Why a human is needed, or a short note for the operator." },
-            ["language"] = new JsonObject { ["type"] = "string", ["description"] = "ISO 639-1 code of the reply language." },
             ["uncovered"] = new JsonObject
             {
                 ["type"] = "string",
                 ["description"] = "For the operator only: what the customer asked that the sources don't answer; empty if nothing."
             }
         },
-        ["required"] = new JsonArray("answer", "source_ids", "confidence", "needs_human", "reason", "language", "uncovered")
+        ["required"] = new JsonArray("language", "answer", "source_ids", "confidence", "needs_human", "reason", "uncovered")
     };
 
     public static string Transcript(IEnumerable<Message> chronological)

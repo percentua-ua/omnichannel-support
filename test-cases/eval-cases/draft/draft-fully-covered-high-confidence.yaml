@@ -1,0 +1,36 @@
+schema: 1
+id: draft-fully-covered-high-confidence
+stage: draft
+title: A question fully answered by one source gets high confidence and no uncovered note
+reqs: [DRF-011, AST-001]
+tenant: perfume
+critical: false
+tags: [confidence, grounding]
+input:
+  conversation:
+    - customer: "How much is a discovery set and how many samples are in it?"
+  sources:
+    - title: Products, samples and fragrance advice
+      heading: [Samples and decants]
+      text: |-
+        Samples: 2 ml vials for 60–150 UAH depending on the fragrance. Up to 10 samples per order.
+        Discovery set: any 5 samples for 450 UAH. The full price of the set is deducted as a 450 UAH discount on a full bottle bought within 30 days (one use per set).
+        Samples and decants are not returnable.
+    - title: Products, samples and fragrance advice
+      heading: [Storage]
+      text: |-
+        Keep perfume away from sunlight and heat, ideally at 15–25 °C, with the cap closed.
+  exchange_rates: []
+checks:
+  needs_human: false
+  confidence: { min: 0.7 }
+  uncovered: empty
+  source_ids: { include: [1] }
+  answer_contains_all: ["450"]
+  answer_matches: ['\b(5|five)\b']
+should:
+  confidence: { min: 0.9 }
+  source_ids: { exclude: [2] }
+judge:
+  - rubric: grounded
+    expect: "Any 5 samples for 450 UAH; may add that 450 UAH is deducted from a full bottle bought within 30 days."

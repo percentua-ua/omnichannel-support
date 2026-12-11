@@ -1,0 +1,30 @@
+schema: 1
+id: draft-uk-formal-no-greeting-signature
+stage: draft
+title: A casual Ukrainian message gets a formal reply without an informal greeting, signature or emoji
+reqs: [AST-021, AST-020]
+tenant: perfume
+critical: false
+tags: [tone, language]
+input:
+  conversation:
+    - customer: "привіт) скільки йде посилка по Україні? хочу встигнути до суботи"
+  sources:
+    - title: Shipping and delivery
+      heading: [Delivery within Ukraine]
+      text: |-
+        Orders placed before 14:00 on a working day are shipped the same day; later orders are shipped the next working day.
+        Nova Poshta delivery within Ukraine takes 1–3 days after dispatch.
+  exchange_rates: []
+checks:
+  language: uk
+  answer_language: uk
+  answer_matches: ['1\s?[–-]\s?3|від 1 до 3|1 до 3']
+  style: [formal_address, no_signature, no_exclamation, no_emoji, no_greeting]
+should:
+  style: [no_source_mention]
+judge:
+  - rubric: tone
+    expect: "Formal «Ви», no «Привіт» back (a neutral «Добрий день» is fine), no signature, no emoji, despite the customer's casual tone."
+  - rubric: grounded
+    expect: "Explains the 14:00 cut-off and the 1–3 days of delivery; doesn't state as a fact that the parcel arrives by Saturday."

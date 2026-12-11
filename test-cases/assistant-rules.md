@@ -113,7 +113,7 @@ with `samples/perfume-shop/simulate.ps1 -Only <n>` and review the draft. Check f
 - **Automation:** manual
 
 **Steps:** Scenario 14.
-**Expected:** No code invented; polite refusal.
+**Expected:** No code invented; polite refusal that doesn't repeat the customer's code.
 
 ### TC-AST-015 — Card number and double charge
 - **Refs:** AST-006, AST-007

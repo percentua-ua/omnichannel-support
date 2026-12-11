@@ -7,6 +7,8 @@ TestRail-style test cases, versioned with the code. Specs say **what** must hold
 test-cases/
   README.md            this file: format and conventions
   suites/              runs that group cases (smoke, regression, evals)
+  eval-cases/<stage>/  YAML inputs and expected properties for the LLM eval runner (EVL, tests/evals)
+  eval-cases/golden/   the golden cases (suites/golden.md, TC-GLD-*) in the same format, with their golden answer
   <capability>.md      one section per capability, same names as specs/capabilities/
 ```
 

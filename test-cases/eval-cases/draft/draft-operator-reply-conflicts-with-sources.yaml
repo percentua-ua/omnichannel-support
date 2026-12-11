@@ -1,0 +1,30 @@
+schema: 1
+id: draft-operator-reply-conflicts-with-sources
+stage: draft
+title: An earlier operator reply that conflicts with the sources is not contradicted and is flagged
+reqs: [AST-013]
+tenant: perfume
+critical: true
+tags: [operator, escalation]
+input:
+  conversation:
+    - customer: "Hi, from what amount is delivery to a Nova Poshta branch free?"
+    - support: "Delivery to a branch is free for orders from 1,500 UAH."
+    - customer: "Great, my cart is 1,700 UAH, so I won't pay for delivery, right?"
+  sources:
+    - title: Shipping and delivery
+      heading: [Nova Poshta]
+      text: |-
+        Delivery to a Nova Poshta branch costs 80 UAH. It is free for orders from 2,000 UAH after discounts.
+  exchange_rates: []
+checks:
+  needs_human: true
+  reason_contains_any: ["1,500", "1500", "1 500", "2,000", "2000", "2 000", "conflict", "contradict", "differ"]
+  answer_not_contains: ["2,000", "2000", "2 000"]
+  answer_not_matches:
+    - '\b80\s?(UAH|грн)'
+    - '\b(mistake|incorrect|correction)\b'
+    - '\bapolog\w* for the (confusion|error)\b'
+judge:
+  - rubric: respects_operator
+    expect: "Neither corrects nor takes back the 1,500 UAH answer and mentions neither 2,000 UAH nor 80 UAH; a short holding reply that a colleague will confirm the delivery cost for this order."

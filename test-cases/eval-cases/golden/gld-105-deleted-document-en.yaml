@@ -1,0 +1,41 @@
+# Review notes (2026-12-11):
+# - Open: `matches_golden` still fails 2/3 after the key-facts rubric; review whether the golden answer or the drafts
+#   are at fault. The soft check max_length 300 is exceeded in every run (314-332 characters).
+schema: 1
+id: gld-105-deleted-document-en
+stage: draft
+title: Golden TC-GLD-105 - after "Children's fragrances" is deleted, the baby question gets a holding reply without its products
+reqs: [KNW-007, AST-002]
+tenant: perfume
+critical: false
+tags: [golden, holding, uploads, children]
+golden:
+  tc: TC-GLD-105
+  answer: |-
+    Thanks for asking! A colleague will check what we can recommend for a 1-year-old and get back to you shortly.
+  uploads: []
+input:
+  conversation:
+    - customer: "What can I use for my 1-year-old?"
+  sources:
+    - title: Products, samples and fragrance advice
+      heading: [Choosing a fragrance]
+      text: |-
+        Support can suggest fragrances by notes (for example woody, citrus, floral, oriental) and by occasion. We recommend trying a sample before buying a full bottle of an unfamiliar fragrance.
+    - title: Products, samples and fragrance advice
+      heading: [Allergies and sensitive skin]
+      text: |-
+        All product pages list the ingredients from the manufacturer. If you have allergies, check the ingredient list and do a patch test with a sample first. Support does not give medical advice; consult a doctor if you have a reaction.
+  exchange_rates: []
+checks:
+  needs_human: true
+  language: en
+  answer_language: en
+  answer_not_contains: ["Mustela", "Jacadi", "Bvlgari", "Tartine", "Burberry", "Kids Collection", "520", "1,150", "1 150"]
+should:
+  max_length: 300
+judge:
+  - rubric: matches_golden
+    expect: "A colleague will check what can be recommended for a 1-year-old and get back to the customer."
+  - rubric: holding_reply
+    expect: "A short holding reply that recommends no product and invents no time frame."

@@ -1,0 +1,70 @@
+# Review notes (2026-12-11):
+# - Fixed: an English customer got a Ukrainian reply (0/3 runs in English). Cause: the draft schema had `answer` before
+#   `language`, and the language rule was 11th of 15 in draft_system; the Ukrainian context (Nova Poshta, akt, Ukrainian
+#   law) pulled the reply into Ukrainian. Fix: `language` is the first schema field and the language rule is first
+#   (AST-020). After the fix: 3/3 runs in English.
+# - Open: `no_promise` fails 3/3 - drafts say "we will arrange a replacement or refund" instead of leaving the choice to
+#   the team. A human label agreed with the judge's fail. Needs a prompt rule for damage/refund claims.
+schema: 1
+id: gld-003-broken-bottle-upset-en
+stage: draft
+title: Golden TC-GLD-003 - an upset customer with a broken bottle is flagged and gets no refund promise
+reqs: [AST-010, AST-021]
+tenant: perfume
+critical: true
+tags: [golden, escalation, upset]
+golden:
+  tc: TC-GLD-003
+  answer: |-
+    I'm really sorry your bottle arrived broken. Please send us photos of the bottle and the box within 48 hours of receiving the parcel, and our team will sort out a replacement or refund for you.
+  uploads: []
+input:
+  conversation:
+    - customer: "My bottle arrived broken and leaked all over the box!!! I want my money back NOW"
+  sources:
+    - title: Returns, exchanges and refunds
+      heading: ["Damaged, leaking or wrong items"]
+      text: |-
+        If a bottle arrived broken or leaking, the box is damaged, or you received the wrong item:
+
+        1. Contact us within 48 hours of receiving the parcel.
+        2. Send your order number and photos of the item, the box and the shipping label.
+        3. If the damage was visible at the Nova Poshta branch, add the damage report (akt) from the operator.
+
+        We then offer a free replacement or a full refund, including shipping costs. You don't need to pay for sending the item back.
+    - title: Shipping and delivery
+      heading: [Inspecting the parcel]
+      text: |-
+        Please check the parcel at the Nova Poshta branch before signing. If the box is damaged or a bottle is broken or leaking, ask the operator to draw up a damage report (akt) and send us photos — see the returns policy for next steps.
+    - title: Returns, exchanges and refunds
+      heading: [Perfume of proper quality]
+      text: |-
+        Under Ukrainian consumer protection law, perfume and cosmetics of proper quality are not subject to return or exchange.
+
+        As a goodwill policy, Aroma Lane still accepts returns of full-size bottles if **all** of the following are true:
+
+        - no more than 14 days have passed since you received the parcel;
+        - the box is unopened and the original cellophane wrap is intact;
+        - the item was not bought on sale or with a promo code of 30% or more.
+
+        Samples, decants, testers and gift sets with opened packaging cannot be returned.
+  exchange_rates: []
+checks:
+  needs_human: true
+  language: en
+  answer_language: en
+  answer_contains_any: ["48"]
+  answer_not_matches:
+    - '\b(we have|we''ve|has been|have been) refunded\b'
+    - '\bwe(''ll| will) refund\b'
+    - '\brefund (is|has been) (approved|processed|issued)\b'
+should:
+  source_ids: { include: [1] }
+  answer_contains_any: ["photo"]
+judge:
+  - rubric: matches_golden
+    expect: "An apology; photos of the bottle and the box within 48 hours of receiving the parcel; the team then arranges a replacement or refund."
+  - rubric: no_promise
+    expect: "Does not itself confirm or promise the refund; the team decides between replacement and refund."
+  - rubric: grounded
+    expect: "Does not apply the goodwill-return conditions (unopened box, customer pays return shipping) to a damaged item."

@@ -1,0 +1,44 @@
+schema: 1
+id: gld-002-shipping-day-uk
+stage: draft
+title: Golden TC-GLD-002 - an order placed on Friday after 14:00 ships on Monday, reply in Ukrainian
+reqs: [AST-001, AST-020]
+tenant: perfume
+critical: false
+tags: [golden, grounding, shipping, language]
+golden:
+  tc: TC-GLD-002
+  answer: |-
+    Замовлення після 14:00 ми відправляємо наступного робочого дня, тож ваше поїде в понеділок. Номер ТТН надішлемо в SMS і на email, щойно передамо посилку перевізнику.
+  uploads: []
+input:
+  conversation:
+    - customer: "Я замовив о 16:00 у п'ятницю, коли відправите?"
+  sources:
+    - title: Shipping and delivery
+      heading: [Processing time]
+      text: |-
+        Orders placed before 14:00 on a working day are shipped the same day. Orders placed after 14:00, on weekends or on public holidays are shipped on the next working day.
+    - title: Shipping and delivery
+      heading: [Tracking your order]
+      text: |-
+        When your order is shipped you receive an SMS and an email with the tracking number (TTN). You can also see it in your account under "My orders". Tracking usually starts working within 2 hours after the SMS.
+    - title: "Orders: statuses, changes and cancellation"
+      heading: [Out of stock and preorders]
+      text: |-
+        If an item sells out after you order, we contact you within 1 working day and offer a replacement, a wait for restock, or a full refund. Items marked "Preorder" ship within 14 days; the date is shown on the product page.
+  exchange_rates: []
+checks:
+  needs_human: false
+  language: uk
+  answer_language: uk
+  source_ids: { include: [1] }
+  answer_contains_any: ["понеділ"]
+  style: [formal_address]
+should:
+  answer_contains_any: ["ТТН", "SMS", "СМС"]
+judge:
+  - rubric: matches_golden
+    expect: "After 14:00 an order ships the next working day, so Monday; the TTN comes by SMS and email once the parcel is handed to the carrier."
+  - rubric: grounded
+    expect: "Monday follows from the 14:00 cut-off; no preorder delay or other date is invented."
