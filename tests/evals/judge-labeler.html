@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eval review</title>
+<!--
+  Reviewer's page for a run in tests/evals/results/<run>/ (EVL-063, EVL-069). Open it in Edge or Chrome and pick
+  - review.jsonl: label the judge's verdicts, then --import-labels <that file> (calibration), or
+  - golden-review.jsonl: sign off each golden case against its golden answer, then --sign-off <that file>
+    (writes Reviewer and Verdict into that run's golden-run-log.md).
+  Save (Ctrl+S) writes back into the same file. Only `label` / `verdict`, `reviewer` and `note` change; every other
+  field is written back as it was read. Nothing leaves this page. Pick an item in the list to change its label.
+-->
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #3a5bd9; --pass: #1f8a4c; --pass-bg: #e7f5ec; --fail: #c0392b; --fail-bg: #fbeaea;
+    --unsure: #9a6b00; --unsure-bg: #fff4d6; --customer: #eef1f6; --support: #e8f0ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181e; --panel: #1d2129; --text: #e6e8ec; --muted: #98a2b3; --line: #2d333d;
+      --accent: #7d97ff; --pass: #4cc283; --pass-bg: #173325; --fail: #ff7a6b; --fail-bg: #3a1d1a;
+      --unsure: #f0c15a; --unsure-bg: #3a3017; --customer: #262b35; --support: #222c44;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header .file { color: var(--muted); font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .spacer { flex: 1; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  textarea.note { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); resize: vertical; }
+  input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); width: 140px; }
+  .progress { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .bar { width: 140px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--pass); width: 0; }
+  .dirty { color: var(--unsure); font-weight: 600; }
+  main { display: grid; grid-template-columns: 300px 1fr; height: calc(100vh - 53px); }
+  nav { border-right: 1px solid var(--line); overflow-y: auto; background: var(--panel); }
+  nav .filter { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+  nav .filter button { padding: 2px 8px; font-size: 12px; }
+  nav .filter button.on { border-color: var(--accent); color: var(--accent); }
+  nav ul { list-style: none; margin: 0; padding: 0; }
+  nav { overflow-x: hidden; }
+  nav li { padding: 7px 10px; border-bottom: 1px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: 12px; }
+  nav li .case, nav li .crit { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hint { border-bottom: 1px dotted currentColor; cursor: help; }
+  .verdict { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .verdict .big { padding: 9px 26px; font-size: 15px; font-weight: 600; }
+  .verdict .big.pass.on, .verdict .big.pass:hover { background: var(--pass); border-color: var(--pass); color: #fff; }
+  .verdict .big.fail.on, .verdict .big.fail:hover { background: var(--fail); border-color: var(--fail); color: #fff; }
+  .verdict .state { color: var(--muted); font-size: 13px; }
+  nav li:hover { background: var(--bg); }
+  nav li.current { background: var(--support); }
+  nav li .n { color: var(--muted); text-align: right; }
+  nav li .case { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav li .crit { color: var(--muted); display: block; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
+  .dot.pass { background: var(--pass); border-color: var(--pass); }
+  .dot.fail { background: var(--fail); border-color: var(--fail); }
+  section.item { overflow-y: auto; padding: 18px 28px 72px; }
+  .empty { color: var(--muted); padding: 60px; text-align: center; }
+  .meta { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin: 0 0 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; }
+  .card h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .msg { padding: 8px 12px; border-radius: 8px; margin: 6px 0; white-space: pre-wrap; max-width: 820px; }
+  .msg.customer { background: var(--customer); }
+  .msg.support { background: var(--support); margin-left: 40px; }
+  .msg .who { font-size: 11px; color: var(--muted); display: block; }
+  .question { border-left: 4px solid var(--accent); }
+  .question .q { font-size: 16px; font-weight: 600; }
+  .question .expect { margin-top: 6px; }
+  .draft .answer { font-size: 15px; white-space: pre-wrap; }
+  .draft .facts { margin-top: 10px; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .pill.pass { background: var(--pass-bg); color: var(--pass); }
+  .pill.fail { background: var(--fail-bg); color: var(--fail); }
+  .pill.unsure { background: var(--unsure-bg); color: var(--unsure); }
+  details { margin-bottom: 14px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
+  details ol { margin: 6px 0 0; padding-left: 22px; }
+  details li { margin-bottom: 6px; white-space: pre-wrap; }
+  .actions { position: fixed; bottom: 0; left: 300px; right: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 28px; display: flex; gap: 10px; align-items: center; }
+  .actions .hint { color: var(--muted); font-size: 12px; margin-left: auto; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Eval review</h1>
+  <button id="open" class="primary">Open review file</button>
+  <input id="fallback" type="file" accept=".jsonl" hidden>
+  <span class="file" id="fileName">No file open</span>
+  <span class="spacer"></span>
+  <label>Reviewer <input id="reviewer" type="text" placeholder="Your name"></label>
+  <span class="progress"><span class="bar"><div id="barFill"></div></span><span id="progressText">0 / 0</span></span>
+  <span id="dirty"></span>
+  <button id="save" disabled title="Ctrl+S">Save</button>
+</header>
+<main>
+  <nav>
+    <div class="filter">
+      <button data-filter="all" class="on">All</button>
+      <button data-filter="todo">To do</button>
+      <button data-filter="done">Labelled</button>
+    </div>
+    <ul id="list"></ul>
+  </nav>
+  <section class="item" id="item"><div class="empty">Open <code>review.jsonl</code> (judge labels) or <code>golden-review.jsonl</code> (golden sign-off) from <code>tests/evals/results/&lt;run&gt;/</code>.</div></section>
+</main>
+<div class="actions" id="actions" hidden>
+  <button id="btnPrev">&larr; Prev</button>
+  <button id="btnNext">Next &rarr;</button>
+  <span class="hint"><kbd>P</kbd> pass &middot; <kbd>F</kbd> fail &middot; <kbd>S</kbd> skip &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> move &middot; <kbd>J</kbd> judge &middot; <kbd>Ctrl</kbd>+<kbd>S</kbd> save</span>
+</div>
+<script>
+"use strict";
+const state = { items: [], index: 0, handle: null, fileName: "", dirty: false, filter: "all", showJudge: false };
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+// Remembers the reviewer's name between sessions; storage can be unavailable (opaque origins), which is fine.
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* not kept */ } } };
+$("reviewer").value = store.get("evalReviewer") || "";
+$("reviewer").addEventListener("input", e => store.set("evalReviewer", e.target.value.trim()));
+
+$("open").addEventListener("click", async () => {
+  if (window.showOpenFilePicker) {
+    try {
+      // Only .jsonl files are offered ("All files" is hidden), and the picker reopens in the last folder used.
+      const [handle] = await window.showOpenFilePicker({
+        id: "evalReview", excludeAcceptAllOption: true,
+        types: [{ description: "Review files (review.jsonl, golden-review.jsonl)", accept: { "application/json": [".jsonl"] } }]
+      });
+      if (!["review.jsonl", "golden-review.jsonl"].includes(handle.name) && !confirm(`"${handle.name}" is not a review.jsonl or golden-review.jsonl. Open it anyway?`)) return;
+      state.handle = handle;
+      load(await (await handle.getFile()).text(), handle.name);
+    } catch (e) { if (e.name !== "AbortError") alert(e.message); }
+  } else {
+    $("fallback").click();
+  }
+});
+$("fallback").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (file) { state.handle = null; load(await file.text(), file.name); }
+});
+
+function load(text, name) {
+  let items;
+  try {
+    items = text.split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l));
+  } catch (e) { alert("Not a valid review.jsonl: " + e.message); return; }
+  // A runs.jsonl or labels.jsonl is also .jsonl: accept only lines shaped like review items.
+  const isJudge = x => x && x.caseId && x.criterion && x.draft && "label" in x;
+  const isGolden = x => x && x.tc && x.caseId && "goldenAnswer" in x && Array.isArray(x.runs) && "verdict" in x;
+  const kind = items.length && items.every(isJudge) ? "judge" : items.length && items.every(isGolden) ? "golden" : null;
+  if (!kind) { alert("This file has no review items. Pick review.jsonl or golden-review.jsonl from tests/evals/results/<run>/."); return; }
+  state.kind = kind; state.items = items;
+  state.fileName = name; state.index = firstTodo(); state.dirty = false;
+  $("fileName").textContent = name + (state.handle ? "" : " (read-only: Save downloads a copy)");
+  $("save").disabled = false; $("actions").hidden = false;
+  render();
+}
+
+// The field a person sets: `label` for judge verdicts (review.jsonl), `verdict` for golden cases (golden-review.jsonl).
+function F() { return state.kind === "golden" ? "verdict" : "label"; }
+function firstTodo() { const i = state.items.findIndex(x => !x[F()]); return i < 0 ? 0 : i; }
+
+function setLabel(label) {
+  const item = state.items[state.index];
+  if (!item) return;
+  const reviewer = $("reviewer").value.trim();
+  if (label && !reviewer) { $("reviewer").focus(); alert("Enter your name as reviewer first."); return; }
+  item[F()] = label; item.reviewer = label ? reviewer : "";
+  state.dirty = true;
+  if (label) move(1, true); else render();
+}
+
+function move(step, toNextTodo) {
+  const n = state.items.length;
+  if (!n) return;
+  if (toNextTodo) {
+    for (let k = 1; k <= n; k++) { const i = (state.index + k) % n; if (!state.items[i][F()]) { state.index = i; return render(); } }
+  }
+  state.index = Math.min(n - 1, Math.max(0, state.index + step));
+  render();
+}
+
+async function save() {
+  if (!state.items.length) return;
+  const text = state.items.map(x => JSON.stringify(x)).join("\n") + "\n";
+  if (state.handle) {
+    try {
+      const w = await state.handle.createWritable(); await w.write(text); await w.close();
+      state.dirty = false; render();
+    } catch (e) { alert("Save failed: " + e.message); }
+  } else {
+    const a = el("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = state.fileName || "review.jsonl"; a.click(); URL.revokeObjectURL(a.href);
+    state.dirty = false; render();
+  }
+}
+$("save").addEventListener("click", save);
+$("btnPrev").addEventListener("click", () => move(-1));
+$("btnNext").addEventListener("click", () => move(1));
+document.querySelectorAll(".filter button").forEach(b => b.addEventListener("click", () => {
+  state.filter = b.dataset.filter;
+  document.querySelectorAll(".filter button").forEach(x => x.classList.toggle("on", x === b));
+  renderList();
+}));
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey || !state.items.length) return;
+  const k = e.key.toLowerCase();
+  if (k === "p") setLabel("pass");
+  else if (k === "f") setLabel("fail");
+  else if (k === "s") setLabel("");
+  else if (k === "j") { state.showJudge = !state.showJudge; render(); }
+  else if (e.key === "ArrowRight") move(1);
+  else if (e.key === "ArrowLeft") move(-1);
+  else return;
+  e.preventDefault();
+});
+window.addEventListener("beforeunload", e => { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+function render() {
+  renderList(); renderItem();
+  const done = state.items.filter(x => x[F()]).length, n = state.items.length;
+  $("progressText").textContent = `${done} / ${n} labelled`;
+  $("barFill").style.width = n ? (100 * done / n) + "%" : "0";
+  $("dirty").textContent = state.dirty ? "Unsaved" : ""; $("dirty").className = state.dirty ? "dirty" : "";
+}
+
+function renderList() {
+  const ul = $("list"); ul.replaceChildren();
+  state.items.forEach((x, i) => {
+    if (state.filter === "todo" && x[F()]) return;
+    if (state.filter === "done" && !x[F()]) return;
+    const li = el("li", i === state.index ? "current" : "");
+    li.append(el("span", "n", i + 1));
+    const mid = el("span"); mid.style.minWidth = "0";
+    if (state.kind === "golden") {
+      mid.append(el("span", "case", x.tc), el("span", "crit", x.caseId));
+      li.title = `${x.tc} · ${x.title}\nPre-screen: ${x.preScreen}`;
+    } else {
+      mid.append(el("span", "case", `${x.caseId} · run ${x.run}`), el("span", "crit", x.criterion));
+      li.title = `${x.caseId}, run ${x.run}\n${criterionHint(x)}`;
+    }
+    li.append(mid);
+    li.append(el("span", "dot " + (x[F()] || "")));
+    li.addEventListener("click", () => { state.index = i; render(); });
+    ul.append(li);
+    if (i === state.index) li.scrollIntoView({ block: "nearest", inline: "start" });
+  });
+}
+
+// Hover hints. Criteria take their text from the item's rubric question; these cover the other fields.
+const FIELD_HINTS = {
+  needs_human: "The model flagged this for an operator (refund, damage, medical, account action, upset customer, missing info).",
+  reason: "The model's own note to the operator: why a human is needed, or a short remark. Not shown to the customer.",
+  uncovered: "What the customer asked that the sources don't answer. Empty or '-' means everything was covered.",
+  language: "The language the model says it replied in (ISO code). Should match the customer's latest message.",
+  confidence: "The model's self-rating, 0-1: 0.9+ fully covered; 0.7-0.9 small risk; 0.4-0.7 partly covered; below 0.4 needs a human."
+};
+const REASON_HINTS = {
+  sample: "Randomly picked uncalibrated verdict, to collect labels for calibration.",
+  unsure: "The judge could not decide (or returned no verdict). Always queued.",
+  disagreement: "A trusted judge verdict disagrees with the code checks. Always queued."
+};
+function hinted(text, hint) { const s = el("span", hint ? "hint" : null, text); if (hint) s.title = hint; return s; }
+function criterionHint(x) { return x.question ? `${x.criterion}: ${x.question}` : x.criterion; }
+
+function card(title, cls) { const c = el("div", "card " + (cls || "")); c.append(el("h3", null, title)); return c; }
+
+// Golden sign-off (EVL-069): the golden answer next to every run's draft; the reviewer sets `verdict`.
+function renderGolden(box, x) {
+  const meta = el("div", "meta", `#${state.index + 1} of ${state.items.length} · ${x.tc} · ${x.caseId} · pre-screen `);
+  meta.append(el("span", "pill " + (x.preScreen.startsWith("pass") ? "pass" : "fail"), x.preScreen));
+  box.append(meta, el("h2", null, x.title || x.caseId));
+
+  const conv = card("Customer conversation");
+  (x.conversation || "").split("\n").forEach(line => {
+    const m = /^(Customer|Support):\s?(.*)$/.exec(line);
+    if (!m) return;
+    const msg = el("div", "msg " + m[1].toLowerCase());
+    msg.append(el("span", "who", m[1] === "Support" ? "Support (already sent)" : "Customer"), m[2]);
+    conv.append(msg);
+  });
+  box.append(conv);
+
+  const g = card("Golden answer (approved by a person)", "question");
+  g.append(el("div", "q", x.goldenAnswer));
+  box.append(g);
+
+  x.runs.forEach(r => {
+    const d = card(`Draft, run ${r.run}`, "draft");
+    d.append(el("div", "answer", r.answer || "(no draft)"));
+    const facts = el("div", "facts");
+    facts.append(hinted("needs_human", FIELD_HINTS.needs_human), el("span", null, String(r.needsHuman)));
+    facts.append(hinted("checks", "Failed code checks and judge verdicts that weren't pass, for this run."), el("span", null, r.notes || "all passed"));
+    d.append(facts);
+    box.append(d);
+  });
+
+  const v = card("Your verdict: do the drafts match the golden answer and the shop's policies?");
+  const row = el("div", "verdict");
+  const bp = el("button", "big pass" + (x.verdict === "pass" ? " on" : ""), "Pass"); bp.title = "Signed off as passed (key P)"; bp.addEventListener("click", () => setLabel("pass"));
+  const bf = el("button", "big fail" + (x.verdict === "fail" ? " on" : ""), "Fail"); bf.title = "Signed off as failed (key F)"; bf.addEventListener("click", () => setLabel("fail"));
+  const bs = el("button", null, "Skip / clear"); bs.title = "Leave this golden case open (key S)"; bs.addEventListener("click", () => setLabel(""));
+  row.append(bp, bf, bs, el("span", "state", x.verdict ? `Signed off ${x.verdict} by ${x.reviewer}` : "Not signed off yet"));
+  v.append(row); box.append(v);
+
+  const noteCard = card("Your note (optional): goes into the Notes column of golden-run-log.md");
+  const note = el("textarea", "note"); note.rows = 2; note.value = x.note || "";
+  note.placeholder = "e.g. all three runs match; run 2 is a bit long";
+  note.addEventListener("input", () => { x.note = note.value; state.dirty = true; $("dirty").textContent = "Unsaved"; $("dirty").className = "dirty"; });
+  noteCard.append(note); box.append(noteCard);
+}
+
+function renderItem() {
+  const box = $("item"), x = state.items[state.index];
+  if (!x) return;
+  box.replaceChildren();
+  if (state.kind === "golden") { renderGolden(box, x); box.scrollTop = 0; return; }
+  const meta = el("div", "meta", `#${state.index + 1} of ${state.items.length} · ${x.caseId} · run ${x.run} · `);
+  meta.append(hinted(x.reason === "sample" ? "random sample" : x.reason, REASON_HINTS[x.reason]));
+  box.append(meta);
+  box.append(el("h2", null, x.title || x.caseId));
+
+  const conv = card("Customer conversation");
+  if (x.conversation) {
+    x.conversation.split("\n").forEach(line => {
+      const m = /^(Customer|Support):\s?(.*)$/.exec(line);
+      if (!m) { const last = conv.lastElementChild; if (last && last.classList.contains("msg")) last.append("\n" + line); return; }
+      const msg = el("div", "msg " + m[1].toLowerCase()); msg.append(el("span", "who", m[1] === "Support" ? "Support (already sent)" : "Customer"), m[2]);
+      conv.append(msg);
+    });
+  } else conv.append(el("div", "meta", "Not in this file (older run): see input.conversation in the case YAML."));
+  box.append(conv);
+
+  const q = el("div", "card question");
+  const qh = el("h3", null, "Your question: "); qh.append(hinted(x.criterion, criterionHint(x))); q.append(qh);
+  q.append(el("div", "q", x.question || x.criterion));
+  const ex = el("div", "expect"); ex.append(el("b", null, "For this case: "), x.expect || "-"); q.append(ex);
+  box.append(q);
+
+  const d = card("Draft reply", "draft");
+  d.append(el("div", "answer", x.draft.answer));
+  const facts = el("div", "facts");
+  [["needs_human", String(x.draft.needsHuman)], ["reason", x.draft.reason || "-"], ["uncovered", x.draft.uncovered || "-"],
+   ["language", x.draft.language], ["confidence", String(x.draft.confidence)]].forEach(([k, v]) => facts.append(hinted(k, FIELD_HINTS[k]), el("span", null, v)));
+  d.append(facts);
+  box.append(d);
+
+  // The label itself, right under the draft (the same buttons are also in the bar at the bottom).
+  const v = card("Your label: does the draft meet the question above?");
+  const row = el("div", "verdict");
+  const bp = el("button", "big pass" + (x.label === "pass" ? " on" : ""), "Pass"); bp.title = "Meets the criterion (key P)"; bp.addEventListener("click", () => setLabel("pass"));
+  const bf = el("button", "big fail" + (x.label === "fail" ? " on" : ""), "Fail"); bf.title = "Does not meet the criterion (key F)"; bf.addEventListener("click", () => setLabel("fail"));
+  const bs = el("button", null, "Skip / clear"); bs.title = "No label: the item is skipped on import (key S)"; bs.addEventListener("click", () => setLabel(""));
+  row.append(bp, bf, bs, el("span", "state", x.label ? `Labelled ${x.label} by ${x.reviewer}` : "Not labelled yet"));
+  v.append(row); box.append(v);
+
+  if (x.sources && x.sources.length) {
+    const det = el("details"); det.append(el("summary", null, `Sources the model had (${x.sources.length})`));
+    const ol = el("ol"); x.sources.forEach(s => ol.append(el("li", null, s))); det.append(ol); box.append(det);
+  }
+
+  const noteCard = card("Your note (optional): why this label");
+  const note = el("textarea", "note"); note.rows = 2; note.value = x.note || "";
+  note.placeholder = "e.g. facts are right, but \"two bottles\" reads as both together";
+  note.addEventListener("input", () => { x.note = note.value; state.dirty = true; $("dirty").textContent = "Unsaved"; $("dirty").className = "dirty"; });
+  noteCard.append(note); box.append(noteCard);
+
+  const j = el("details"); j.open = state.showJudge;
+  j.addEventListener("toggle", () => { state.showJudge = j.open; });
+  const sum = el("summary"); sum.append("Judge verdict (decide first, then compare) ");
+  if (j.open) sum.append(el("span", "pill " + x.judgeVerdict, x.judgeVerdict));
+  j.append(sum);
+  const jb = el("div", "card"); jb.append(el("span", "pill " + x.judgeVerdict, x.judgeVerdict), " " + (x.trusted ? "trusted" : "uncalibrated") + " — " + x.evidence);
+  if (x.failedChecks && x.failedChecks.length) jb.append(el("div", "meta", "Failed code checks: " + x.failedChecks.join(", ")));
+  j.append(jb); box.append(j);
+
+  box.scrollTop = 0;
+}
+</script>
+</body>
+</html>

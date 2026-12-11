@@ -10,7 +10,7 @@ React admin UI. Product overview: `README.md`; architecture: `docs/architecture.
 ## Layout
 
 - `src/backend/` - `SupportHub.{Api,Integrations,Core,DataLayer,Common}`, dependency direction in that order.
-- `src/frontend/` - React + Vite admin UI; its build lands in `src/backend/SupportHub.Api/wwwroot`.
+- `src/frontend/` - React + Vite admin UI (`SupportHub.Web.esproj` for VS; `dotnet build` skips npm); its build lands in `src/backend/SupportHub.Api/wwwroot`.
 - `tests/backend/` - `SupportHub.{UnitTests,IntegrationTests,ApiTests}`; `tests/frontend/` - vitest tests.
 - `specs/` - source of truth for behaviour; `test-cases/` - how each requirement is checked.
 - `workspace/` (`SupportHub.Workspace`) - non-building project that shows specs, docs, config and frontend in Visual Studio via
@@ -27,6 +27,14 @@ dotnet test --solution SupportHub.slnx -- --filter-trait "Req=INB-002"     # one
 dotnet test --project tests/backend/SupportHub.UnitTests -- --filter-method "*Name*"
 cd src/frontend; npm test; npm run typecheck; npm run build              # UI tests, types, build into wwwroot
 cd src/frontend; npm run gen:api                                          # schema.ts from openapi.json
+dotnet run --project tests/evals/SupportHub.Evals -- --dry-run             # LLM evals: validate cases, count calls, estimate cost
+dotnet run --project tests/evals/SupportHub.Evals -- --runs 3              # PAID: real Anthropic calls; only when the user asks
+dotnet run --project tests/evals/SupportHub.Evals -- --tag golden --judge  # PAID: + LLM judge, review.md, golden-run-log.md
+start tests/evals/judge-labeler.html                                     # label review.jsonl or sign off golden-review.jsonl in the browser
+dotnet run --project tests/evals/SupportHub.Evals -- --sign-off <golden-review.jsonl>  # golden verdicts -> that run's golden-run-log.md
+dotnet run --project tests/evals/SupportHub.Evals -- --import-labels <review.jsonl>  # labels -> test-cases/eval-cases/labels.jsonl
+dotnet run --project tests/evals/SupportHub.Evals -- --calibrate           # PAID: judge vs labels -> tests/evals/judge-calibration.json
+dotnet run --project tests/evals/SupportHub.Evals -- --runs 3 --judge --update-baseline --label <name> --archive  # PAID: + summary.md -> tests/evals/history/
 ./scripts/dev/start-local.ps1                                             # local stack + tunnel + webhooks (run-local skill)
 ./scripts/dev/stop-local.ps1
 docker compose up -d --build api                                          # rebuild only the API container
@@ -66,6 +74,11 @@ Run the narrowest test that proves the change first, then the affected project, 
 - **Image jobs run once per message**: a skipped/failed image is not retried by draft regeneration.
 - **Quick-tunnel URL changes on every start** - Meta/Telegram webhooks must be re-pointed (`start-local.ps1` does it).
 - To prove a test fails without a fix, revert the fix with an edit - not `git stash` (it emptied the index once).
+- **Eval results**: for trends and flaky cases use only the latest 10 archived runs in `tests/evals/history/`
+  (committed; names start with a date, so sort by name) - older runs used older prompts and rubrics. A run not yet
+  archived is in `tests/evals/results/<timestamp>/` (gitignored, local only). Archive (`--archive --label <name>`) every
+  run that matters: prompt, model or rubric change, baseline update. Judge agreement comes from `labels.jsonl` /
+  `--calibrate`, not from runs. Review notes on a case are `# Review notes (date):` comments at the top of its YAML.
 
 ## Git
 

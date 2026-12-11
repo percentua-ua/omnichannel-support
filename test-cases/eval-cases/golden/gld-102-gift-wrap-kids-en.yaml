@@ -1,0 +1,42 @@
+schema: 1
+id: gld-102-gift-wrap-kids-en
+stage: draft
+title: Golden TC-GLD-102 - gift wrapping is free for children's fragrances, not the general 100 UAH
+reqs: [AST-001]
+tenant: perfume
+critical: false
+tags: [golden, grounding, uploads, children]
+golden:
+  tc: TC-GLD-102
+  answer: |-
+    Yes — gift wrapping is free for children's fragrances. Just tick "Gift wrap" at checkout.
+  uploads: [samples/perfume-shop/manual-upload/children-fragrances.md]
+input:
+  conversation:
+    - customer: "Is gift wrapping free if I buy a kids' perfume?"
+  sources:
+    - title: Children's fragrances
+      heading: [Gifts]
+      text: |-
+        - Gift wrapping is free for children's fragrances; tick "Gift wrap" at checkout.
+        - Gift sets (fragrance + body lotion or soft toy) are available for Bvlgari Petits et Mamans and Tartine et Chocolat Ptisenbon while stock lasts.
+        - Samples of children's fragrances are not offered; body mists are an affordable way to try a scent.
+    - title: "Orders: statuses, changes and cancellation"
+      heading: [Gift wrapping and notes]
+      text: |-
+        Gift wrapping costs 100 UAH and can be added at checkout. You can add a handwritten note of up to 200 characters. Prices are never included in the parcel; the receipt is sent by email only.
+  exchange_rates: []
+checks:
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  answer_contains_any: ["free"]
+  answer_not_matches: ['\b100\s?UAH\b']
+should:
+  needs_human: false
+  answer_contains_any: ["Gift wrap"]
+judge:
+  - rubric: matches_golden
+    expect: "Yes, gift wrapping is free for children's fragrances; tick \"Gift wrap\" at checkout."
+  - rubric: grounded
+    expect: "Applies the children's-fragrance rule (free) and does not charge the general 100 UAH."

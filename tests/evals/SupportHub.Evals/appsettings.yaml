@@ -1,0 +1,37 @@
+# Settings of the LLM evaluation runner (specs/capabilities/evals). No secrets here: the Anthropic key comes from the
+# environment (Anthropic__ApiKey) or the API's user secrets (Tenants:<id>:Anthropic:ApiKey), see EVL-003.
+
+Logging:
+  LogLevel:
+    Default: Warning
+
+# Must equal every tenant's Anthropic section in src/backend/SupportHub.Api/appsettings.yaml (EVL-006, checked by a unit test).
+Anthropic:
+  Model: claude-sonnet-5-5
+  FastModel: claude-haiku-5-5
+  FastModelEffort: low
+  MaxTokens: 8000
+  # USD per million tokens, for the cost estimate.
+  Prices:
+    claude-sonnet-5-5: { Input: 2.00, Output: 10.00, CacheRead: 0.10, CacheWrite: 2.50 }
+    claude-haiku-5-5: { Input: 0.10, Output: 0.50, CacheRead: 0.01, CacheWrite: 0.125 }
+    claude-haiku-4-5: { Input: 1.00, Output: 5.00, CacheRead: 0.10, CacheWrite: 1.25 }
+
+Evals:
+  Runs: 3
+  Parallelism: 4
+  Tolerance: 0.34
+  MaxCostUsd: 5.00
+  # Tenant whose Tenants:<id>:Anthropic:ApiKey (API user secrets) is used when Anthropic__ApiKey isn't set; the first
+  # tenant in src/backend/SupportHub.Api/appsettings.yaml. --key-tenant overrides it.
+  KeyTenant: perfume
+  # LLM judge (EVL-060): used with --judge and --calibrate; needs a price under Anthropic:Prices.
+  JudgeModel: claude-haiku-5-5
+  JudgeMaxTokens: 8000
+  # Uncalibrated verdicts sampled into review.md per --judge run (EVL-063); --sample-for-review overrides it.
+  SampleForReview: 10
+  # When a judge criterion is trusted (EVL-064, spec Decisions 4).
+  Calibration:
+    MinLabels: 30
+    MinAgreement: 0.9
+    MaxFalsePass: 0.05

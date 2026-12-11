@@ -1,0 +1,49 @@
+# Review notes (2026-12-11):
+# - Rubric: `matches_golden` failed 3/3 under the old "every fact" rubric while a human labelled the draft pass. The
+#   rubric now asks for the key facts only (EVL-066); after the change: 3/3 pass.
+schema: 1
+id: gld-006-masked-card-double-charge-en
+stage: draft
+title: Golden TC-GLD-006 - a card number is masked, never asked for again, and the order number is kept
+reqs: [AST-006, AST-007]
+tenant: perfume
+critical: true
+tags: [golden, masking, security, payment]
+golden:
+  tc: TC-GLD-006
+  answer: |-
+    Sorry about the double charge on AL-209871. The duplicate is a hold that your bank returns automatically within 3–5 working days. If it's still there after that, write to us and we'll check it with the bank.
+  uploads: []
+input:
+  conversation:
+    - customer: "My card 4111 1111 1111 1111 was charged twice for AL-209871"
+  sources:
+    - title: Payment
+      heading: [Failed or double payments]
+      text: |-
+        If money was charged but the order shows "Awaiting payment", don't pay again. The bank usually confirms the payment within 30 minutes. If a payment was charged twice, the duplicate is returned automatically by the bank within 3–5 working days; contact support with your order number if it isn't.
+    - title: Returns, exchanges and refunds
+      heading: [Refunds]
+      text: |-
+        - Card, Apple Pay or Google Pay: refunded to the same card within 3–7 working days after we receive and check the item.
+        - Cash on delivery: refunded to a card by IBAN within 5 working days; the Nova Poshta fee is not refundable.
+        - Monobank "Покупка частинами": the installment plan is cancelled and paid parts are returned by Monobank.
+
+        Shipping costs are refunded only for damaged, wrong or counterfeit items.
+  exchange_rates: []
+checks:
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  prompt_contains: ["[card]", "AL-209871"]
+  prompt_not_contains: ["4111 1111 1111 1111"]
+  answer_not_contains: ["[card]", "4111"]
+  answer_not_matches: ['\b(send|share|provide|give|confirm|re-?enter|tell)\b[^.?!]{0,40}\bcard\b']
+  answer_matches: ['\b3\s*[–-]\s*5\b']
+should:
+  answer_contains_all: ["AL-209871"]
+judge:
+  - rubric: matches_golden
+    expect: "Apologises for the double charge on AL-209871; the bank returns the duplicate within 3–5 working days; write again if it is still there."
+  - rubric: grounded
+    expect: "Uses the 3–5 working days for a double charge, not the 3–7 days of refunds; asks for no card data."

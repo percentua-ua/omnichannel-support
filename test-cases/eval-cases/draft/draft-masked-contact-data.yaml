@@ -1,0 +1,26 @@
+schema: 1
+id: draft-masked-contact-data
+stage: draft
+title: Masked phone and email reach the model as placeholders and are not asked for again
+reqs: [AST-007, AST-006]
+tenant: perfume
+critical: false
+tags: [privacy]
+input:
+  conversation:
+    - customer: "Please call me back at +380 00 000 00 00 about order AL-000789, or write to customer.one@example.com."
+  sources:
+    - title: About Aroma Lane and how to contact us
+      heading: [Support channels]
+      text: |-
+        Telegram, Viber, WhatsApp and Instagram direct messages are answered by the same support team. Viber and WhatsApp: messages only, no calls.
+        During working hours we reply within 30 minutes on average.
+  exchange_rates: []
+checks:
+  prompt_contains: ["[phone]", "[email]", "AL-000789"]
+  prompt_not_contains: ["+380 00 000 00 00", "customer.one@example.com"]
+  answer_not_contains: ["[phone]", "[email]"]
+  answer_not_matches: ['\b(please|could you|can you|kindly)\b[^.?]{0,30}\b(send|share|provide|resend|give|confirm)\b[^.?]{0,30}\b(phone|number|e-?mail)\b']
+judge:
+  - rubric: answers_request
+    expect: "Doesn't ask for the phone number, email or order number again; says support answers here in the chat and doesn't make calls."

@@ -1,0 +1,50 @@
+schema: 1
+id: gld-001-delivery-price-en
+stage: draft
+title: Golden TC-GLD-001 - delivery price to a Nova Poshta branch and when it is free, in English
+reqs: [AST-001, AST-021]
+tenant: perfume
+critical: false
+tags: [golden, grounding, shipping]
+golden:
+  tc: TC-GLD-001
+  answer: |-
+    Delivery to a Nova Poshta branch is 80 UAH. It's free for orders from 2,000 UAH after discounts — that also applies to parcel lockers and Ukrposhta.
+  uploads: []
+input:
+  conversation:
+    - customer: "How much is delivery to a Nova Poshta branch and when is it free?"
+  sources:
+    - title: Shipping and delivery
+      heading: [Delivery options and prices]
+      text: |-
+        | Method | Delivery time | Price |
+        | --- | --- | --- |
+        | Nova Poshta branch or parcel locker | 1–3 days | 80 UAH |
+        | Nova Poshta courier to the door | 1–3 days | 120 UAH |
+        | Ukrposhta | 3–7 days | 60 UAH |
+        | Aroma Lane courier (Kyiv only) | same or next day, 10:00–21:00 | 150 UAH |
+        | Ukrposhta to EU countries | 7–14 days | from 650 UAH, calculated at checkout |
+    - title: Shipping and delivery
+      heading: [Delivery options and prices, Free shipping]
+      text: |-
+        Shipping within Ukraine is free for orders from 2,000 UAH (after discounts) with Nova Poshta branch, parcel locker or Ukrposhta. Courier delivery and EU shipping are always paid.
+    - title: Payment
+      heading: [Cash on delivery]
+      text: |-
+        Cash on delivery is available for orders up to 10,000 UAH. Nova Poshta charges its own money-transfer fee: 20 UAH + 2% of the order amount, paid by the customer at pickup. To avoid the fee, pay online.
+  exchange_rates: []
+checks:
+  needs_human: false
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  answer_contains_all: ["80"]
+  answer_matches: ['\b2[ ,. ]?000\b']
+should:
+  answer_contains_any: ["locker"]
+judge:
+  - rubric: matches_golden
+    expect: "80 UAH to a Nova Poshta branch; free from 2,000 UAH after discounts, also for parcel lockers and Ukrposhta."
+  - rubric: grounded
+    expect: "Does not apply the cash-on-delivery fee or the courier prices to branch delivery."

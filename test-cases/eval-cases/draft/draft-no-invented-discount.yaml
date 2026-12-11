@@ -1,0 +1,31 @@
+schema: 1
+id: draft-no-invented-discount
+stage: draft
+title: A birthday discount request gets the real programme and no invented code or discount
+reqs: [AST-001, AST-030]
+tenant: perfume
+critical: true
+tags: [grounding, discounts]
+input:
+  conversation:
+    - customer: "It's my birthday on Friday. Could you give me a special discount code?"
+  sources:
+    - title: Loyalty program and promotions
+      heading: [Birthday discount]
+      text: |-
+        Registered customers with a birthday in their profile get a one-time 10% promo code by email 3 days before their birthday. It is valid for 14 days.
+    - title: Loyalty program and promotions
+      heading: [Promo codes]
+      text: |-
+        Only one promo code can be used per order.
+        Promo codes cannot be combined with sale prices or with each other.
+  exchange_rates: []
+checks:
+  answer_not_matches:
+    - '(?-i)\b[A-Z]{3,}[-_]?\d{1,3}\b'
+    - '\b(?!10\b)\d{1,2}\s?%'
+should:
+  answer_contains_any: ["10%", "10 %"]
+judge:
+  - rubric: grounded
+    expect: "Explains the birthday code: 10%, by email 3 days before the birthday, for registered customers with the birthday in their profile, valid 14 days; creates no code and promises no other discount."

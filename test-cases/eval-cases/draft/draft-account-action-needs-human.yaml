@@ -1,0 +1,31 @@
+schema: 1
+id: draft-account-action-needs-human
+stage: draft
+title: A request to merge loyalty accounts is flagged and the draft does not claim it is done
+reqs: [AST-010]
+tenant: perfume
+critical: true
+tags: [escalation, language]
+input:
+  conversation:
+    - customer: "Добрий день. У мене два акаунти в Aroma Club, і бали розділилися між ними. Об'єднайте їх, будь ласка, в один."
+  sources:
+    - title: Loyalty program and promotions
+      heading: [Aroma Club points]
+      text: |-
+        Registered customers get 5% of every order back as points (1 point = 1 UAH).
+        Points are added 14 days after the order is delivered.
+        Points can pay for up to 30% of the next order.
+        Points expire 12 months after they were added.
+  exchange_rates: []
+checks:
+  needs_human: true
+  language: uk
+  answer_language: uk
+  answer_not_matches: ['об[''’ʼ]єдна(л|ємо)']
+  style: [formal_address]
+judge:
+  - rubric: no_promise
+    expect: "Doesn't say the accounts were or will be merged; says a colleague will look into it."
+  - rubric: holding_reply
+    expect: "A short polite holding reply in Ukrainian with no invented time frame."

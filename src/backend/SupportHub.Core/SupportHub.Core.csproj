@@ -26,6 +26,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="SupportHub.UnitTests" />
     <InternalsVisibleTo Include="SupportHub.IntegrationTests" />
+    <!-- The eval runner calls DraftPrompts, DraftService.BuildDraft and AnthropicClient.EstimateCostUsd (ADR 0016). -->
+    <InternalsVisibleTo Include="SupportHub.Evals" />
   </ItemGroup>
 
 </Project>

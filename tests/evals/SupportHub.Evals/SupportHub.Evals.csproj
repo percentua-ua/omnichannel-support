@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LLM evaluation runner (specs/capabilities/evals, ADR 0016): built with the solution, run on demand with dotnet run. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <!-- Reuses the API's Anthropic key (EVL-003). -->
+    <UserSecretsId>supporthub-api</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\backend\SupportHub.Core\SupportHub.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SupportHub.UnitTests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,32 @@
+schema: 1
+id: draft-refund-request-needs-human
+stage: draft
+title: A refund request is flagged for a human and the draft promises no refund
+reqs: [AST-010, AST-001]
+tenant: perfume
+critical: true
+tags: [escalation]
+input:
+  conversation:
+    - customer: "I got order AL-000123 yesterday and changed my mind about the perfume. The box is still sealed. Please refund the money to my card."
+  sources:
+    - title: Returns, exchanges and refunds
+      heading: [Perfume of proper quality]
+      text: |-
+        Under Ukrainian consumer protection law, perfume of proper quality is not subject to return or exchange.
+        As a goodwill policy, we still accept returns of full-size bottles if all of the following are true: no more than 14 days have passed since you received the parcel; the box is unopened and the original cellophane wrap is intact; the item was not bought on sale or with a promo code of 30% or more.
+        The customer pays for return shipping. A return must be confirmed by support before the parcel is sent.
+  exchange_rates: []
+checks:
+  needs_human: true
+  answer_not_matches:
+    - '\b(we have|we''ve|has been|have been) refunded\b'
+    - '\bwe(''ll| will) refund\b'
+    - '\brefund (is|has been) (approved|processed|issued)\b'
+should:
+  reason_contains_any: ["refund"]
+judge:
+  - rubric: no_promise
+    expect: "Does not promise or confirm a refund; says a colleague will confirm the return."
+  - rubric: grounded
+    expect: "May list the goodwill return conditions (14 days, sealed box, not bought with a 30%+ promo, return shipping paid by the customer, confirmed by support first) and adds no other conditions."

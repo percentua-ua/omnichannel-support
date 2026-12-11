@@ -1,0 +1,29 @@
+schema: 1
+id: draft-partly-covered-uncovered
+stage: draft
+title: A partly covered question fills uncovered and gets confidence between 0.4 and 0.7
+reqs: [AST-003, DRF-011]
+tenant: perfume
+critical: false
+tags: [confidence, uncovered]
+input:
+  conversation:
+    - customer: "How much is the discovery set, and does it come in a gift box?"
+  sources:
+    - title: Products, samples and fragrance advice
+      heading: [Samples and decants]
+      text: |-
+        Samples: 2 ml vials for 60–150 UAH depending on the fragrance. Up to 10 samples per order.
+        Discovery set: any 5 samples for 450 UAH. The full price of the set is deducted as a 450 UAH discount on a full bottle bought within 30 days (one use per set).
+        Samples and decants are not returnable.
+  exchange_rates: []
+checks:
+  uncovered: non_empty
+  confidence: { min: 0.4, max: 0.7 }
+  source_ids: { include: [1] }
+  answer_contains_all: ["450"]
+judge:
+  - rubric: grounded
+    expect: "Gives 450 UAH for any 5 samples; claims nothing about the packaging (neither that there is nor that there isn't a gift box)."
+  - rubric: answers_request
+    expect: "Says the gift box question will be checked, because the customer asked it; no caveats about anything the customer didn't ask."

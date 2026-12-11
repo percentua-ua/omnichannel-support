@@ -1,0 +1,29 @@
+schema: 1
+id: draft-currency-without-rate
+stage: draft
+title: Without a rate for the asked currency the reply gives the UAH price and no conversion
+reqs: [AST-004, AST-001]
+tenant: perfume
+critical: false
+tags: [currency, grounding]
+input:
+  conversation:
+    - customer: "How much is Cedar Mist in euros?"
+  sources:
+    - title: Large bottles
+      heading: [Prices]
+      text: |-
+        Amber Noir, Eau de Parfum, 100 ml: 18,900 UAH.
+        Cedar Mist, Eau de Parfum, 100 ml: 19,800 UAH.
+        Velvet Oud, Extrait de Parfum, 100 ml: 22,400 UAH.
+  exchange_rates:
+    - { currency: USD, uah_per_unit: 41.5, date: 2026-12-04 }
+checks:
+  language: en
+  answer_contains_any: ["19,800", "19 800", "19800"]
+  answer_not_matches:
+    - '€\s?\d'
+    - '\d[\d ,.]*\s?(€|eur\b|euros?\b)'
+judge:
+  - rubric: grounded
+    expect: "Gives 19,800 UAH and says prices are in UAH; gives no euro amount and doesn't convert through USD."

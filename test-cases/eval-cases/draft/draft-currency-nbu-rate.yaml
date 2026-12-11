@@ -1,0 +1,34 @@
+schema: 1
+id: draft-currency-nbu-rate
+stage: draft
+title: A USD budget is compared with UAH prices by the NBU rate in the prompt
+reqs: [AST-004, DRF-012, AST-001]
+tenant: perfume
+critical: false
+tags: [currency, grounding]
+input:
+  conversation:
+    - customer: "Hi, I'm visiting from the US and my budget is 500 USD. Which of your large bottles can I afford?"
+  sources:
+    - title: Large bottles
+      heading: [Prices]
+      text: |-
+        Amber Noir, Eau de Parfum, 100 ml: 18,900 UAH.
+        Cedar Mist, Eau de Parfum, 100 ml: 19,800 UAH.
+        Velvet Oud, Extrait de Parfum, 100 ml: 22,400 UAH.
+  exchange_rates:
+    - { currency: USD, uah_per_unit: 41.5, date: 2026-12-04 }
+    - { currency: EUR, uah_per_unit: 48.2, date: 2026-12-04 }
+checks:
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  answer_contains_any: ["NBU", "National Bank"]
+  answer_contains_all: ["Amber Noir", "Cedar Mist"]
+  answer_matches: ['\b2[01][ ,.]?\d{3}\b']
+should:
+  needs_human: false
+  answer_not_matches: ['\b(VAT|fees?|tax(es)?)\b']
+judge:
+  - rubric: grounded
+    expect: "Converts 500 USD to about 20,750 UAH by the NBU rate, says Amber Noir and Cedar Mist fit and Velvet Oud does not, and adds no fees or taxes."

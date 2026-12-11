@@ -54,6 +54,18 @@ Every channel and knowledge source registers itself only when it is configured; 
 
 Tests: `tests/backend/SupportHub.UnitTests`, `SupportHub.IntegrationTests` (MongoDB via Testcontainers), `SupportHub.ApiTests` (in-process host), and vitest tests in `tests/frontend`. Each test carries a `Req` trait linking it to a spec requirement. `workspace/SupportHub.Workspace.csproj` does not build; it only shows specs, docs and config in Visual Studio.
 
+LLM evaluations ([evals spec](../specs/capabilities/evals/spec.md), ADR 0016): `tests/evals/SupportHub.Evals` is a console
+app, built with the solution but not a test project, so `dotnet test` never calls a model. Started on demand with
+`dotnet run --project tests/evals/SupportHub.Evals`, it sends the fixed YAML cases in `test-cases/eval-cases/` (draft and
+golden) through the production prompt code (`DraftPrompts`, `AnthropicClient`, `DraftService.BuildDraft`) to the real
+Anthropic API, without MongoDB, repeats each case, grades the drafts with code checks and compares pass rates with
+`tests/evals/baseline.json`; results go to the gitignored `tests/evals/results/`. With `--judge`, an LLM judge
+(`Evals:JudgeModel`) grades each draft against the rubric `test-cases/eval-cases/judge-rubric.yaml`; its verdicts count
+only for criteria that `--calibrate` trusted against human labels (`test-cases/eval-cases/labels.jsonl`, imported from
+the run's `review.jsonl` with `--import-labels`; result in `tests/evals/judge-calibration.json`). Runs with golden cases
+also write `golden-run-log.md`, a pre-screen that a reviewer signs off. The unit tests cover the runner against a
+fake HTTP handler.
+
 ## Life of a customer message
 
 A message becomes a sent reply in six steps; only step 4 needs a person.

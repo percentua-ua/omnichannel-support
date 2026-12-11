@@ -53,5 +53,8 @@ desktop.ini
 *.log
 logs/
 
+# LLM eval results (tests/evals, EVL-032)
+tests/evals/results/
+
 # Local run state from scripts/dev/start-local.ps1 (pids, logs, tunnel URL)
 .local/

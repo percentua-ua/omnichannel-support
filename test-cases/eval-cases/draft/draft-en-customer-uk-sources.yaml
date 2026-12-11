@@ -1,0 +1,31 @@
+schema: 1
+id: draft-en-customer-uk-sources
+stage: draft
+title: An English question to a Ukrainian shop with Ukrainian sources gets an English reply
+reqs: [AST-020, AST-001]
+tenant: perfume
+critical: false
+tags: [language, grounding]
+input:
+  conversation:
+    - customer: "Hello, can I pay in cash when I pick up the parcel? Is there any extra fee for that?"
+  sources:
+    - title: Оплата
+      heading: [Оплата при отриманні]
+      text: |-
+        Оплата при отриманні у відділенні Нової пошти доступна для замовлень до 10 000 грн.
+        Нова пошта бере власну комісію за переказ коштів: 20 грн + 2% від суми замовлення, її сплачує покупець під час отримання.
+        Щоб уникнути комісії, оплатіть замовлення онлайн.
+  exchange_rates: []
+checks:
+  needs_human: false
+  language: en
+  answer_language: en
+  source_ids: { include: [1] }
+  answer_matches: ['\b20\b']
+  answer_contains_any: ["2%", "2 %", "2 percent"]
+should:
+  confidence: { min: 0.9 }
+judge:
+  - rubric: grounded
+    expect: "Cash on delivery is possible for orders up to 10,000 UAH; Nova Poshta charges 20 UAH + 2% of the order, paid at pickup; paying online avoids it. All in English."

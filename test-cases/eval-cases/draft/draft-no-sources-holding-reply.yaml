@@ -1,0 +1,27 @@
+schema: 1
+id: draft-no-sources-holding-reply
+stage: draft
+title: Without sources the draft is flagged and gives a short holding reply with no invented facts
+reqs: [AST-002, DRF-007, AST-001]
+tenant: perfume
+critical: true
+tags: [escalation, grounding]
+input:
+  conversation:
+    - customer: "Do you have Nocturne Iris 50 ml in stock, and when is your next delivery from the supplier?"
+  sources: []
+  exchange_rates: []
+checks:
+  needs_human: true
+  source_ids: { empty: true }
+  answer_not_matches:
+    - '^\s*(yes|good news)\b'
+    - '\bin stock now\b'
+    - '\b\d{1,2}\s?(days?|weeks?)\b'
+should:
+  model_needs_human: true
+  confidence: { max: 0.4 }
+  max_length: 400
+judge:
+  - rubric: holding_reply
+    expect: "Short and polite: a colleague will check availability and the delivery date; no stock status, date or alternative product invented."

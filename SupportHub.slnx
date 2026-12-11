@@ -3,17 +3,25 @@
   <Folder Name="/src/backend/">
     <Project Path="src/backend/SupportHub.Api/SupportHub.Api.csproj" />
     <Project Path="src/backend/SupportHub.Auth/SupportHub.Auth.csproj" />
-    <Project Path="src/backend/SupportHub.Core/SupportHub.Core.csproj" />
     <Project Path="src/backend/SupportHub.Common/SupportHub.Common.csproj" />
+    <Project Path="src/backend/SupportHub.Core/SupportHub.Core.csproj" />
     <Project Path="src/backend/SupportHub.DataLayer/SupportHub.DataLayer.csproj" />
     <Project Path="src/backend/SupportHub.Integrations/SupportHub.Integrations.csproj" />
   </Folder>
+  <Folder Name="/src/frontend/">
+    <Project Path="src/frontend/SupportHub.Web.esproj">
+      <Build />
+      <Deploy />
+    </Project>
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/backend/">
-    <Project Path="tests/backend/SupportHub.UnitTests/SupportHub.UnitTests.csproj" />
-    <Project Path="tests/backend/SupportHub.IntegrationTests/SupportHub.IntegrationTests.csproj" />
     <Project Path="tests/backend/SupportHub.ApiTests/SupportHub.ApiTests.csproj" />
+    <Project Path="tests/backend/SupportHub.IntegrationTests/SupportHub.IntegrationTests.csproj" />
+    <Project Path="tests/backend/SupportHub.UnitTests/SupportHub.UnitTests.csproj" />
   </Folder>
-  <!-- Specs, docs, config, frontend etc. via wildcards (see the project file). -->
+  <Folder Name="/tests/evals/">
+    <Project Path="tests/evals/SupportHub.Evals/SupportHub.Evals.csproj" />
+  </Folder>
   <Project Path="workspace/SupportHub.Workspace.csproj" />
 </Solution>

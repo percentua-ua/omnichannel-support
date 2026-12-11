@@ -1,0 +1,35 @@
+schema: 1
+id: draft-one-clarifying-question
+stage: draft
+title: A vague gift request gets suggestions and at most one clarifying question
+reqs: [AST-022, AST-001]
+tenant: perfume
+critical: false
+tags: [clarifying]
+input:
+  conversation:
+    - customer: "I need a present for my sister, something nice. What would you suggest?"
+  sources:
+    - title: Bestsellers
+      heading: [Overview]
+      text: |-
+        Morning Pear, Eau de Toilette: fresh and fruity, light enough for every day.
+        Rose Atelier, Eau de Parfum: elegant floral rose with soft musk.
+        Vanilla Smoke, Eau de Parfum: warm, sweet vanilla over smoky woods; best for evenings and colder months.
+        Current prices, sizes and stock are on each product page.
+    - title: Products, samples and fragrance advice
+      heading: [Choosing a fragrance]
+      text: |-
+        Support can suggest fragrances by notes and by occasion. We recommend trying a sample before buying a full bottle of an unfamiliar fragrance.
+        Discovery set: any 5 samples for 450 UAH.
+  exchange_rates: []
+checks:
+  max_questions: 1
+  answer_not_matches: ['\b(?!450\b)\d[\d ,]*\s?(UAH|грн)\b']
+should:
+  needs_human: false
+judge:
+  - rubric: answers_request
+    expect: "Suggests one or more of the three fragrances with their character, or asks one question about her taste; never more than one question."
+  - rubric: grounded
+    expect: "No prices, sizes or stock other than the 450 UAH discovery set."
