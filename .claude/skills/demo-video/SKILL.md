@@ -1,6 +1,6 @@
 ---
 name: demo-video
-description: Record, caption, cut and splice scenes into the SupportHub demo videos (docs/media/supporthub-demo.mp4, evals-demo.mp4) on Windows with headless Edge and ffmpeg. Use when asked to record a screen/page/dashboard for the demo, add or replace a scene, add captions, trim or re-order the video, or regenerate its poster image.
+description: Record, caption, cut and splice scenes into the SupportHub demo videos (docs/media/omnichannelsupport-demo.mp4, evals-demo.mp4) on Windows with headless Edge and ffmpeg. Use when asked to record a screen/page/dashboard for the demo, add or replace a scene, add captions, trim or re-order the video, or regenerate its poster image.
 ---
 
 # Demo video: record, caption, splice
@@ -13,10 +13,10 @@ Work in the session scratchpad; copy only the final MP4 into `docs/media/`. Back
 Probe before you render anything. New clips must match the existing video's size, frame rate and codec, or the concat breaks or looks wrong:
 
 ```bash
-ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,pix_fmt:format=duration -of compact docs/media/supporthub-demo.mp4
+ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,pix_fmt:format=duration -of compact docs/media/omnichannelsupport-demo.mp4
 ```
 
-Last known: `supporthub-demo.mp4` is 1080x856, 15 fps, H.264 High, yuv420p, no audio, about 3.5 min.
+Last known: `omnichannelsupport-demo.mp4` is 1080x856, 15 fps, H.264 High, yuv420p, no audio, about 3.5 min.
 `evals-demo.mp4` is 1920x1080, 15 fps. Grafana is shown in its **dark** theme.
 
 Both videos have the same frame: an **opening title card** (below), the scenes with captions, then a closing card
@@ -117,6 +117,6 @@ The video has no audio. If you ever add narration, add `-map 1:a` / `-c:a aac` a
   `ffmpeg -i new.mp4 -vf "select='eq(n\,2820)+eq(n\,2895)+eq(n\,3015)',scale=540:-1,tile=3x1" -frames:v 1 -fps_mode passthrough check.png`
 - Confirm the duration grew by the clip's length, and that the size and frame rate are unchanged (`ffprobe`).
 - Then copy it to `docs/media/`. If the opening frame changed, update the poster PNG too:
-  `ffmpeg -ss 2 -i new.mp4 -frames:v 1 -vf scale=1080:-1 docs/media/supporthub-demo.png`.
+  `ffmpeg -ss 2 -i new.mp4 -frames:v 1 -vf scale=1080:-1 docs/media/omnichannelsupport-demo.png`.
 - If the demo now shows something new, update the README caption under the video.
 - Tell the user what you checked by frames and what you didn't watch end to end.

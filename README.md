@@ -4,7 +4,7 @@ OmniChannelSupport is a multi-tenant customer-support inbox with AI-drafted repl
 handle customer questions on several messengers and want to spend less time on routine answers. Each shop (tenant) has
 its own channels, knowledge base and database. The AI drafts the reply, and a person sends it.
 
-[![Watch the demo](docs/media/supporthub-demo.png)](docs/media/supporthub-demo.mp4)
+[![Watch the demo](docs/media/omnichannelsupport-demo.png)](docs/media/omnichannelsupport-demo.mp4)
 
 *The demo shows how customers can get answers to their Instagram questions using knowledge stored in Confluence. It also covers adding new Markdown files that become available to the AI immediately, answering questions about photos, managing customer sessions, and monitoring everything through Grafana dashboards, logs, and traces.*
 
@@ -53,6 +53,9 @@ its own channels, knowledge base and database. The AI drafts the reply, and a pe
 
 
 ## Architecture
+
+In code the app keeps its short name, **SupportHub**: projects (`SupportHub.Api`, `SupportHub.Core`, …), the solution
+`SupportHub.slnx`, the Grafana folder and the tracing service name.
 
 One deployable (`SupportHub.Api`) hosts the HTTP API, SignalR hub and all background workers. MongoDB is the only
 infrastructure: data, vectors, full-text search, job queue, locks and change events
@@ -534,7 +537,7 @@ text in `message`, the level in `log.level` and the logger (class) in `log.logge
 
 **What is traced.** Webhooks (including Meta's GET verification) and every non-GET API call, the outgoing HTTP calls they
 make (Meta, Telegram, Viber, Anthropic, Voyage, Ollama), the MongoDB commands they run (`find`, `insert`, `update`, …
-with `db.collection.name` and `db.namespace`), and SupportHub's own spans (`inbox.ingest`, `draft.generate`,
+with `db.collection.name` and `db.namespace`), and the app's own spans (`inbox.ingest`, `draft.generate`,
 `job <type>`, `chat <model>`). GET polling from the admin UI, health checks and Serilog's calls to Elasticsearch
 (`Tracing:IgnoredHosts`) are not traced. MongoDB spans exist only under one of those spans: job polling, the inbox
 change stream and health pings start no traces of their own (`MongoRootSpanFilter`). The command text (filters,
