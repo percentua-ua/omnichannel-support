@@ -55,6 +55,19 @@ fade=in:0:4,fade=out:st=5:d=0.5,format=yuv420p" -c:v libx264 -crf 20 card.mp4
 
 The in-app browser pane caps screenshots at 800 px wide, which is too small for a 1080 px video. Use it only to check the page.
 
+### Pages that need the user's sign-in (GitHub PRs and Actions runs)
+
+Logged-out GitHub pages show "Sign in / Sign up" banners and hide job logs and summaries. Never ask for or copy the user's cookies. Instead:
+
+1. Start Edge with a **scratch profile** and a **local DevTools port**, and let the user sign in themselves:
+   `Start-Process msedge -ArgumentList "--user-data-dir=`"$S\edge-gh-signed`"","--no-first-run","--remote-debugging-port=9333","--remote-allow-origins=http://127.0.0.1:9333","<url>"`
+2. Tell them to **leave the window open**. Headless Edge can't reuse the profile while it's open. Force-stopping Edge before it saves its cookies loses the sign-in, so they'd have to sign in again.
+3. Capture with [cdp-shot.ps1](cdp-shot.ps1). It's PowerShell plus .NET WebSocket, because the installed Node is v14, which has no `fetch` or `WebSocket`. It sets a 1920xN viewport, navigates to each page, and prints `signedIn=True|False` from GitHub's `user-login` meta tag:
+   `& .\cdp-shot.ps1 -OutDir $S\frames -Height 2400 -Jobs ([ordered]@{ run = 'https://github.com/<owner>/<repo>/actions/runs/<id>' })`
+4. When you're done, stop only the Edge processes whose command line contains the scratch profile path, and **delete the profile folder**: it holds the user's session.
+
+Good GitHub shots: the PR's "All checks have passed" box, the run page (job graph, plus the job summary the workflow writes with `$GITHUB_STEP_SUMMARY`), and a job's step list. Find run and job ids without signing in: `curl https://api.github.com/repos/<owner>/<repo>/actions/runs?per_page=10` and `.../runs/<id>/jobs`.
+
 ```powershell
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 & $edge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --virtual-time-budget=15000 `
@@ -80,6 +93,9 @@ drawtext=textfile=cap1.txt:$F:enable='lt(t,4)',drawtext=textfile=cap2.txt:$F:ena
 ```
 
 - Put caption text in files (`textfile=`) to avoid escaping `:`, `'` and `%`. Escape the drive colon in `fontfile` as `C\:`.
+- The eval video (1920x1080) uses **two-line** captions: Segoe UI 40 px, `line_spacing=6:text_align=C`, box black@0.65
+  (which looks mid-grey over a white page), `boxborderw=18`, `y=h-44-text_h`. Its scenes are numbered "Step N · ...".
+  The GitHub Actions part is Step 6, just before the Summary card, which starts at 162.0 s in the original.
 - Give each caption at least 3–4 s. Check that a caption box doesn't cover an axis or a value the scene is about.
 
 ## 5. Splice and re-encode
