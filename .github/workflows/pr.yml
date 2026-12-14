@@ -1,0 +1,144 @@
+# PRs to master: integration tests (MongoDB via Testcontainers) and LLM evals with the judge.
+# Build, unit tests and Docker run on every push: see ci.yml.
+name: PR checks
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Eval runs per case
+        default: "3"
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  integration:
+    name: Integration tests
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      # Pull the Mongo image up front so a slow pull shows as its own step, not as a test timeout.
+      - name: Pull MongoDB image
+        run: docker pull mongodb/mongodb-atlas-local:preview
+
+      # MongoFixture starts mongodb-atlas-local with Testcontainers (Docker is preinstalled on ubuntu runners).
+      - name: Integration tests
+        run: >
+          dotnet test --project tests/backend/SupportHub.IntegrationTests -c Release
+          -- --report-xunit-trx --results-directory ${{ github.workspace }}/TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: TestResults/
+          retention-days: 14
+
+  # Paid: real Anthropic calls. Runs only when something that changes model output changed, or with the
+  # `run-evals` label, or by hand. Never on fork PRs (no secrets there, and their code must not get the key).
+  changes:
+    name: Detect AI changes
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    outputs:
+      ai: ${{ steps.diff.outputs.ai }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(src/backend/SupportHub\.Core/Ai/|samples/.*/prompts\.yaml|src/backend/SupportHub\.Api/appsettings\.yaml|tests/evals/(SupportHub\.Evals/|baseline\.json|judge-calibration\.json)|test-cases/eval-cases/)'; then
+            echo "ai=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ai=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  evals:
+    name: LLM evals + judge
+    needs: [changes]
+    if: >
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        (needs.changes.outputs.ai == 'true' || contains(github.event.pull_request.labels.*.name, 'run-evals'))
+        && github.event.pull_request.head.repo.full_name == github.repository
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Environment secrets: the key is scoped to this job and can require approval (Settings -> Environments).
+    environment: evals
+    # One paid run at a time per PR; don't cancel a run halfway (its calls are already paid for).
+    concurrency:
+      group: evals-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
+    env:
+      Anthropic__ApiKey: ${{ secrets.ANTHROPIC_API_KEY }}
+      RUNS: ${{ inputs.runs || '3' }}
+      MAX_COST_USD: "5"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Build eval runner
+        run: dotnet build tests/evals/SupportHub.Evals -c Release
+
+      # Validates cases and prints the call count and cost estimate before spending anything.
+      - name: Dry run (cost estimate)
+        run: |
+          set -o pipefail
+          dotnet run --project tests/evals/SupportHub.Evals -c Release --no-build -- --dry-run --runs "$RUNS" --judge | tee dry-run.txt
+          { echo '### Eval cost estimate'; echo '```'; cat dry-run.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Exit code: 0 pass, 1 quality regression vs baseline.json, 2 could not complete (EVL-034).
+      - name: Evals with LLM judge
+        run: >
+          dotnet run --project tests/evals/SupportHub.Evals -c Release --no-build --
+          --runs "$RUNS" --judge --max-cost-usd "$MAX_COST_USD"
+
+      - name: Add eval summary to job summary
+        if: always()
+        run: |
+          latest=$(ls -d tests/evals/results/*/ 2>/dev/null | sort | tail -n 1)
+          if [ -n "$latest" ] && [ -f "$latest/summary.md" ]; then cat "$latest/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: tests/evals/results/
+          retention-days: 30

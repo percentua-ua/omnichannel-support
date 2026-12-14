@@ -1,0 +1,128 @@
+# Every push: build (warnings are errors), generated-file drift, unit + API tests, UI checks, Docker images.
+# Integration tests and LLM evals run on PRs to master: see pr.yml.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "tests/evals/history/**"
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  dotnet:
+    name: .NET build + unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            **/*.csproj
+
+      - name: Restore
+        run: dotnet restore SupportHub.slnx
+
+      - name: Build
+        run: dotnet build SupportHub.slnx --no-restore -c Release
+
+      # The build regenerates openapi.json; a diff means the committed spec is stale.
+      - name: Check generated OpenAPI is committed
+        run: git diff --exit-code -- specs/capabilities/api/openapi.json
+
+      - name: Unit tests
+        run: >
+          dotnet test --project tests/backend/SupportHub.UnitTests --no-build -c Release
+          -- --report-xunit-trx --results-directory ${{ github.workspace }}/TestResults
+
+      - name: API tests
+        run: >
+          dotnet test --project tests/backend/SupportHub.ApiTests --no-build -c Release
+          -- --report-xunit-trx --results-directory ${{ github.workspace }}/TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: TestResults/
+          retention-days: 14
+
+  frontend:
+    name: UI typecheck + tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      # schema.ts is generated from the committed openapi.json; a diff means gen:api wasn't run.
+      - name: Check generated API schema is committed
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.ts
+
+  docker:
+    name: Docker build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: src/backend/SupportHub.Api/Dockerfile
+            context: .
+          - name: knowledge-sync-cron
+            dockerfile: docker/knowledge-sync-cron/Dockerfile
+            context: docker/knowledge-sync-cron
+          - name: mongo-backup
+            dockerfile: docker/mongo-backup/Dockerfile
+            context: docker/mongo-backup
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Build only (no registry push yet); layers cached in the GitHub Actions cache per image.
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: false
+          tags: supporthub-${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
