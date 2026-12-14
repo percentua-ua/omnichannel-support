@@ -35,7 +35,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
           cache: true
           cache-dependency-path: |
             Directory.Packages.props
@@ -103,7 +103,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: api
+          - name: app
             dockerfile: src/backend/SupportHub.Api/Dockerfile
             context: .
           - name: knowledge-sync-cron
