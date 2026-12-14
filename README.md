@@ -18,8 +18,8 @@ its own channels, knowledge base and database. The AI drafts the reply, and a pe
 - **Roles and security.** Staff sign in with Google. Each person gets a role per tenant (SuperAdmin, TenantAdmin or
   Operator), and access can be revoked at once. Every incoming webhook is checked with its channel's own signature or
   secret.
-- **Observability.** Logs are stored in Elasticsearch and traces in Grafana Tempo, with Grafana dashboards, cost tables
-  and email alerts.
+- **Observability.** Logs are stored in Elasticsearch, traces (MongoDB commands included) in Grafana Tempo and metrics
+  (MongoDB load) in Prometheus, with Grafana dashboards, cost tables, email alerts and liveness/readiness endpoints.
 
 > **Spec-driven.** Behaviour is defined in [`specs/`](specs/README.md) first; code and tests implement it.
 > Test cases live in [`test-cases/`](test-cases/README.md). Read those before changing behaviour.
@@ -404,9 +404,9 @@ wipes it).
 
 ## Docker Compose (full stack)
 
-Starts MongoDB (with search), the API with the admin UI, Elasticsearch (logs), Grafana Tempo (traces) and Grafana. If
-MongoDB is already up from a previous `docker compose up`, Compose reuses it. The stack needs about 2 GB of memory (Elasticsearch ~0.7 GB, MongoDB ~0.4 GB, Grafana ~0.3–0.8 GB, Tempo
-~70 MB).
+Starts MongoDB (with search), the API with the admin UI, Elasticsearch (logs), Grafana Tempo (traces), Prometheus
+(metrics) and Grafana. If MongoDB is already up from a previous `docker compose up`, Compose reuses it. The stack needs
+about 2 GB of memory (Elasticsearch ~0.7 GB, MongoDB ~0.4 GB, Grafana ~0.3–0.8 GB, Prometheus ~100 MB, Tempo ~70 MB).
 
 ```powershell
 # Settings for the containers
@@ -419,13 +419,14 @@ docker compose up -d --build
 
 | Service | URL |
 | --- | --- |
-| Admin UI + API | http://localhost:5080 (`GET /health`); the API image includes the built UI; the Instagram tunnel points here too |
+| Admin UI + API | http://localhost:5080 (`GET /health` liveness, `GET /health/ready` readiness); the API image includes the built UI; the Instagram tunnel points here too |
 | Grafana (dashboards, cost tables, logs, traces, alerts) | http://localhost:3000 → folder *SupportHub*; *Explore* for log search and traces |
 | Elasticsearch | http://localhost:9200 (logs) |
 | Tempo | http://localhost:3200 (Grafana queries it); OTLP `localhost:4317` (the API sends traces here) |
+| Prometheus | http://localhost:9090 (metrics, 90 days); OTLP/HTTP `localhost:9090/api/v1/otlp/v1/metrics` (the API pushes metrics here) |
 | MongoDB | `localhost:27017` (user `admin` / password `supporthub-dev`) |
 
-Elasticsearch, Tempo and Grafana listen on `127.0.0.1` only and run without login (local development).
+Elasticsearch, Tempo, Prometheus and Grafana listen on `127.0.0.1` only and run without login (local development).
 
 The containers don't read `dotnet user-secrets`; everything comes from `.env` with `__` instead of `:` in key names
 (`Tenants:perfume:Instagram:AccessToken` → `Tenants__perfume__Instagram__AccessToken`). After changing `.env`, recreate what uses it:
@@ -480,7 +481,8 @@ to this message?" into one search ([ADR 0011](specs/decisions/0011-tempo-for-tra
                  Serilog + Elastic.Serilog.Sinks (ECS)
 SupportHub.Api ─────────────────────────────────► Elasticsearch ──┐   logs, dashboards, cost tables, alerts
        │                                                          ├──► Grafana ──SMTP──► alert emails
-       └── OpenTelemetry ──OTLP──────────────────► Tempo ─────────┘   traces (timeline view, TraceQL)
+       ├── OpenTelemetry ──OTLP──────────────────► Tempo ─────────┤   traces (timeline view, TraceQL)
+       └── OpenTelemetry ──OTLP http/protobuf────► Prometheus ────┘   metrics: MongoDB load (90 days, PromQL)
                                                                         log line ⇄ trace links both ways
 ```
 
@@ -490,7 +492,9 @@ Only standard packages, configured in `appsettings*.yaml`; there is no custom ex
 | --- | --- | --- | --- |
 | Logs (every `ILogger` line, ECS format) | `Serilog.AspNetCore`, `Elastic.Serilog.Sinks` | `Serilog` | Elasticsearch, data stream `logs-supporthub-default` |
 | Trace id on every log line | Serilog (reads the current trace) | — | fields `trace.id`, `span.id` |
-| Traces (requests, outgoing HTTP, the app's own spans) | `OpenTelemetry.*` (hosting, ASP.NET Core, HTTP, OTLP exporter) | `Tracing` | Grafana Tempo |
+| Traces (requests, outgoing HTTP, MongoDB commands, the app's own spans) | `OpenTelemetry.*` (hosting, ASP.NET Core, HTTP, OTLP exporter); MongoDB.Driver's built-in tracing | `Tracing` | Grafana Tempo |
+| Metrics (MongoDB load) | `OpenTelemetry.*` (OTLP exporter, HTTP/protobuf); `MongoMetrics` from the driver's command and pool events | `Metrics` | Prometheus (OTLP receiver) |
+| Liveness / readiness | ASP.NET Core health checks (`MongoHealthCheck`) | — | `GET /health`, `GET /health/ready` |
 
 **Where a log field ends up.** Serilog's ECS formatter puts the message template's arguments and the log scope's values
 next to the standard fields: text under `labels.*` (`labels.ConversationId`, `labels.Model`, `labels.Channel`),
@@ -499,9 +503,43 @@ text in `message`, the level in `log.level` and the logger (class) in `log.logge
 (`channel.ToString()`): Serilog writes enum values as numbers.
 
 **What is traced.** Webhooks (including Meta's GET verification) and every non-GET API call, the outgoing HTTP calls they
-make (Meta, Telegram, Viber, Anthropic, Voyage, Ollama), and SupportHub's own spans (`inbox.ingest`, `draft.generate`,
+make (Meta, Telegram, Viber, Anthropic, Voyage, Ollama), the MongoDB commands they run (`find`, `insert`, `update`, …
+with `db.collection.name` and `db.namespace`), and SupportHub's own spans (`inbox.ingest`, `draft.generate`,
 `job <type>`, `chat <model>`). GET polling from the admin UI, health checks and Serilog's calls to Elasticsearch
-(`Tracing:IgnoredHosts`) are not traced.
+(`Tracing:IgnoredHosts`) are not traced. MongoDB spans exist only under one of those spans: job polling, the inbox
+change stream and health pings start no traces of their own (`MongoRootSpanFilter`). The command text (filters,
+documents) is never recorded (`QueryTextMaxLength = 0` in `MongoClientFactory`), so customer data stays out of Tempo
+(NFR-009).
+
+**Health checks** (NFR-010). `GET /health` is liveness: 200 as long as the process answers, nothing else is touched.
+`GET /health/ready` is readiness: it pings MongoDB (one cluster-level `ping`, 5 s timeout) and answers 200
+`{"status":"Healthy","checks":[{"name":"mongodb","status":"Healthy"}]}` or 503 with `Unhealthy`, never error details
+(those go to the log). Both need no sign-in. Compose's API healthcheck uses `/health/ready`, so `docker compose ps`
+shows the API `healthy` only once MongoDB answers, and `knowledge-sync-cron` waits for it. Elasticsearch and Tempo are
+not checked: the API works without them. Anthropic is not checked because a check would be a paid call.
+
+**Metrics: MongoDB load** (NFR-011). `MongoMetrics` listens to the driver's command and connection-pool events and
+records OpenTelemetry database metrics. Every 15 s the OTLP exporter pushes them over HTTP/protobuf to Prometheus's OTLP
+receiver (`--web.enable-otlp-receiver`; nothing is scraped). Prometheus keeps them for 90 days. Only names are taken
+from a command (command, collection, database), never its contents.
+
+| Metric (Prometheus name) | Labels | Meaning |
+| --- | --- | --- |
+| `db_client_operation_duration_seconds` (histogram; `_count` = commands) | `db_operation_name`, `db_collection_name`, `db_namespace` (tenant database), `error_type` (failures only) | duration and rate of every command |
+| `db_client_connection_count{db_client_connection_state="used"}` | — | pooled connections checked out now |
+| `db_client_connection_wait_time_seconds` (histogram) | — | wait for a pooled connection |
+
+The *MongoDB load* dashboard (Prometheus data source, *Database* filter) shows commands/s overall, by command and by
+collection, p50/p95 command time, failed commands, connections in use and the p95 wait for a connection. Ad hoc, in
+*Explore* → *SupportHub metrics (Prometheus)*:
+
+```
+sum by (db_collection_name) (rate(db_client_operation_duration_seconds_count[5m]))          load by collection
+histogram_quantile(0.95, sum by (le, db_operation_name) (rate(db_client_operation_duration_seconds_bucket[5m])))   p95 by command
+```
+
+For a `dotnet run` API set `Metrics:OtlpEndpoint` to `http://localhost:9090/api/v1/otlp/v1/metrics` (the Development
+default) and start `docker compose up -d prometheus grafana`.
 
 **Following one conversation.** Every draft, reply and job log carries `labels.ConversationId`. In Grafana open
 *SupportHub · Overview* and paste the id into *Conversation id*: the *Conversation timeline* panel lists every log line,
@@ -542,8 +580,9 @@ in MongoDB holds the draft call's usage only.
 | File | What it defines |
 | --- | --- |
 | `provisioning/datasources/elasticsearch.yaml` | the logs data source (Elasticsearch) and the traces data source (Tempo), with the links between them |
+| `provisioning/datasources/prometheus.yaml` | the metrics data source (Prometheus) |
 | `provisioning/dashboards/supporthub.yaml` | "load every JSON in `dashboards/` into the folder *SupportHub*" |
-| `dashboards/*.json` | *Overview*, *Delivery*, *AI drafts*, *AI usage and cost* (incl. cost per day / per month tables), *Knowledge sync* (from logs); *Performance* (from traces: Claude response time and failures by model, Ollama embedding time) |
+| `dashboards/*.json` | *Overview*, *Delivery*, *AI drafts*, *AI usage and cost* (incl. cost per day / per month tables), *Knowledge sync* (from logs); *Performance* (from traces: Claude response time and failures by model, Ollama embedding time); *MongoDB load* (from Prometheus metrics) |
 | `provisioning/alerting/supporthub.yaml` | the email contact point, the notification policy (one email per alert per 15 min) and the 4 alert rules |
 
 **Team screen.** `docker/grafana/playlist.json` defines a playlist that rotates *Overview*, *Delivery* and *AI drafts*
@@ -559,7 +598,7 @@ catch { Invoke-RestMethod -Method Post http://localhost:3000/api/playlists -Cont
 
 Edit the files, not the dashboards in the UI: Grafana reloads dashboard files every 30 s (alert and data source changes
 need `docker compose up -d --force-recreate grafana`), and UI edits are not saved back. Tempo's settings are in
-`docker/tempo/tempo.yaml`.
+`docker/tempo/tempo.yaml`, Prometheus's in `docker/prometheus/prometheus.yml` (retention: the `--storage.tsdb.retention.time` flag in `docker-compose.yml`).
 
 **Alerts** (*Dead job*, *Draft generation failing*, *Inbox realtime broken*, *Error spike*) are evaluated every minute
 over the logs. With `ALERT_EMAIL_TO` and `ALERT_SMTP_*` set in `.env` (see `.env.example`) Grafana emails them; for
@@ -572,6 +611,7 @@ password. Without SMTP the alerts still fire and show under *Alerting* in Grafan
 | --- | --- | --- | --- |
 | App logs | Elasticsearch data stream `logs-supporthub-default` (volume `omnichannel-support_elasticsearch`) | new index daily, deleted after **15 days** | Elasticsearch file-based settings, `docker/elasticsearch/operator/settings.json`: ILM policy `supporthub-logs` and the `logs-supporthub` index template that attaches it to every new index; both reserved, so nothing can overwrite them through the API. To change: edit `min_age`, raise `metadata.version`, `docker compose restart elasticsearch` |
 | Traces | Grafana Tempo (volume `omnichannel-support_tempo`) | **5 days** | `block_retention` in `docker/tempo/tempo.yaml` |
+| Metrics | Prometheus (volume `omnichannel-support_prometheus`) | **90 days** | `--storage.tsdb.retention.time` of the `prometheus` service in `docker-compose.yml` |
 
 Size, measured on the sample shop (upper bounds, small indices carry fixed overhead): about 2 KB per log line in
 Elasticsearch; Tempo stores spans as compressed blocks, much smaller than an index. One conversation is ~7 log lines and
@@ -647,7 +687,8 @@ secrets or environment variables. Every section below except `Mongo:ConnectionSt
 | `Simulator` | `Enabled` | global; Development only |
 | `Assistant` | `PromptsFile` | optional YAML overriding the prompts in `Core/Ai/prompts.yaml`; its `shop_rules` are the shop's assistant rules |
 | `Serilog` | `MinimumLevel`, `Enrich`, `WriteTo` (`Console`; `Elasticsearch` with `nodes`, `dataStream` `logs-supporthub-default`) | logging; the Elasticsearch sink is added in Development and Docker |
-| `Tracing` | `OtlpEndpoint` (empty = off; `http://localhost:4317` in Development), `ServiceName` (`SupportHub`), `IgnoredHosts` | traces over OTLP to Tempo |
+| `Tracing` | `OtlpEndpoint` (empty = off; `http://localhost:4317` in Development), `ServiceName` (`SupportHub`, also the metrics' service), `IgnoredHosts` | traces over OTLP to Tempo |
+| `Metrics` | `OtlpEndpoint` (empty = off; full OTLP/HTTP metrics URL, `http://localhost:9090/api/v1/otlp/v1/metrics` in Development), `ExportIntervalSeconds` (15) | metrics (MongoDB load) over OTLP/HTTP protobuf to Prometheus |
 | `Anthropic:Prices` | USD per 1M tokens per model (`Input`, `Output`, `CacheRead`, `CacheWrite`) | estimated cost in the token-usage logs |
 
 Docker-only settings in `.env` (read by Compose, not by the API): `ALERT_EMAIL_TO`, `ALERT_SMTP_ENABLED`,
@@ -1000,6 +1041,9 @@ A newer push cancels the older run of the same branch/PR, except a paid eval run
   profile and approved replies are delivered (TC-CHN-036).
   Media isn't downloaded, delivery/read receipts aren't shown, and templates support body parameters only.
 - Many requirements are marked `planned` in `test-cases/` (integration tests for drafts, jobs, sync).
-- Dependency health checks are not wired yet; MongoDB calls are not traced. Trace-based numbers (the *Performance*
-  dashboard) come from TraceQL metrics over the last 5 days of traces; there is no long-term metrics store.
+- Readiness checks MongoDB only (not Elasticsearch, Tempo or the AI providers). Prometheus holds MongoDB load metrics
+  for 90 days, but the *Performance* dashboard (Claude and Ollama timings) still comes from TraceQL metrics over the
+  last 5 days of traces. Moving it to Prometheus would need span metrics or app metrics for those calls. MongoDB
+  server-side metrics (from `serverStatus`: cache, locks, opcounters) are not collected; the metrics are what the API
+  sees as a client.
 - Model names in configuration should be checked against the Anthropic model list before production.

@@ -139,6 +139,7 @@ public sealed class AuthorizationTests(ApiFactory factory) : IClassFixture<ApiFa
     [Theory]
     [Trait("Req", "AUTH-020")]
     [InlineData("GET", "/health")]
+    [InlineData("GET", "/health/ready")]
     [InlineData("GET", "/")]
     [InlineData("GET", "/no-access")]
     [InlineData("GET", "/login")]

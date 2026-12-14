@@ -2,7 +2,7 @@
 title: HTTP API and realtime events
 prefix: API
 status: implemented
-version: 10
+version: 11
 ---
 
 # HTTP API and realtime events
@@ -13,7 +13,7 @@ The contract between the backend and the [admin UI](../admin-ui/spec.md). Enums 
 The exact request/response schemas are in [`openapi.json`](openapi.json), generated from the code on every build (API-004).
 The endpoints are ASP.NET Core MVC controllers with attribute routing, one per area (`Api/Controllers`); actions return
 typed results, so the OpenAPI document lists every response.
-Every endpoint except `/health`, the webhooks and `/auth/*` needs `Authorization: Bearer <access token>` and the role
+Every endpoint except `/health`, `/health/ready`, the webhooks and `/auth/*` needs `Authorization: Bearer <access token>` and the role
 listed in [auth/spec.md](../auth/spec.md) (AUTH-020..027): 401 without a valid token, 403 without the role.
 
 ## Requirements
@@ -21,11 +21,12 @@ listed in [auth/spec.md](../auth/spec.md) (AUTH-020..027): 401 without a valid t
 - **API-001** Routes with `{id}` shall accept only 24-character hex ObjectIds; anything else returns 404.
 - **API-002** Errors shall be returned as RFC 7807 problem details (`application/problem+json`).
 - **API-003** The endpoints below shall exist with the listed results.
-- **API-006** Every route in the table below except `/health`, `/api/tenants`, `/api/tenants/{id}/icon`, `/api/me`, `/api/auth/sessions*` and `/auth/*` shall be served under the tenant prefix: `/api/system/status` is `/api/t/{tenantId}/system/status`, and so on ([TEN-020](../tenancy/spec.md)); an unknown tenant returns 404 (TEN-021) and the routes without the prefix return 404.
+- **API-006** Every route in the table below except `/health`, `/health/ready`, `/api/tenants`, `/api/tenants/{id}/icon`, `/api/me`, `/api/auth/sessions*` and `/auth/*` shall be served under the tenant prefix: `/api/system/status` is `/api/t/{tenantId}/system/status`, and so on ([TEN-020](../tenancy/spec.md)); an unknown tenant returns 404 (TEN-021) and the routes without the prefix return 404.
 
 | Method | Route | Result |
 | --- | --- | --- |
-| GET | `/health` | 200 `{ status }` |
+| GET | `/health` | 200 `{ status }` (liveness, NFR-010) |
+| GET | `/health/ready` | 200 / 503 `{ status, checks: [{ name, status }] }` (readiness: MongoDB ping, NFR-010) |
 | POST | `/auth/refresh` (refresh cookie, `X-Requested-With: SupportHub`) | `AccessTokenDto` `{ accessToken, expiresAt }` / 401 / 403 (AUTH-005) |
 | POST | `/auth/logout` (`X-Requested-With: SupportHub`) | 204 / 403 (AUTH-004) |
 | GET | `/api/me` | `MeDto` `{ email, name, isSuperAdmin, tenants[{ id, role }] }` (AUTH-024) |

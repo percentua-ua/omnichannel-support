@@ -19,6 +19,10 @@ Tracing:
   ServiceName: SupportHub
   IgnoredHosts: ["localhost:9200", "elasticsearch:9200"]
 
+Metrics:
+  OtlpEndpoint: ""
+  ExportIntervalSeconds: 15
+
 AllowedHosts: "*"
 
 Mongo:

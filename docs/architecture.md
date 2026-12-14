@@ -296,5 +296,5 @@ One app serves several shops (`perfume`, `bags`; [ADR 0014](../specs/decisions/0
 - Reranking is off unless a Voyage key is set.
 - Personal data masking misses names, addresses and local phone numbers.
 - Confluence changes appear only after the next sync (nightly or *Sync now*); there is no webhook yet.
-- No metrics store; see [the Prometheus plan](prometheus-plan.md) for when to add one.
+- Prometheus holds MongoDB load metrics only (90 days, [ADR 0017](../specs/decisions/0017-prometheus-metrics-over-otlp.md)); request, AI and business metrics are still to come ([the Prometheus plan](prometheus-plan.md)).
 - The local setup depends on a Cloudflare quick tunnel whose URL changes on every restart, so webhooks must be re-pointed (`start-local.ps1` does it).

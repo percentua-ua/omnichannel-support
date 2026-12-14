@@ -1236,6 +1236,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReadinessDto"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReadinessDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/t/{tenantId}/system/status": {
         parameters: {
             query?: never;
@@ -1646,6 +1690,11 @@ export interface components {
             enabled: boolean;
             model: string;
         };
+        /** @description One readiness check: its name and `Healthy`, `Degraded` or `Unhealthy`; never error details. */
+        HealthCheckEntryDto: {
+            name: string;
+            status: string;
+        };
         HealthDto: {
             status: string;
         };
@@ -1751,6 +1800,11 @@ export interface components {
             status: null | number;
             detail: null | string;
             instance: null | string;
+        };
+        /** @description The answer of `GET /health/ready` (NFR-010). */
+        ReadinessDto: {
+            status: string;
+            checks: components["schemas"]["HealthCheckEntryDto"][];
         };
         RejectDraftRequest: {
             reason: null | string;

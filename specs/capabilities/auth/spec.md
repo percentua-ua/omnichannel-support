@@ -2,7 +2,7 @@
 title: Sign-in, sessions and roles
 prefix: AUTH
 status: implemented
-version: 3
+version: 4
 ---
 
 # Sign-in, sessions and roles
@@ -50,7 +50,7 @@ configuration, per tenant; a SuperAdmin can see and end anyone's session at once
 
 ### Authorization
 
-- **AUTH-020** Every endpoint shall require a signed-in, configured user except the channel webhooks (`/webhooks/**`), `/health`, the static UI files with the SPA fallback, and `/auth/login`, `/auth/refresh`, `/auth/logout`, `/signin-google`.
+- **AUTH-020** Every endpoint shall require a signed-in, configured user except the channel webhooks (`/webhooks/**`), `/health`, `/health/ready`, the static UI files with the SPA fallback, and `/auth/login`, `/auth/refresh`, `/auth/logout`, `/signin-google`.
 - **AUTH-021** When a request to the API or the hub has no valid access token, the system shall answer 401 problem details with `WWW-Authenticate: Bearer` (never a redirect); when the user is signed in but lacks the role, 403 problem details.
 - **AUTH-022** Every tenant endpoint (`/api/t/{tenantId}/…`) and the hub `/hubs/t/{tenantId}/inbox` shall require at least the role listed in AUTH-012 in the tenant of the route; access to another tenant is 403. An unknown tenant stays 404 (TEN-021).
 - **AUTH-023** `GET /api/tenants` shall list only the tenants the user may access (every tenant for a SuperAdmin); `GET /api/tenants/{id}/icon` of a tenant the user may not access shall be 404.
@@ -87,7 +87,7 @@ configuration, per tenant; a SuperAdmin can see and end anyone's session at once
 - **AUTH-010.a** Given `Users: [{ Email: Op@Example.test, Tenants: { perfume: Operator } }]` and `SuperAdmins: [Boss@Example.test]`, then `op@example.test` is an Operator of `perfume` and of no other tenant, and `boss@example.test` is TenantAdmin of every tenant.
 - **AUTH-011.a** Given an email without `@`, a duplicate in another case, an unknown tenant, a user without tenants and a refresh lifetime shorter than the access lifetime, then startup fails with one error naming each problem; a role `Owner`, a duration `soon` or a misspelt key also stop startup.
 - **AUTH-012.a** Given TenantAdmin of `bags` and Operator of `perfume`, then the user has every role in `bags`, only Operator in `perfume` and none elsewhere.
-- **AUTH-020.a** Given no token, then `/health`, `/`, `/login`, `/no-access` and the webhooks are served (not 401/403).
+- **AUTH-020.a** Given no token, then `/health`, `/health/ready`, `/`, `/login`, `/no-access` and the webhooks are served (not 401/403).
 - **AUTH-021.a** Given no token, `GET /api/tenants`, `/api/me`, `/api/t/perfume/conversations` and `/api/auth/sessions` are 401 `application/problem+json` with `WWW-Authenticate: Bearer` and no `Location`; an Operator of `perfume` calling `/api/t/bags/jobs` gets a 403 problem.
 - **AUTH-022.a** Given an Operator of `perfume`, then every Operator endpoint and the hub of `perfume` pass authorization, the TenantAdmin endpoints of `perfume` are 403 and every endpoint of `bags` is 403.
 - **AUTH-022.b** Given a TenantAdmin of `bags`, then knowledge sync, upload, delete, job retry and the simulator of `bags` pass authorization and are 403 in `perfume`; given a SuperAdmin, every endpoint of both tenants passes.
@@ -126,7 +126,7 @@ New tenant endpoints use `[Authorize(Policy = AuthPolicies.TenantOperator)]` on 
 
 | Endpoint | Policy |
 | --- | --- |
-| `/health`, `/webhooks/**`, `/auth/*`, `/signin-google`, static files, SPA fallback, unknown `/api`, `/hubs`, `/webhooks`, `/auth` routes (404) | anonymous |
+| `/health`, `/health/ready`, `/webhooks/**`, `/auth/*`, `/signin-google`, static files, SPA fallback, unknown `/api`, `/hubs`, `/webhooks`, `/auth` routes (404) | anonymous |
 | `GET /api/me`, `GET /api/tenants`, `GET /api/tenants/{id}/icon`, `/openapi/v1.json` | `SignedIn` |
 | `/api/t/{tenantId}/conversations/**`, `drafts/**`, `messages/**`, `channels/**`, `system/status`, `knowledge/status`, `knowledge/search`, `GET knowledge/documents`, `knowledge/documents/{id}/content`, `GET jobs`, `/hubs/t/{tenantId}/inbox` | `TenantOperator` |
 | `POST knowledge/sync`, `POST knowledge/documents`, `DELETE knowledge/documents/{id}`, `POST jobs/{id}/retry`, `POST simulator/messages`, `DELETE conversations/{id}` | `TenantAdmin` |
