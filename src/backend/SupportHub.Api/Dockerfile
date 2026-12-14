@@ -1,29 +1,38 @@
+# syntax=docker/dockerfile:1
 # Build from repo root:
 #   docker build -f src/backend/SupportHub.Api/Dockerfile -t supporthub-api .
 # The image serves the admin UI from wwwroot, like `dotnet run` after `npm run build`.
+#
+# Layer order is for caching: package manifests are copied and restored before the sources, so a code change
+# reuses the restored npm/NuGet layers. The ui and build stages run in parallel.
 
 FROM node:22-alpine AS ui
 WORKDIR /web
 COPY src/frontend/package.json src/frontend/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --prefer-offline --no-audit --no-fund
 COPY src/frontend/ ./
 RUN npx vite build --outDir /out --emptyOutDir
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Same SDK as global.json, so the image builds with the analyzers CI and developers use.
+FROM mcr.microsoft.com/dotnet/sdk:10.0.400 AS build
 WORKDIR /src
 
-# .editorconfig carries the analyzer severities; without it the Release build fails on rules the repo turns off.
-COPY nuget.config Directory.Build.props Directory.Packages.props SupportHub.slnx .editorconfig ./
-COPY src/backend/SupportHub.Common/ src/backend/SupportHub.Common/
-COPY src/backend/SupportHub.DataLayer/ src/backend/SupportHub.DataLayer/
-COPY src/backend/SupportHub.Core/ src/backend/SupportHub.Core/
-COPY src/backend/SupportHub.Integrations/ src/backend/SupportHub.Integrations/
-COPY src/backend/SupportHub.Auth/ src/backend/SupportHub.Auth/
-COPY src/backend/SupportHub.Api/ src/backend/SupportHub.Api/
+# 1. Restore: only what NuGet needs. Changes here are rare, so this layer is usually cached.
+COPY nuget.config Directory.Build.props Directory.Packages.props global.json .editorconfig ./
+# --parents keeps each project's folder, so a new project under src/backend needs no Dockerfile change.
+COPY --parents src/backend/*/*.csproj ./
+RUN dotnet restore src/backend/SupportHub.Api/SupportHub.Api.csproj
 
+# 2. Build: the sources (bin/obj are left out by .dockerignore).
+COPY src/backend/ src/backend/
+
+# Analyzers are enforced by `dotnet build` (CI's .NET job, developers); skipping them here only saves time.
 RUN dotnet publish src/backend/SupportHub.Api/SupportHub.Api.csproj \
     -c Release \
     -o /app/publish \
+    --no-restore \
+    /p:RunAnalyzers=false \
     /p:OpenApiGenerateDocuments=false \
     /p:UseAppHost=false
 

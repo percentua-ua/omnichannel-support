@@ -46,6 +46,7 @@ its own channels, knowledge base and database. The AI drafts the reply, and a pe
 - [Testing](#testing)
 - [Development workflow](#development-workflow)
 - [Code quality](#code-quality)
+- [Continuous integration (GitHub Actions)](#continuous-integration-github-actions)
 - [Deployment](#deployment)
 - [Security and privacy](#security-and-privacy)
 - [Known gaps](#known-gaps)
@@ -136,6 +137,8 @@ samples/perfume-shop/           demo knowledge base, test conversations, simulat
 docker/grafana/                 Grafana data sources, dashboards (JSON) and alert rules, loaded at startup
 docker/elasticsearch/operator/  settings.json: Elasticsearch file-based settings (log retention policy + logs template)
 docker/tempo/                   tempo.yaml: trace store settings (OTLP receiver, local storage, retention)
+global.json                     pinned .NET SDK (10.0.400, patches only) + Microsoft.Testing.Platform
+.github/workflows/              CI: ci.yml (every push), pr.yml (PRs to master)
 docker-compose.yml              full local stack: MongoDB, API (+ built UI), Elasticsearch, Tempo, Grafana
 .env.example                    settings for the Docker stack (copy to .env, never commit it)
 ```
@@ -917,6 +920,47 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - Central package versions in `Directory.Packages.props`; packages only from nuget.org (`nuget.config`).
 - Check formatting: `dotnet format SupportHub.slnx --verify-no-changes`.
 - LF line endings everywhere (`.gitattributes`).
+- The .NET SDK is pinned in `global.json` (`rollForward: latestPatch`), so CI and developers build with the same
+  analyzers; a newer feature band (which can add analyzer rules) is a deliberate change of that file.
+
+## Continuous integration (GitHub Actions)
+
+Two workflows in [`.github/workflows/`](.github/workflows):
+
+| Workflow | When | Jobs (check names) |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every push, any branch (not for Markdown/`docs/`-only changes) | **.NET build + unit tests**, **UI typecheck + tests**, **Docker build (app / knowledge-sync-cron / mongo-backup)** |
+| [`pr.yml`](.github/workflows/pr.yml) | PRs to `master` (not drafts), or by hand | **Integration tests**, **Detect AI changes**, **LLM evals + judge** |
+
+- **.NET build + unit tests** - Release build of `SupportHub.slnx` (warnings are errors), fails if the build changed
+  `openapi.json` (spec not committed), then `SupportHub.UnitTests` and `SupportHub.ApiTests`. TRX results are uploaded.
+- **UI typecheck + tests** - `npm ci`, `typecheck`, `npm test`, and fails if `npm run gen:api` changes `schema.ts`.
+- **Docker build** - builds the three images without pushing; layers are cached in the GitHub Actions cache.
+  The `app` image restores NuGet from the project files alone, so a code change reuses the restored layer, and skips
+  analyzers (the .NET job enforces them).
+- **Integration tests** - `SupportHub.IntegrationTests` against `mongodb-atlas-local`, started by Testcontainers.
+- **LLM evals + judge** (paid) - runs only when the PR changes something that affects model output
+  (`SupportHub.Core/Ai/`, `samples/*/prompts.yaml`, the API's `appsettings.yaml`, `tests/evals/` runner, baseline or
+  calibration, `test-cases/eval-cases/`), when the PR has the **`run-evals`** label, or when started by hand
+  (Actions → PR checks → Run workflow, with the number of runs). It prints the `--dry-run` cost estimate to the job
+  summary, then runs `--judge --max-cost-usd 5` against `tests/evals/baseline.json`: exit 1 (quality below baseline)
+  or 2 (run not completed) fails the check. `summary.md` goes into the job summary; the whole results folder is the
+  `eval-results` artifact (30 days) - download it to label verdicts in `judge-labeler.html`. CI never updates the
+  baseline or archives a run; do that locally (see [LLM evaluations](#llm-evaluations-and-the-llm-judge)).
+
+A newer push cancels the older run of the same branch/PR, except a paid eval run in progress.
+
+**Repository setup (once):**
+
+1. **Environment `evals`** (Settings → Environments) with the secret `ANTHROPIC_API_KEY` - preferably its own key with a
+   spend limit in the Anthropic Console. Keep *Deployment branches* at *No restriction*, or PR branches can't read the
+   key; *Required reviewers* is optional (a person approves each paid run). Fork PRs never get the key.
+2. **Label `run-evals`** (Issues → Labels).
+3. **Branch ruleset for `master`** (Settings → Rules → Rulesets): require a pull request, block force pushes and
+   deletion, and require the status checks `.NET build + unit tests`, `UI typecheck + tests`, `Docker build (app)`,
+   `Docker build (knowledge-sync-cron)`, `Docker build (mongo-backup)`, `Integration tests`, `LLM evals + judge`. A
+   check can be picked only after it has run once; a skipped eval job counts as passed. Renaming a job means updating
+   the ruleset, or PRs wait for a check that never reports.
 
 ## Deployment
 
@@ -930,8 +974,8 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](specs/decision
 - **Observability:** point `Serilog:WriteTo:Elasticsearch:Args:nodes` (plus `apiKey` or `username`/`password`) at the
   cluster and `Tracing:OtlpEndpoint` at Tempo (in production Tempo stores blocks in S3/Azure Blob/GCS). Turn on
   Elasticsearch security and Grafana login (the Compose file disables both for local use).
-- **Docker image:** `src/backend/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`); it copies
-  `.editorconfig` because the analyzer severities live there.
+- **Docker image:** `src/backend/SupportHub.Api/Dockerfile` builds from the repo root (`docker compose build api`) with the
+  SDK version from `global.json`; it includes the admin UI and skips analyzers (CI enforces them).
 - **Backups:** regular MongoDB backups off the database host (the Compose `mongo-backup` service, [docs/backups.md](docs/backups.md),
   only covers a single local machine); knowledge chunks can always be rebuilt with a full re-index
   (`POST /api/t/{tenantId}/knowledge/sync { "full": true }`).

@@ -16,6 +16,7 @@
     <None Include="$(Root)*.md;$(Root)*.props;$(Root)global.json;$(Root)nuget.config;$(Root).editorconfig;$(Root).gitignore;$(Root).gitattributes;$(Root).dockerignore;$(Root).env;$(Root).env.example;$(Root)docker-compose*.yml" Link="%(Filename)%(Extension)" />
 
     <None Include="$(Root).claude\**\*" Exclude="$(Root).claude\settings.local.json" LinkBase=".claude" />
+    <None Include="$(Root).github\**\*" LinkBase=".github" />
     <None Include="$(Root)docs\**\*" LinkBase="docs" />
     <None Include="$(Root)specs\**\*" LinkBase="specs" />
     <None Include="$(Root)test-cases\**\*" LinkBase="test-cases" />
