@@ -173,7 +173,7 @@ secrets, Ollama, live Instagram/Telegram and every setting: [docs/getting-starte
 | [Getting started](docs/getting-started.md) | Running locally step by step, Docker Compose, Ollama, live channels, configuration reference |
 | [Architecture](docs/architecture.md) | Projects and repository layout, life of a message, business rules, background work, API, data model, known gaps |
 | [Sign-in and roles](docs/auth.md) | Google OAuth, roles per tenant, tokens and sessions, revoking access, troubleshooting |
-| [Development](docs/development.md) | Tests, LLM evals and the LLM judge, workflow, code quality, CI (GitHub Actions) |
+| [Development](docs/development.md) | Tests, LLM evals and the LLM judge, workflow, code quality, CI (GitHub Actions), secret scanning |
 | [Deployment](docs/deployment.md) | Production checklist, security and privacy |
 | [Multi-tenancy](docs/multi-tenancy.md) | Several shops in one app: tenant in the URL, database per tenant, per-tenant settings |
 | [RAG and reranking](docs/rag-and-reranking.md) | Knowledge sources and uploads, indexing, hybrid search, reranking, tuning |
@@ -181,6 +181,7 @@ secrets, Ollama, live Instagram/Telegram and every setting: [docs/getting-starte
 | [Observability guide](docs/observability-guide.md) | Daily Grafana check, dashboards, alerts, queries, plus how logs, traces and metrics are wired |
 | [Backups](docs/backups.md) | Daily MongoDB backups of the Compose stack and restoring |
 | [Prometheus plan](docs/prometheus-plan.md) | Future: request, AI and business metrics in Prometheus |
+| [Future improvements](docs/future-improvements.md) | Ideas and follow-ups with their status: in progress, spec written, idea |
 | [Specs](specs/README.md) | Requirements, API spec and decisions (ADRs); the source of truth for behaviour |
 
 ## Known gaps

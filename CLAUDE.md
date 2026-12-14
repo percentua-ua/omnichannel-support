@@ -37,6 +37,7 @@ dotnet run --project tests/evals/SupportHub.Evals -- --calibrate           # PAI
 dotnet run --project tests/evals/SupportHub.Evals -- --runs 3 --judge --update-baseline --label <name> --archive  # PAID: + summary.md -> tests/evals/history/
 ./scripts/dev/start-local.ps1                                             # local stack + tunnel + webhooks (run-local skill)
 ./scripts/dev/stop-local.ps1
+./scripts/dev/check-secrets.ps1 -Staged                                    # optional gitleaks check of staged changes (needs gitleaks or Docker; CI scans every push)
 docker compose up -d --build api                                          # rebuild only the API container
 ```
 
