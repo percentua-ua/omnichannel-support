@@ -100,12 +100,13 @@ Project-wide choices are recorded as ADRs in [`specs/decisions/`](../specs/decis
 
 ## Continuous integration (GitHub Actions)
 
-Two workflows in [`.github/workflows/`](../.github/workflows):
+Three workflows in [`.github/workflows/`](../.github/workflows):
 
 | Workflow | When | Jobs (check names) |
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | every push, any branch (not for Markdown/`docs/`-only changes) | **.NET build + unit tests**, **UI typecheck + tests**, **Docker build (app / knowledge-sync-cron / mongo-backup)** |
 | [`pr.yml`](../.github/workflows/pr.yml) | PRs to `master` (not drafts), or by hand | **Integration tests**, **Detect AI changes**, **LLM evals + judge** |
+| [`secret-scan.yml`](../.github/workflows/secret-scan.yml) | every push and PR, docs included | **No credentials in git history** |
 
 - **.NET build + unit tests** - Release build of `SupportHub.slnx` (warnings are errors), fails if the build changed
   `openapi.json` (spec not committed), then `SupportHub.UnitTests` and `SupportHub.ApiTests`. TRX results are uploaded.
@@ -136,3 +137,25 @@ A newer push cancels the older run of the same branch/PR, except a paid eval run
    `Docker build (knowledge-sync-cron)`, `Docker build (mongo-backup)`, `Integration tests`, `LLM evals + judge`. A
    check can be picked only after it has run once; a skipped eval job counts as passed. Renaming a job means updating
    the ruleset, or PRs wait for a check that never reports.
+
+## Secret scanning
+
+No credential may reach GitHub. Two layers:
+
+```mermaid
+flowchart LR
+    P["git push"] -->|"GitHub push protection<br/>(repo setting)"| G["GitHub"]
+    G -->|"Secret scan workflow<br/>every commit"| OK["PR can merge"]
+```
+
+| Layer | What it checks | Set up |
+| --- | --- | --- |
+| GitHub push protection | known provider tokens, rejects the push | *Settings → Code security → Secret Protection → Push protection* |
+| **Secret scan** workflow | every commit in history ([gitleaks](https://github.com/gitleaks/gitleaks) v8.30.1, values redacted) | runs on every push and PR; a finding fails the check |
+
+Optional, before pushing: `./scripts/dev/check-secrets.ps1` (whole history) or `-Staged` (the next commit). It uses a `gitleaks`
+binary if installed (`winget install Gitleaks.Gitleaks`), otherwise the Docker image; without either it warns and skips,
+and CI still checks. Only git content is scanned, never untracked files such as `.env`.
+
+**A finding:** rotate the key at its provider first - once pushed it is public, even if the commit is removed - then
+take it out of the change. A false positive: add `gitleaks:allow` as a comment on that line.

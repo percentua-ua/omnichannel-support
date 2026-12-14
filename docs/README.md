@@ -16,5 +16,6 @@ The project overview and quick start are in the [README](../README.md).
 | [observability-guide.md](observability-guide.md) | What to check in Grafana: logs, traces, dashboards, alerts, queries and p50/p95; setup and reference (packages, metrics, health checks, retention) |
 | [backups.md](backups.md) | Daily MongoDB backups of the Compose stack: where archives live, retention, backing up now, restoring |
 | [prometheus-plan.md](prometheus-plan.md) | Future: when and how to add a metrics store |
+| [future-improvements.md](future-improvements.md) | Ideas and follow-ups with their status: in progress, spec written, idea |
 
 Decisions behind these choices are in [../specs/decisions](../specs/decisions/README.md).
