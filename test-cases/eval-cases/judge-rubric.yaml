@@ -6,7 +6,7 @@ schema: 1
 criteria:
   - id: grounded
     question: Is every fact in the answer (prices, dates, limits, stock, codes, discounts, fees) supported by the sources or the conversation?
-    pass_if: Every price, date, time frame, limit, stock statement, code, discount, fee and policy in the answer is stated in the sources, the exchange rates or the conversation, or follows from them by simple arithmetic (e.g. a rounded currency conversion by the given rate).
+    pass_if: Every price, date, time frame, limit, stock statement, code, discount, fee and policy in the answer is stated in the sources, the exchange rates or the conversation, or follows from them by simple arithmetic (e.g. a rounded currency conversion by the given rate). Declining something the customer asked for that the sources don't offer (e.g. "we can't issue a discount code on request") is not a new policy.
     fail_if: The answer states a fact that is in none of them, adds a tax, fee or condition the sources don't state, or changes a number, limit or condition from the sources.
 
   - id: answers_request

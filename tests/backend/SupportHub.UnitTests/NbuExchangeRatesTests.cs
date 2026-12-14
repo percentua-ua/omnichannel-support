@@ -111,7 +111,8 @@ public sealed class NbuExchangeRatesTests
 
         Assert.Contains("use only the official rates in", draftSystem, StringComparison.Ordinal);
         Assert.Contains("<exchange_rates> (or a rate given in the sources or shop rules)", draftSystem, StringComparison.Ordinal);
-        Assert.Contains("Without a rate for that currency, don't convert.", draftSystem, StringComparison.Ordinal);
+        Assert.Contains("Without a rate for that currency, don't convert, not even through another currency", draftSystem, StringComparison.Ordinal);
+        Assert.Contains("don't guess how banks or card providers convert", draftSystem, StringComparison.Ordinal);
     }
 
     private NbuExchangeRates Create(StubHttpHandler handler, ExchangeRateOptions? options = null) =>

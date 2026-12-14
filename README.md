@@ -58,24 +58,54 @@ One deployable (`SupportHub.Api`) hosts the HTTP API, SignalR hub and all backgr
 infrastructure: data, vectors, full-text search, job queue, locks and change events
 ([ADR 0001](specs/decisions/0001-mongodb-only.md)). Every worker is safe to run in several instances.
 
-```
- Telegram ──webhook──────────┐                                   ┌── Claude (Anthropic Messages API)
- Simulator ──HTTP────────────┤                                   │
-                             ▼                                   │
-                    ┌──────────────────── SupportHub.Api ────────┴──────────────┐
-                    │ Controllers (REST)   SignalR /hubs/t/…/inbox   OpenAPI     │
-                    │ InboxIngestService   ReplyService   InboxQueries           │
-                    │ DraftWorker ─► DraftService ─► KnowledgeSearchService ─────┼── Voyage or Ollama (embeddings), Voyage (rerank)
-                    │ JobWorker  ─► send_reply / knowledge_sync handlers         │
-                    │ KnowledgeStartupSync  ─► KnowledgeSyncService ◄───────────┼── Markdown folder / Confluence
-                    │ InboxChangeNotifier (change stream)   webhook registrars    │
-                    └───────────────────────────────┬────────────────────────────┘
-                                                    ▼
-                               MongoDB 8.3+ (mongod + mongot, replica set)
+```mermaid
+flowchart LR
+    CH["Customer channels<br/>Instagram · WhatsApp · Telegram · Viber<br/>(+ Simulator for local tests)"]
+    UI["Admin UI<br/>React, served from wwwroot"]
+
+    subgraph api["SupportHub.Api (one deployable)"]
+        direction TB
+        REST["Controllers (REST) · OpenAPI<br/>SignalR /hubs/t/…/inbox"]
+        INGEST["InboxIngestService · ReplyService<br/>InboxQueries"]
+        DRAFT["DraftWorker → DraftService<br/>→ KnowledgeSearchService"]
+        JOBS["JobWorker<br/>send_reply / knowledge_sync handlers"]
+        SYNC["KnowledgeStartupSync<br/>→ KnowledgeSyncService"]
+        NOTIFY["InboxChangeNotifier (change stream)<br/>webhook registrars"]
+        REST --> INGEST
+    end
+
+    MONGO[("MongoDB 8.3+ (mongod + mongot, replica set)<br/>data · vectors · search · jobs · locks")]
+
+    CLAUDE["Claude<br/>Anthropic Messages API"]
+    EMB["Voyage or Ollama (embeddings)<br/>Voyage (rerank)"]
+    KB["Markdown folder / Confluence"]
+
+    subgraph obs["Observability"]
+        direction TB
+        ES[("Elasticsearch · logs")]
+        TEMPO[("Tempo · traces")]
+        PROM[("Prometheus · metrics")]
+        GRAF["Grafana<br/>dashboards · alerts"]
+        ES --> GRAF
+        TEMPO --> GRAF
+        PROM --> GRAF
+    end
+
+    CH -- "webhooks" --> REST
+    JOBS -- "replies" --> CH
+    UI <-->|"REST + SignalR"| REST
+    NOTIFY -- "live updates" --> UI
+    DRAFT -- "drafts, image descriptions" --> CLAUDE
+    DRAFT -- "query embeddings, rerank" --> EMB
+    SYNC -- "chunk embeddings" --> EMB
+    KB -- "pages" --> SYNC
+    api <--> MONGO
+    api -- "logs · traces · metrics" --> obs
 ```
 
-Logs go from the API straight to Elasticsearch (Serilog's Elastic sink) and traces over OTLP to Grafana Tempo;
-Grafana reads both, and its dashboards and alerts are provisioned from files
+Logs go from the API straight to Elasticsearch (Serilog's Elastic sink), traces over OTLP to Grafana Tempo, and
+MongoDB load metrics over OTLP to Prometheus ([ADR 0017](specs/decisions/0017-prometheus-metrics-over-otlp.md));
+Grafana reads all three, and its dashboards and alerts are provisioned from files
 ([Observability](#observability-logs-traces-dashboards-alerts)).
 
 | Project | Responsibility | Depends on |
