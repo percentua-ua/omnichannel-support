@@ -1,7 +1,7 @@
 # SupportHub observability guide: what to check in Grafana and how it's built
 
 A practical guide to SupportHub's logs, traces, dashboards and alerts. Background and the reasons for the setup:
-[README → Observability](../README.md#observability-logs-traces-dashboards-alerts),
+[Setup and reference](#setup-and-reference) (below),
 [ADR 0010](../specs/decisions/0010-elastic-stack-and-grafana.md) and
 [ADR 0011](../specs/decisions/0011-tempo-for-traces.md).
 
@@ -167,8 +167,13 @@ function:
 
 ```
 { span.gen_ai.request.model != nil } | quantile_over_time(duration, .5, .95) by (span.gen_ai.request.model)
-└──────── which spans ────────────┘   └─────── what to compute ─────────┘   └───── split by ─────┘
 ```
+
+| Part | Meaning |
+| --- | --- |
+| `{ span.gen_ai.request.model != nil }` | which spans |
+| `quantile_over_time(duration, .5, .95)` | what to compute |
+| `by (span.gen_ai.request.model)` | split by |
 
 | Function | Gives |
 | --- | --- |
@@ -208,7 +213,7 @@ Each conversation produces two traces, joined by the conversation id:
 | Trace | Steps in order |
 | --- | --- |
 | Customer message → draft | webhook or simulator call → `inbox.ingest` (store) → `draft.generate` (about 5 s later, after the wait for more messages) → `chat claude-haiku-5-5` (search query) → embeddings call to Ollama → `chat claude-sonnet-5-5` (the draft) |
-| Operator approval → delivery | `POST /api/drafts/{id}/approve` → `job send_reply` (one per attempt) → call to the channel's API |
+| Operator approval → delivery | `POST /api/t/{tenantId}/drafts/{id}/approve` → `job send_reply` (one per attempt) → call to the channel's API |
 
 On the sample shop `draft.generate` takes about 4–5 s: Claude Sonnet ~3 s, Claude Haiku ~1 s, the Ollama embedding
 ~0.1 s. The first draft after Ollama has been idle can take ~8 s longer while Ollama loads the model (a cold start);
@@ -318,7 +323,7 @@ Most problems show up in one of five ways; each row says where to look first and
 
 | Symptom | Look at | Usual cause and fix |
 | --- | --- | --- |
-| No Instagram DMs arriving (inbound flat) | Overview → *Inbound messages by channel*; logs `labels.Channel:Instagram` | The Cloudflare tunnel stopped or its address changed. Restart `cloudflared` and update Meta's webhook ([README → Live Instagram](../README.md#7-live-instagram-optional), Graph API steps). |
+| No Instagram DMs arriving (inbound flat) | Overview → *Inbound messages by channel*; logs `labels.Channel:Instagram` | The Cloudflare tunnel stopped or its address changed. Restart `cloudflared` and update Meta's webhook ([Getting started → Live Instagram](getting-started.md#5-live-instagram-or-telegram-optional), or rerun `start-local.ps1`). |
 | Replies approved but not received | Delivery → *Dead jobs*; logs `message:"is dead"` | The channel rejected it (window closed, token expired) or the network dropped it. Read the error, fix, then *Retry* on the admin UI's Jobs page. One-off SSL errors retry on their own after 5 s. |
 | No drafts, or draft failures | AI drafts → *Draft generation failures*; logs `message:"Draft generation failed"` | Anthropic key, credit or rate limit; Ollama not running (`ollama serve`); search index missing. |
 | Drafts are slow | *Performance* dashboard; the trace of the conversation (click its `trace.id`) | Ollama cold start (a spike in *Ollama embedding time* after idle), or Claude slower (p95 up in *Claude response time*). TraceQL `{ name = "draft.generate" && duration > 10s }` lists the slow drafts. |
@@ -357,3 +362,137 @@ catch { Invoke-RestMethod -Method Post http://localhost:3000/api/playlists -Cont
 To build a new dashboard, the quickest way is to design it in the Grafana UI, then use *Share → Export → Save to file*
 and put the JSON into `docker/grafana/dashboards`. Keep this guide in step with the dashboards and alerts when you
 change them.
+
+## Setup and reference
+
+How the logs, traces and metrics are wired, what each store keeps, and where the settings live (moved here from the
+README).
+
+Why: failures in this system are quiet. A webhook that stops receiving, a reply that never leaves or drafts that keep
+failing look like "no customers wrote" until someone complains. The alerts catch those, the dashboards show trends
+(retries, draft confidence, needs-human rate, AI spend) before they turn into outages, and traces turn "what happened
+to this message?" into one search ([ADR 0011](../specs/decisions/0011-tempo-for-traces.md)).
+
+In production, turn on Elasticsearch security and point `Serilog:WriteTo:Elasticsearch:Args:nodes` (with an API key)
+at the cluster (see [Deployment](deployment.md#deployment)).
+
+```mermaid
+flowchart LR
+    API["SupportHub.Api"]
+    ES[("Elasticsearch<br/>logs · dashboards · cost tables · alerts")]
+    TEMPO[("Tempo<br/>traces: timeline view, TraceQL")]
+    PROM[("Prometheus<br/>MongoDB load metrics, 90 days, PromQL")]
+    GRAF["Grafana<br/>log line ⇄ trace links both ways"]
+    MAIL["Alert emails"]
+
+    API -- "Serilog + Elastic.Serilog.Sinks (ECS)" --> ES
+    API -- "OpenTelemetry · OTLP" --> TEMPO
+    API -- "OpenTelemetry · OTLP http/protobuf" --> PROM
+    ES --> GRAF
+    TEMPO --> GRAF
+    PROM --> GRAF
+    GRAF -- "SMTP" --> MAIL
+```
+
+Only standard packages, configured in `appsettings*.yaml`; there is no custom export code:
+
+| What | Package | Settings section | Stored in |
+| --- | --- | --- | --- |
+| Logs (every `ILogger` line, ECS format) | `Serilog.AspNetCore`, `Elastic.Serilog.Sinks` | `Serilog` | Elasticsearch, data stream `logs-supporthub-default` |
+| Trace id on every log line | Serilog (reads the current trace) | — | fields `trace.id`, `span.id` |
+| Traces (requests, outgoing HTTP, MongoDB commands, the app's own spans) | `OpenTelemetry.*` (hosting, ASP.NET Core, HTTP, OTLP exporter); MongoDB.Driver's built-in tracing | `Tracing` | Grafana Tempo |
+| Metrics (MongoDB load) | `OpenTelemetry.*` (OTLP exporter, HTTP/protobuf); `MongoMetrics` from the driver's command and pool events | `Metrics` | Prometheus (OTLP receiver) |
+| Liveness / readiness | ASP.NET Core health checks (`MongoHealthCheck`) | — | `GET /health`, `GET /health/ready` |
+
+**Where a log field ends up.** Serilog's ECS formatter puts the message template's arguments and the log scope's values
+next to the standard fields: text under `labels.*` (`labels.ConversationId`, `labels.Model`, `labels.Channel`),
+numbers under `metadata.*` (`metadata.InputTokens`, `metadata.EstimatedCostUsd`, `metadata.Confidence`), the rendered
+text in `message`, the level in `log.level` and the logger (class) in `log.logger`. Log enums as text
+(`channel.ToString()`): Serilog writes enum values as numbers.
+
+**What is traced.** Webhooks (including Meta's GET verification) and every non-GET API call, the outgoing HTTP calls they
+make (Meta, Telegram, Viber, Anthropic, Voyage, Ollama), the MongoDB commands they run (`find`, `insert`, `update`, …
+with `db.collection.name` and `db.namespace`), and the app's own spans (`inbox.ingest`, `draft.generate`,
+`job <type>`, `chat <model>`). GET polling from the admin UI, health checks and Serilog's calls to Elasticsearch
+(`Tracing:IgnoredHosts`) are not traced. MongoDB spans exist only under one of those spans: job polling, the inbox
+change stream and health pings start no traces of their own (`MongoRootSpanFilter`). The command text (filters,
+documents) is never recorded (`QueryTextMaxLength = 0` in `MongoClientFactory`), so customer data stays out of Tempo
+(NFR-009).
+
+**Health checks** (NFR-010). `GET /health` is liveness: 200 as long as the process answers, nothing else is touched.
+`GET /health/ready` is readiness: it pings MongoDB (one cluster-level `ping`, 5 s timeout) and answers 200
+`{"status":"Healthy","checks":[{"name":"mongodb","status":"Healthy"}]}` or 503 with `Unhealthy`, never error details
+(those go to the log). Both need no sign-in. Compose's API healthcheck uses `/health/ready`, so `docker compose ps`
+shows the API `healthy` only once MongoDB answers, and `knowledge-sync-cron` waits for it. Elasticsearch and Tempo are
+not checked: the API works without them. Anthropic is not checked because a check would be a paid call.
+
+**Metrics: MongoDB load** (NFR-011). `MongoMetrics` listens to the driver's command and connection-pool events and
+records OpenTelemetry database metrics. Every 15 s the OTLP exporter pushes them over HTTP/protobuf to Prometheus's OTLP
+receiver (`--web.enable-otlp-receiver`; nothing is scraped). Prometheus keeps them for 90 days. Only names are taken
+from a command (command, collection, database), never its contents.
+
+| Metric (Prometheus name) | Labels | Meaning |
+| --- | --- | --- |
+| `db_client_operation_duration_seconds` (histogram; `_count` = commands) | `db_operation_name`, `db_collection_name`, `db_namespace` (tenant database), `error_type` (failures only) | duration and rate of every command |
+| `db_client_connection_count{db_client_connection_state="used"}` | — | pooled connections checked out now |
+| `db_client_connection_wait_time_seconds` (histogram) | — | wait for a pooled connection |
+
+The *MongoDB load* dashboard (Prometheus data source, *Database* filter) shows commands/s overall, by command and by
+collection, p50/p95 command time, failed commands, connections in use and the p95 wait for a connection. Ad hoc, in
+*Explore* → *SupportHub metrics (Prometheus)*:
+
+```
+sum by (db_collection_name) (rate(db_client_operation_duration_seconds_count[5m]))          load by collection
+histogram_quantile(0.95, sum by (le, db_operation_name) (rate(db_client_operation_duration_seconds_bucket[5m])))   p95 by command
+```
+
+For a `dotnet run` API set `Metrics:OtlpEndpoint` to `http://localhost:9090/api/v1/otlp/v1/metrics` (the Development
+default) and start `docker compose up -d prometheus grafana`.
+
+**Trace context.** Each conversation produces two traces (see [Following one conversation](#following-one-conversation)).
+The background steps join the right trace because the trace context is stored with the work in MongoDB
+(`conversations.draftTraceParent`, `jobs.traceParent`; `/api/t/{tenantId}/jobs` shows it).
+
+**Charts from traces.** Tempo computes numbers from spans (TraceQL metrics, `metrics_generator` with the local-blocks
+processor in `docker/tempo/tempo.yaml`, no Prometheus). The *Performance* dashboard uses it for Claude response time
+(p50/p95) and failures by model, and Ollama embedding time; e.g.
+`{ span.gen_ai.request.model != nil } | quantile_over_time(duration, .5, .95) by (span.gen_ai.request.model)`.
+
+**Claude token usage and cost.** Every Claude call logs `Claude {AiOperation} call to {Model} used … tokens (estimated
+{EstimatedCostUsd} USD)` (`AiOperation` = `query_rewrite` or `draft`) and its span carries the same numbers
+(`gen_ai.usage.*`, `supporthub.ai.estimated_cost_usd`). The cost comes from `Anthropic:Prices` in `appsettings.yaml`
+(USD per 1M tokens per model), so a price change is a config change (measured cost per draft: [AI usage and
+cost](#ai-usage-and-cost)). `drafts.usage` in MongoDB holds the draft call's usage only.
+
+**Dashboards, cost tables and alerts are files** under `docker/grafana`, loaded by Grafana at startup:
+
+| File | What it defines |
+| --- | --- |
+| `provisioning/datasources/elasticsearch.yaml` | the logs data source (Elasticsearch) and the traces data source (Tempo), with the links between them |
+| `provisioning/datasources/prometheus.yaml` | the metrics data source (Prometheus) |
+| `provisioning/dashboards/supporthub.yaml` | "load every JSON in `dashboards/` into the folder *SupportHub*" |
+| `dashboards/*.json` | *Overview*, *Delivery*, *AI drafts*, *AI usage and cost* (incl. cost per day / per month tables), *Knowledge sync* (from logs); *Performance* (from traces: Claude response time and failures by model, Ollama embedding time); *MongoDB load* (from Prometheus metrics) |
+| `provisioning/alerting/supporthub.yaml` | the email contact point, the notification policy (one email per alert per 15 min) and the 4 alert rules |
+
+Edit the files, not the dashboards in the UI (see [Changing things](#changing-things)). Prometheus's settings are in
+`docker/prometheus/prometheus.yml` (retention: the `--storage.tsdb.retention.time` flag in `docker-compose.yml`).
+
+**Alerts** (*Dead job*, *Draft generation failing*, *Inbox realtime broken*, *Error spike*) are evaluated every minute
+over the logs. With `ALERT_EMAIL_TO` and `ALERT_SMTP_*` set in `.env` (see `.env.example`) Grafana emails them; for
+Gmail use `smtp.gmail.com:587` and an [app password](https://myaccount.google.com/apppasswords), not the account
+password. Without SMTP the alerts still fire and show under *Alerting* in Grafana.
+
+**Storage and retention.**
+
+| Data | Where | Kept | Set by |
+| --- | --- | --- | --- |
+| App logs | Elasticsearch data stream `logs-supporthub-default` (volume `omnichannel-support_elasticsearch`) | new index daily, deleted after **15 days** | Elasticsearch file-based settings, `docker/elasticsearch/operator/settings.json`: ILM policy `supporthub-logs` and the `logs-supporthub` index template that attaches it to every new index; both reserved, so nothing can overwrite them through the API. To change: edit `min_age`, raise `metadata.version`, `docker compose restart elasticsearch` |
+| Traces | Grafana Tempo (volume `omnichannel-support_tempo`) | **5 days** | `block_retention` in `docker/tempo/tempo.yaml` |
+| Metrics | Prometheus (volume `omnichannel-support_prometheus`) | **90 days** | `--storage.tsdb.retention.time` of the `prometheus` service in `docker-compose.yml` |
+
+Size, measured on the sample shop (upper bounds, small indices carry fixed overhead): about 2 KB per log line in
+Elasticsearch; Tempo stores spans as compressed blocks, much smaller than an index. One conversation is ~7 log lines and
+~8 spans. At 1,000 conversations a day that is ≈ 14 MB of logs a day, so at most ~210 MB of logs (15 days), and well
+under that for traces (5 days); the knowledge sync adds ~1.5 MB of logs a day. Check with
+`curl "localhost:9200/_cat/indices?v&s=store.size:desc"` and `docker system df -v`.
+`docker compose down -v` wipes everything.

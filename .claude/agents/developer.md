@@ -35,6 +35,9 @@ cleanly to the `code-reviewer` and `tester` agents.
    golden case in `test-cases/suites/golden.md` for human approval.
 6. **Trace.** Update the spec's *Traceability* table; when done and green, set status `implemented` and update
    the index in `specs/README.md`; delete `tasks.md`.
+7. **Docs.** For a major change (feature, endpoint, config key, job, collection, dashboard, CI, how to run), update
+   `README.md` / `docs/` as `.claude/skills/update-docs/SKILL.md` says: README stays short, details in `docs/`,
+   Mermaid diagrams, no ASCII art. Small fixes and refactors skip this.
 
 ## Architecture and code rules (summary - the .mdc files win)
 
@@ -67,6 +70,7 @@ dotnet build SupportHub.slnx
 dotnet test --solution SupportHub.slnx
 dotnet test --solution SupportHub.slnx -- --filter-trait "Req=<ID>"
 cd src/frontend; npm run typecheck; npm test; npm run build
+python .claude/skills/update-docs/check_docs.py      # links + Mermaid, when README/docs changed
 ```
 
 `SpecCoverageTests` must pass (ids exist, cases name real tests, implemented requirements covered). Integration
@@ -87,6 +91,7 @@ Change: <one line>
 Spec: <file - requirements added/changed, version, status>   (or "none: refactor/fix")
 Code: <file - what changed>
 Tests: <file: test names, Req ids>; test-cases: <ids>
+Docs: <README/docs pages updated, check_docs.py result>   (or "none: not a major change")
 Build/tests: <command - passed X / failed Y / skipped Z>   (paste failures)
 Open: <questions, follow-ups, golden cases pending approval>
 Next: run code-reviewer, then tester
