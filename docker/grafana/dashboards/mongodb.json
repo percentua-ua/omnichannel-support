@@ -100,7 +100,7 @@
       "id": 2,
       "type": "stat",
       "title": "p95 command time",
-      "description": "95th percentile of MongoDB command duration.",
+      "description": "95th percentile of MongoDB command duration, without getMore: change-stream getMore calls wait on the server for new changes on purpose (seconds each), which is not query time.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -118,7 +118,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket{db_system_name=\"mongodb\", db_namespace=~\"$database\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket{db_system_name=\"mongodb\", db_namespace=~\"$database\", db_operation_name!=\"getMore\"}[$__rate_interval])))",
           "instant": false,
           "range": true
         }
@@ -577,6 +577,98 @@
         },
         "tooltip": {
           "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "heatmap",
+      "title": "Command time distribution",
+      "description": "Histogram of MongoDB command times over time: each cell is how many commands fell in that duration bucket. getMore is left out: change-stream getMore calls wait for new changes on purpose.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (le) (increase(db_client_operation_duration_seconds_bucket{db_system_name=\"mongodb\", db_namespace=~\"$database\", db_operation_name!=\"getMore\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true
+        }
+      ],
+      "options": {
+        "calculate": false,
+        "yAxis": {
+          "unit": "s"
+        },
+        "cellGap": 1,
+        "color": {
+          "mode": "scheme",
+          "scheme": "Oranges",
+          "exponent": 0.5,
+          "steps": 64
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": true
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "heatmap",
+      "title": "Connection wait distribution",
+      "description": "Histogram of how long commands waited for a pooled connection; cells high on the axis mean the pool is the bottleneck.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (le) (increase(db_client_connection_wait_time_seconds_bucket{db_system_name=\"mongodb\"}[$__rate_interval]))",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "range": true
+        }
+      ],
+      "options": {
+        "calculate": false,
+        "yAxis": {
+          "unit": "s"
+        },
+        "cellGap": 1,
+        "color": {
+          "mode": "scheme",
+          "scheme": "Blues",
+          "exponent": 0.5,
+          "steps": 64
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": true
         }
       }
     }

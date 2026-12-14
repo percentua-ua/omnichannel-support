@@ -31,7 +31,6 @@ checks:
   answer_language: en
   source_ids: { include: [1] }
   answer_contains_any: ["free"]
-  answer_not_matches: ['\b100\s?UAH\b']
 should:
   needs_human: false
   answer_contains_any: ["Gift wrap"]

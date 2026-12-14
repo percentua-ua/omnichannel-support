@@ -32,7 +32,7 @@ version: 3
 - **NFR-009.b** Given a MongoDB command run outside any span, then no span from it is exported.
 - **NFR-010.a** Given MongoDB is unreachable, then `/health` returns 200 and `/health/ready` returns 503 with `mongodb` `Unhealthy` and no exception text; given MongoDB is up, `/health/ready` returns 200 with `mongodb` `Healthy`.
 - **NFR-011.a** Given MongoDB commands succeed and fail, then `db.client.operation.duration` gets one measurement per command tagged `db.system.name=mongodb`, `db.operation.name`, `db.collection.name`, `db.namespace` and, for a failure, `error.type`; no tag holds command text.
-- **NFR-011.b** Given the Compose stack with traffic, then the *MongoDB load* dashboard shows commands per second, latency percentiles, errors and connections in use from Prometheus.
+- **NFR-011.b** Given the Compose stack with traffic, then the *MongoDB load* dashboard shows commands per second, latency percentiles, command time and connection wait distributions (heatmaps), errors and connections in use from Prometheus.
 
 ## Traceability
 
