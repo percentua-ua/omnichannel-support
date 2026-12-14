@@ -11,7 +11,7 @@ flowchart LR
   CH[Messaging channels<br/>Telegram, WhatsApp, Instagram, Viber]
   UI[Operator UI<br/>React]
   KS[Knowledge sources<br/>Confluence, Markdown folder, uploads]
-  CRON[knowledge-sync-cron<br/>daily POST /api/t/{id}/knowledge/sync per tenant]
+  CRON["knowledge-sync-cron<br/>daily POST /api/t/{id}/knowledge/sync per tenant"]
   subgraph API["SupportHub API (.NET 10)"]
     WH[Webhooks]
     JW[JobWorker<br/>send replies, describe images, sync]
@@ -37,18 +37,23 @@ The workers run inside the API process; besides the API only the data, monitorin
 
 ## Solution layout
 
+In code the app keeps its short name, **SupportHub**: projects (`SupportHub.Api`, `SupportHub.Core`, …), the solution
+`SupportHub.slnx`, the Grafana folder and the tracing service name.
+
 Six backend projects, each depending only on the ones to its left:
 
 `Common` ← `DataLayer` ← `Core` ← `Integrations` / `Auth` ← `Api`
 
-| Project | Holds |
-| --- | --- |
-| `SupportHub.Common` | DTOs, enums, `PiiMasker`, `WebhookSignature`, `MessageSplitter`, telemetry names |
-| `SupportHub.DataLayer` | Mongo entities and repositories, `MongoContext`, `MongoIndexInitializer`, unit of work (transactions), inbox change feed |
-| `SupportHub.Core` | Business logic: job queue and `JobWorker`, inbox (ingest, replies, reply windows), AI (`DraftService`, `DraftWorker`, Anthropic client), images, knowledge (search, sync, uploads, Voyage and Ollama clients) |
-| `SupportHub.Integrations` | Channel adapters, webhook processors and registrars, media downloaders, WhatsApp template catalog, Confluence and Markdown-folder knowledge sources |
-| `SupportHub.Auth` | Google sign-in, sessions with opaque access and refresh tokens (`SessionService`, stored as hashes in `supporthub_auth`), the bearer handler, users and roles from `Auth` config, the authorization policies (`SignedIn`, `TenantOperator`, `TenantAdmin`, `SuperAdmin`), `/auth/*` and `/api/me` |
-| `SupportHub.Api` | MVC controllers (attribute routing), tenant resolution, SignalR hub and notifier, Serilog and OpenTelemetry setup, Mapster mapping; serves the React build from `wwwroot` |
+| Project | Holds | Depends on |
+| --- | --- | --- |
+| `SupportHub.Common` | DTOs, enums, `PiiMasker`, `WebhookSignature`, `MessageSplitter`, telemetry names | nothing |
+| `SupportHub.DataLayer` | Mongo entities and repositories (the only project using the driver), `MongoContext`, `MongoIndexInitializer`, unit of work (transactions), inbox change feed; `AddDataLayer()` | Common |
+| `SupportHub.Core` | Business logic: job queue and `JobWorker`, inbox (ingest, replies, reply windows), AI (`DraftService`, `DraftWorker`, Anthropic client), images, knowledge (search, sync, uploads, Voyage and Ollama clients); contracts integrations implement (`IChannelAdapter`, `IKnowledgeSource`, `IMessageTemplateCatalog`); `AddCore()` | DataLayer, Common |
+| `SupportHub.Integrations` | Channel adapters, webhook processors and registrars, media downloaders, WhatsApp template catalog, Confluence and Markdown-folder knowledge sources; `AddIntegrations()` | Core |
+| `SupportHub.Auth` | Google sign-in, sessions with opaque access and refresh tokens (`SessionService`, stored as hashes in `supporthub_auth`), the bearer handler, users and roles from `Auth` config, the authorization policies (`SignedIn`, `TenantOperator`, `TenantAdmin`, `SuperAdmin`), `/auth/*` and `/api/me` | Common, DataLayer |
+| `SupportHub.Api` | MVC controllers (attribute routing), tenant resolution, entity → DTO mapping (Mapster), SignalR hub and notifier, Serilog and OpenTelemetry setup, hosting, OpenAPI; serves the React build from `wwwroot` | all of the above |
+
+Tech stack and versions: [`specs/product/tech-stack.md`](../specs/product/tech-stack.md).
 
 Every channel and knowledge source registers itself only when it is configured; a disabled channel's webhook answers 404.
 
@@ -65,6 +70,35 @@ only for criteria that `--calibrate` trusted against human labels (`test-cases/e
 the run's `review.jsonl` with `--import-labels`; result in `tests/evals/judge-calibration.json`). Runs with golden cases
 also write `golden-run-log.md`, a pre-screen that a reviewer signs off. The unit tests cover the runner against a
 fake HTTP handler.
+
+### Repository layout
+
+```
+src/
+  backend/                      .NET 10 API (dependency direction Api → Integrations → Core → DataLayer → Common)
+    SupportHub.Common/          Enums/ Dtos/ Extensions/ Helpers/ Observability/
+    SupportHub.DataLayer/       Entities/ Mongo/ Repositories/ Transactions/
+    SupportHub.Core/            Inbox/ Ai/ Knowledge/ Jobs/ Integrations/ (contracts) Http/
+    SupportHub.Integrations/    Telegram/ WhatsApp/ Instagram/ Viber/ Meta/ Simulator/ Confluence/ Markdown/
+    SupportHub.Api/             Controllers/ Mapping/ Realtime/ Observability/ Program.cs
+  frontend/                     admin UI: React 19, Vite, Tailwind + shadcn/ui, TanStack Query, SignalR
+tests/
+  backend/
+    SupportHub.UnitTests/       pure logic + spec coverage check
+    SupportHub.IntegrationTests/ real MongoDB (Testcontainers)
+    SupportHub.ApiTests/        HTTP pipeline (WebApplicationFactory), no database
+  frontend/                     vitest UI tests, same folders as src/frontend/src; helpers/ (setup, fakeApi)
+specs/                          product context, capability specs, decisions (ADRs), templates
+test-cases/                     TestRail-style cases + suites (smoke, regression, evals)
+samples/perfume-shop/           demo knowledge base, test conversations, simulate.ps1
+docker/grafana/                 Grafana data sources, dashboards (JSON) and alert rules, loaded at startup
+docker/elasticsearch/operator/  settings.json: Elasticsearch file-based settings (log retention policy + logs template)
+docker/tempo/                   tempo.yaml: trace store settings (OTLP receiver, local storage, retention)
+global.json                     pinned .NET SDK (10.0.400, patches only) + Microsoft.Testing.Platform
+.github/workflows/              CI: ci.yml (every push), pr.yml (PRs to master)
+docker-compose.yml              full local stack: MongoDB, API (+ built UI), Elasticsearch, Tempo, Grafana
+.env.example                    settings for the Docker stack (copy to .env, never commit it)
+```
 
 ## Life of a customer message
 
@@ -83,6 +117,31 @@ flowchart LR
 Step 2 is one MongoDB transaction: it upserts the contact and conversation, stores the raw event and the message, sets `draftDueAt` to now + `Inbox:DraftDebounce` (5 s), and queues one `describe_image` job per photo. A burst of messages keeps pushing `draftDueAt` back, so it gets one draft.
 
 One trace follows the message from step 1 to step 3 and from step 5 to step 6, so Grafana shows the whole path for a conversation.
+
+### How a message flows, in detail
+
+1. **Inbound.** A Telegram update (or simulator call) is mapped to an `InboundMessage`. `InboxIngestService`
+   stores contact, conversation, raw payload and message in **one transaction**; duplicates (same channel +
+   external id) are ignored. The conversation becomes `WaitingOperator` and gets `draftDueAt = now + 5 s`.
+2. **Debounce.** More messages within 5 s push `draftDueAt` forward, so a burst produces one draft.
+3. **Draft.** `DraftWorker` claims due conversations (1-minute lock, renewed every 20 s). `DraftService`:
+   - takes the last 20 messages and masks personal data (`PiiMasker`);
+   - rewrites them into one search query (`Anthropic:FastModel`);
+   - retrieves the top 5 knowledge chunks (hybrid search, see [rag-and-reranking.md](rag-and-reranking.md));
+   - calls Claude (`Anthropic:Model`) with a structured-output JSON schema → answer, cited source ids, confidence,
+     `needs_human`, reason, language;
+   - stores the draft (older pending drafts become `Obsolete`).
+4. **Review.** The operator approves (as-is or edited), rejects, or regenerates. Approving or a manual reply creates
+   an outbound message + a `send_reply` job in one transaction.
+5. **Delivery.** `JobWorker` runs `send_reply` through the channel adapter (Telegram splits > 4096 characters),
+   retries with exponential backoff, and marks the message `Sent` or finally `Failed`.
+6. **Realtime.** A MongoDB change stream on conversations, messages and drafts pushes `inboxChanged` to UI clients.
+7. **Telemetry.** Every step logs with `ConversationId`. Steps 1–3 form one trace and steps 4–5 another: the trace
+   context is stored with the conversation and the job, so the background workers continue it
+   ([observability](observability-guide.md#setup-and-reference)).
+
+The AI's behaviour rules (grounding, escalation, tone, safety) are specified in
+[`specs/capabilities/assistant-rules`](../specs/capabilities/assistant-rules/spec.md) and implemented in `Ai/DraftPrompts.cs`.
 
 ### One draft, step by step
 
@@ -184,6 +243,7 @@ All slow or retryable work runs in background services inside the API process, c
 | `DraftWorker` | Claims a conversation whose draft is due and generates the draft | `findOneAndUpdate` claim; lock of 1 min renewed every 20 s; save checks lock ownership | Polls every 1 s |
 | `JobWorker` | Runs queued jobs: `send_reply`, `describe_image`, `knowledge_sync` | Claim lock of 1 min, then handler timeout + 30 s; expired locks are reclaimed | Polls every 1 s when idle |
 | `KnowledgeStartupSync` | Queues an incremental knowledge sync | Named lock in `locks` (5 min) | At startup |
+| `knowledge-sync-cron` (container) | Lists `GET /api/tenants`, then calls `POST /api/t/{id}/knowledge/sync` for each | One call and one job per tenant | `KNOWLEDGE_SYNC_CRON` (03:00 daily) |
 | `MongoIndexInitializer` | Creates indexes, TTLs and search indexes | Idempotent | At startup |
 | `InboxChangeNotifier` | Pushes inbox changes to the UI over SignalR | MongoDB change stream with resume token | Continuous |
 | Telegram / Viber webhook registrars | Register the webhook URL with Telegram and Viber | Viber retries with backoff (5 s to 5 min) | At startup |
@@ -240,26 +300,35 @@ Meta webhooks answer the GET verification handshake with the verify token. Dupli
 
 The OpenAPI document is generated by the build into `specs/capabilities/api/openapi.json`, and the UI's typed client (`src/frontend/src/api/schema.ts`) is generated from it. The UI gets live updates from the tenant's SignalR hub `/hubs/t/{tenantId}/inbox`: `InboxChangeNotifier` reads a MongoDB change stream per tenant on conversations, messages and drafts and tells that tenant's clients what changed, so no backplane is needed with several instances.
 
+- REST endpoints: [`specs/capabilities/api/spec.md`](../specs/capabilities/api/spec.md).
+- Machine-readable contract: [`specs/capabilities/api/openapi.json`](../specs/capabilities/api/openapi.json),
+  **regenerated on every build** — a diff in it is an API change. Served at runtime on `/openapi/v1.json`.
+- Sign-in: every API call except the sign-in endpoints needs `Authorization: Bearer <access token>`
+  ([auth.md](auth.md)). Anonymous: `/health`, `/webhooks/**`, the sign-in endpoints and the UI's static files; 401
+  without a valid token, 403 for a role or tenant the user doesn't have.
+- SignalR event: `inboxChanged { entity, id, conversationId }`.
+- Errors are RFC 7807 problem details; ids must be 24-hex ObjectIds (otherwise 404).
+
 ## Data model
 
 Everything lives in one MongoDB database; no other database is used.
 
-| Collection | Holds | Kept |
-| --- | --- | --- |
-| `contacts` | One customer per channel identity: name, channel id | Forever |
-| `conversations` | One thread per contact: status, last message preview, unread count, reply window, draft due time, draft lock, last draft error, trace context | Forever |
-| `messages` | Inbound and outbound messages, attachments with image description status, delivery status (pending, sent, failed) | Forever |
-| `raw_events` | Original webhook payloads, for debugging and replays | 90 days |
-| `drafts` | AI drafts: text, confidence, needs human, reason, citations, tokens, status | Forever |
-| `jobs` | The job queue: type, payload, status, attempts, next run, lock, trace context | 7 days after done; dead jobs kept |
-| `attachment_images` | Prepared customer photos for operators | 7 days |
-| `knowledge_documents` | Uploaded Markdown files | Until deleted |
-| `knowledge_chunks` | Knowledge chunks with embeddings; vector and full-text search indexes | Replaced at each sync |
-| `embedding_cache` | Embeddings of search queries | 30 days |
-| `sync_state` | Last knowledge sync per source | Forever |
-| `locks` | Named locks, such as the startup sync | Until they expire (checked on acquire) |
+| Collection | Holds | Notable indexes | Kept |
+| --- | --- | --- | --- |
+| `contacts` | One customer per channel identity: name, channel id | unique `identities.channel + externalId` | Forever |
+| `conversations` | One thread per contact: status, last message preview, unread count, reply window, draft due time, draft lock, last draft error, trace context (`draftTraceParent`) | unique `channel + externalChatId`; `status + lastMessageAt` | Forever |
+| `messages` | Inbound and outbound messages, attachments with image description status, delivery status (pending, sent, failed) | unique `channel + externalId` (dedupe) | Forever |
+| `raw_events` | Original webhook payloads, for debugging and replays | TTL | 90 days |
+| `drafts` | AI drafts: text, confidence, needs human, reason, citations, tokens, status | | Forever |
+| `jobs` | The job queue: type, payload, status, attempts, next run, lock, trace context (`traceParent` links every attempt to the request that queued it) | TTL on completed | 7 days after done; dead jobs kept |
+| `attachment_images` | Prepared customer photos for operators | | 7 days |
+| `knowledge_documents` | Uploaded Markdown files (the `uploads` source) | unique `fileName` | Until deleted |
+| `knowledge_chunks` | Knowledge chunks with embeddings | search indexes `knowledge_vector`, `knowledge_text` | Replaced at each sync |
+| `embedding_cache` | Embeddings of search queries | TTL | 30 days |
+| `sync_state` | Last knowledge sync per source | | Forever |
+| `locks` | Named locks, such as the startup sync | | Until they expire (checked on acquire) |
 
-Indexes, TTLs and search indexes are created at startup by `MongoIndexInitializer`. Transactions need a replica set and search needs `mongot`, which the Atlas Local container provides. There is no migration mechanism: schema changes must stay compatible with existing documents or come with a one-off script.
+Indexes, TTLs and search indexes are created idempotently at startup by `MongoIndexInitializer`. Enums are stored as strings, fields in camelCase. Transactions need a replica set and search needs `mongot`, which the Atlas Local container provides. There is no migration mechanism: schema changes must stay compatible with existing documents or come with a one-off script.
 
 ## Infrastructure
 
@@ -296,5 +365,16 @@ One app serves several shops (`perfume`, `bags`; [ADR 0014](../specs/decisions/0
 - Reranking is off unless a Voyage key is set.
 - Personal data masking misses names, addresses and local phone numbers.
 - Confluence changes appear only after the next sync (nightly or *Sync now*); there is no webhook yet.
-- No metrics store; see [the Prometheus plan](prometheus-plan.md) for when to add one.
+- Prometheus holds MongoDB load metrics only (90 days, [ADR 0017](../specs/decisions/0017-prometheus-metrics-over-otlp.md)); request, AI and business metrics are still to come ([the Prometheus plan](prometheus-plan.md)).
 - The local setup depends on a Cloudflare quick tunnel whose URL changes on every restart, so webhooks must be re-pointed (`start-local.ps1` does it).
+- WhatsApp and Viber haven't been tried against live accounts yet (smoke case TC-CHN-028; Viber webhook registration
+  TC-CHN-041). Instagram (Unified-login token) passed live end to end on 2026-11-30: DMs arrive with the sender's
+  profile and approved replies are delivered (TC-CHN-036).
+  Media isn't downloaded, delivery/read receipts aren't shown, and templates support body parameters only.
+- Many requirements are marked `planned` in `test-cases/` (integration tests for drafts, jobs, sync).
+- Readiness checks MongoDB only (not Elasticsearch, Tempo or the AI providers). Prometheus holds MongoDB load metrics
+  for 90 days, but the *Performance* dashboard (Claude and Ollama timings) still comes from TraceQL metrics over the
+  last 5 days of traces. Moving it to Prometheus would need span metrics or app metrics for those calls. MongoDB
+  server-side metrics (from `serverStatus`: cache, locks, opcounters) are not collected; the metrics are what the API
+  sees as a client.
+- Model names in configuration should be checked against the Anthropic model list before production.

@@ -1,0 +1,13 @@
+# Metrics data source (NFR-011): Prometheus, fed by the API over OTLP (MongoDB load). 90 days of history.
+apiVersion: 1
+
+datasources:
+  - name: SupportHub metrics (Prometheus)
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+      prometheusType: Prometheus

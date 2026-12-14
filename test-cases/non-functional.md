@@ -59,3 +59,34 @@
 `docker compose logs mongo-backup`.
 **Expected:** A new dated archive appears in `.local/backups/mongodb`; every collection count matches; the second backup
 adds a file and keeps the first; the log shows the cron schedule.
+
+### TC-NFR-008 — MongoDB commands are traced without their text
+- **Refs:** NFR-009
+- **Level:** integration · **Type:** security · **Priority:** high
+- **Automation:** automated — `MongoTracingTests`, `MongoRootSpanFilterTests`
+
+**Steps:** Inside a SupportHub span, insert a document and find it by a value holding invented customer text; also run
+a command with no span around it.
+**Expected:** The insert and find appear as child spans with `db.operation.name` and `db.collection.name`; no span
+attribute contains the customer text; the command outside any span exports nothing.
+
+### TC-NFR-009 — Liveness and readiness
+- **Refs:** NFR-010
+- **Level:** api · **Type:** functional · **Priority:** high
+- **Automation:** automated — `HealthTests`, `MongoHealthCheckTests`
+
+**Steps:** Without a token, call `/health` and `/health/ready` with MongoDB unreachable; run the MongoDB check against
+a running MongoDB.
+**Expected:** `/health` 200; `/health/ready` 503 with `mongodb: Unhealthy` and no error text; the check is `Healthy`
+against a running MongoDB.
+
+### TC-NFR-010 — MongoDB load metrics reach Prometheus and Grafana
+- **Refs:** NFR-011
+- **Level:** unit + manual · **Type:** functional · **Priority:** medium
+- **Automation:** automated — `MongoMetricsTests` (measurements and tags); the dashboard is manual
+
+**Steps:** `docker compose up -d --build`; open a few conversations in the admin UI or run the simulator; open
+Grafana → *SupportHub* → *MongoDB load*; in Prometheus (http://localhost:9090) query
+`sum by (db_operation_name) (rate(db_client_operation_duration_seconds_count[5m]))`.
+**Expected:** The query returns series; the dashboard shows commands per second, p95 latency, errors and connections
+in use; `docker compose ps` shows the API `healthy`.

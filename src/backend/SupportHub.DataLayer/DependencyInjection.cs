@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
+using SupportHub.Common.Observability;
 using SupportHub.DataLayer.Mongo;
 using SupportHub.DataLayer.Repositories;
 using SupportHub.DataLayer.Tenancy;
@@ -22,7 +23,11 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(MongoOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
-        services.AddSingleton<IMongoClient>(sp => new MongoClient(sp.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString));
+        services.AddSingleton<MongoMetrics>();
+        services.AddSingleton<IMongoClient>(sp => MongoClientFactory.Create(
+            sp.GetRequiredService<IOptions<MongoOptions>>().Value.ConnectionString, sp.GetRequiredService<MongoMetrics>()));
+        services.AddHealthChecks()
+            .AddCheck<MongoHealthCheck>(MongoHealthCheck.Name, tags: [HealthCheckTags.Ready], timeout: MongoHealthCheck.Timeout);
         services.AddSingleton<MongoContext>();
         services.AddSingleton<IUnitOfWork, MongoUnitOfWork>();
         services.AddSingleton<MongoIndexInitializer>();

@@ -13,6 +13,9 @@ Serilog:
 Tracing:
   OtlpEndpoint: http://localhost:4317
 
+Metrics:
+  OtlpEndpoint: http://localhost:9090/api/v1/otlp/v1/metrics
+
 Mongo:
   ConnectionString: "mongodb://admin:supporthub-dev@localhost:27017/?directConnection=true&authSource=admin"
 

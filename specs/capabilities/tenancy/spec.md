@@ -44,7 +44,7 @@ The tenant catalog (display name, description, icon) and the tenant list API are
 
 ### Resolution
 
-- **TEN-020** Every endpoint except `/health`, `GET /api/tenants`, `GET /api/tenants/{id}/icon`, `/openapi/*` and the UI's static files shall be tenant-scoped, with the tenant id in the path: `/api/t/{tenantId}/…`, `/hubs/t/{tenantId}/inbox`, `/webhooks/{tenantId}/{telegram|viber}`. The shared Meta webhooks `/webhooks/meta/{instagram|whatsapp}` are not tenant-scoped; they route each entry to its tenant (CHN-029).
+- **TEN-020** Every endpoint except `/health`, `/health/ready`, `GET /api/tenants`, `GET /api/tenants/{id}/icon`, `/openapi/*` and the UI's static files shall be tenant-scoped, with the tenant id in the path: `/api/t/{tenantId}/…`, `/hubs/t/{tenantId}/inbox`, `/webhooks/{tenantId}/{telegram|viber}`. The shared Meta webhooks `/webhooks/meta/{instagram|whatsapp}` are not tenant-scoped; they route each entry to its tenant (CHN-029).
 - **TEN-021** If `{tenantId}` is not a configured tenant id (exact, case-sensitive match), the system shall answer 404 with problem details before running the endpoint or reading the body.
 - **TEN-022** The tenant shall be taken only from the path (or, for the shared Meta webhooks, from the routed recipient id); no header, query string, cookie or default tenant shall select it, and work that runs without a resolved tenant shall fail instead of using any tenant's data.
 

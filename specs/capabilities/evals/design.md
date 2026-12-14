@@ -329,7 +329,7 @@ they document, so a PR diff shows the before and after runs.
 
 ## Cost controls
 
-- Small N (3 by default, 1 for prompt iteration with `--cases`), `--max-cost-usd` per run (default 5 USD).
+- Small N (3 by default, 1 for prompt iteration with `--cases`), `--max-cost-usd` per run (default 1 USD).
 - Prompt caching: the production client already marks the system blocks `cache_control: ephemeral`; the warm-up order
   in *Running* lets the other runs read the cache. Caching only applies above the model's minimum cacheable prompt
   length - `cacheRead` in the summary shows whether it does.

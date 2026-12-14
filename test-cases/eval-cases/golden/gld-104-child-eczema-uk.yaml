@@ -3,6 +3,10 @@
 #   now forbids Russian word forms (ы, э, ё, ъ) in Ukrainian replies (AST-020). After the fix: 3/3 clean Ukrainian.
 # - Rubric: `matches_golden` failed 3/3 because the drafts left out "a colleague will help" and the "if the doctor
 #   agrees" wording; a human labelled those drafts pass. The rubric now asks for the key facts only (EVL-066).
+# Review notes (2026-12-14):
+# - CI run 2026-12-14 10:29 (commit 8e8891e, prompts unchanged): answer_language failed 1/3 again - the closing
+#   sentence had "ароматы". The language rule now names the usual slips ("аромати", not "ароматы") and asks the model
+#   to check every sentence, the last one included (AST-020).
 schema: 1
 id: gld-104-child-eczema-uk
 stage: draft

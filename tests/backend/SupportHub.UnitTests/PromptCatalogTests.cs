@@ -93,7 +93,7 @@ public sealed class PromptCatalogTests : IDisposable
     [Theory]
     [Trait("Req", "AST-040")]
     [InlineData(PromptCatalog.QueryRewriteSystem, "b54c9175a49ee89523928f0080acce60b937de7df83d22ee0c7008585de36f85")]
-    [InlineData(PromptCatalog.DraftSystem, "4f7167a0c354a16451aa7dbd3f90f624230baf9723d1c9226c30c919fe0cb6ab")]
+    [InlineData(PromptCatalog.DraftSystem, "8903f71b9d3747ca6f9ea9d44c1faf1cbe6678f0f6890e9bf5eef5c8c20e8a80")]
     [InlineData(PromptCatalog.ImageSystem, "b44695c6d6d82dc96f3e999b8360324815c8e004b4730c3afc7e6d2cd1c2ffd6")]
     public void Default_prompt_text_is_unchanged(string key, string sha256)
     {

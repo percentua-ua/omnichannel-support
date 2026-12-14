@@ -31,7 +31,10 @@ validated and size-limited; SSRF on media downloads; injection into Mongo filter
 
 **3. Spec & contract drift** - behaviour differs from the spec or an approved ADR; requirement added without
 test/test-case/traceability update; `openapi.json` changed without `api/spec.md`; DTO changed without
-regenerating `src/frontend/src/api/schema.ts`; entity returned from the API instead of a DTO.
+regenerating `src/frontend/src/api/schema.ts`; entity returned from the API instead of a DTO; a major change
+(feature, endpoint, config key, job, collection, dashboard, CI, how to run) that leaves `README.md` / `docs/` untrue
+or silent (page map in `.claude/skills/update-docs/SKILL.md`); when docs changed, run
+`python .claude/skills/update-docs/check_docs.py` and report broken links or diagrams.
 
 **4. Architecture** - dependency direction `Api → Integrations → Core → DataLayer → Common`; only DataLayer
 touches `MongoDB.Driver`; Core never uses `MongoContext`; no new infrastructure besides MongoDB (NFR-001);

@@ -38,13 +38,46 @@ Before any customer writes, the knowledge base is cut into chunks, each chunk ge
 | Embeddings | Each chunk is embedded by the configured provider: **Ollama `bge-m3`** locally (what runs now, free) or **Voyage `voyage-3.5`** (paid API). Both give 1,024 numbers per chunk. | `Embeddings:Provider`, `Ollama:*`, `Voyage:*` |
 | Storage | MongoDB collection `knowledge_chunks`: text, title, heading path, link, embedding, source version, embedding model. Two search indexes: `knowledge_vector` (cosine similarity over the embedding) and `knowledge_text` (full-text over title and text). | `MongoIndexInitializer`, `SearchIndexes` |
 
-**Sync.** The sources (Markdown folder, Confluence, uploaded files) are re-read at startup, after every upload or delete of a file, on demand, and daily by the `knowledge-sync-cron` container (03:00 in `KNOWLEDGE_SYNC_TZ`, UTC by default), by one API instance at a time. Only documents whose version changed, or that were embedded with a different model, are re-chunked and re-embedded; documents that disappeared are deleted. Each run logs `Knowledge sync markdown: 9 documents, 0 re-indexed (0 chunks), 0 deleted`, which feeds the *Knowledge sync* dashboard. The *Knowledge* page in the admin UI has *Sync now* and *Full re-index*.
+**Sources** implement `IKnowledgeSource` (list documents with versions, load heading-scoped sections):
+
+- **Markdown folder** — every `*.md` under `MarkdownKnowledge:Path`; first `# H1` is the title; version is a content
+  hash. Best kept in git so changes are reviewed ([ADR 0005](../specs/decisions/0005-markdown-knowledge-source.md)).
+- **Confluence Cloud** — pages of `Confluence:SpaceKeys` via REST API v2; storage XHTML converted to sections.
+- **Uploads** — `.md` files uploaded on the Knowledge page or with `POST /api/t/{tenantId}/knowledge/documents`, stored in
+  `knowledge_documents`; always enabled. A file with an existing name replaces it; delete removes it from search
+  ([ADR 0013](../specs/decisions/0013-uploaded-knowledge-and-daily-sync.md)). From a terminal:
+
+  ```powershell
+  curl.exe -H "Authorization: Bearer <token>" -F "files=@shipping.md" -F "files=@returns.md" http://localhost:5080/api/t/perfume/knowledge/documents
+  ```
+
+  Up to 1 MB per file, UTF-8. Needs TenantAdmin: `<token>` is a signed-in admin's access token (the service token
+  may only list tenants and queue a sync; see [Sign-in and roles](auth.md)).
+
+**Sync.** The sources (Markdown folder, Confluence, uploaded files) are re-read at startup, after every upload or delete of a file, on demand, and daily by the `knowledge-sync-cron` container (03:00 in `KNOWLEDGE_SYNC_TZ`, UTC by default), by one API instance at a time, with at most one sync queued. Only documents whose version changed, or that were embedded with a different model, are re-chunked and re-embedded and upserted with deterministic ids; documents that disappeared are deleted. State per source is in `sync_state`. Each run logs `Knowledge sync markdown: 9 documents, 0 re-indexed (0 chunks), 0 deleted`, which feeds the *Knowledge sync* dashboard. The *Knowledge* page in the admin UI has *Sync now* and *Full re-index*.
 
 Changing the embedding model or its dimensions needs a full re-index and a rebuilt vector index, because old and new embeddings can't be compared.
 
 ## Retrieval: finding the right chunks for a question
 
 For every draft the app turns the conversation into one search query, runs two different searches in parallel, and merges them into the 5 chunks Claude will read.
+
+```mermaid
+flowchart LR
+  Q["Question"] --> EMB["Embedding<br/>(cached 30 days)"]
+  EMB --> VS["$vectorSearch knowledge_vector<br/>cosine, 200 candidates → 20"]
+  EMB --> TS["$search knowledge_text<br/>title + text → 20"]
+  VS --> RRF["Reciprocal rank fusion<br/>(k = 60)"]
+  TS --> RRF
+  RRF --> RR["Voyage rerank*"]
+  RR --> CUT["Drop below 0.3"]
+  CUT --> TOP["Top 5 to Claude"]
+```
+
+\* only with `Voyage:ApiKey`; otherwise the fusion order is used.
+
+Vector search needs MongoDB 8.3+ Community with `mongot` (free) or Atlas; the dev image bundles both. Details:
+[`specs/capabilities/knowledge/design.md`](../specs/capabilities/knowledge/design.md).
 
 1. **Query rewrite.** The last 20 messages (personal data masked) go to Claude Haiku, which returns a short search query in the customer's language, e.g. *"delivery time Kharkiv Nova Poshta"*. A chat is full of greetings and follow-ups ("and to Lviv?"); the rewrite turns it into something searchable.
 2. **Query embedding.** The query is embedded with the same model as the chunks (Ollama `bge-m3`). The result is cached in `embedding_cache` for 30 days, so a repeated question skips this call.

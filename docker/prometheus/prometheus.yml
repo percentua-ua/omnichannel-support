@@ -1,0 +1,15 @@
+# Long-term metrics store (NFR-011). Nothing is scraped: the API pushes its metrics over OTLP (HTTP/protobuf) to
+# /api/v1/otlp/v1/metrics (enabled by --web.enable-otlp-receiver in docker-compose.yml). Retention: 90 days (compose flag).
+global:
+  evaluation_interval: 1m
+
+otlp:
+  # Resource attributes kept as labels on every series (service.name is also the job label).
+  promote_resource_attributes:
+    - service.name
+    - deployment.environment.name
+
+storage:
+  tsdb:
+    # The API batches every 15 s; late batches after a restart are still accepted.
+    out_of_order_time_window: 10m

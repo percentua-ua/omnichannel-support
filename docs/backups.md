@@ -57,4 +57,4 @@ Get-ChildItem .local/backups/mongodb                       # archives
 - The archives are on the same disk as the database. Copy them somewhere else if you need them to survive the machine.
 - A run missed while Docker is stopped is not made up later; back up by hand if needed.
 - The tools come from Alpine's `mongodb-tools` package (100.9), checked against the stack's mongod 9.0.
-- This covers the local / dev Compose stack. For production, see [Deployment](../README.md#deployment).
+- This covers the local / dev Compose stack. For production, see [Deployment](deployment.md#deployment).

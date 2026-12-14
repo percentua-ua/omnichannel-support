@@ -225,7 +225,7 @@ before they are approved.
 - Exit codes: 0 pass, 1 quality failure (critical case or regression), 2 could not complete.
 - Settings: `tests/evals/SupportHub.Evals/appsettings.yaml` (committed, no secrets; loaded with `UseYamlAppSettings`) - `Anthropic:Model`, `Anthropic:FastModel`,
   `Anthropic:FastModelEffort`, `Anthropic:MaxTokens`, `Anthropic:Prices`, `Evals:Runs` (3), `Evals:Parallelism` (4),
-  `Evals:Tolerance` (0.34), `Evals:MaxCostUsd` (5.00), `Evals:KeyTenant` (`perfume`), `Evals:JudgeModel` (`claude-haiku-5-5`),
+  `Evals:Tolerance` (0.34), `Evals:MaxCostUsd` (1.00), `Evals:KeyTenant` (`perfume`), `Evals:JudgeModel` (`claude-haiku-5-5`),
   `Evals:JudgeMaxTokens` (8000), `Evals:SampleForReview` (10), `Evals:Calibration:MinLabels` (30),
   `Evals:Calibration:MinAgreement` (0.9), `Evals:Calibration:MaxFalsePass` (0.05). Secret: the existing key, reused
   (EVL-003): `Anthropic__ApiKey` from the environment, or `Tenants:<id>:Anthropic:ApiKey` from the API's user secrets
@@ -279,7 +279,7 @@ Decided by the user on 2026-12-09; the requirements above use these values.
    most 0.05.
 5. **Where and when to run**: on demand in phase 1 (before merging a prompt or model change, and before a release, next
    to the golden suite); nightly once a CI runner with a secret store exists.
-6. **Budget and key**: `--max-cost-usd` 5 USD per run. No separate eval key: the runner reuses the key the API already
+6. **Budget and key**: `--max-cost-usd` 1 USD per run. No separate eval key: the runner reuses the key the API already
    uses (EVL-003), so `--max-cost-usd` is the only spend guard and eval calls show up in the same Anthropic usage
    (operation names `eval_*` in the log tell them apart). Message Batches (half price, asynchronous) not before nightly
    runs exist.

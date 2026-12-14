@@ -1131,6 +1131,35 @@
         }
       }
     },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/t/{tenantId}/system/status": {
       "get": {
         "tags": [
@@ -1763,6 +1792,22 @@
           }
         }
       },
+      "HealthCheckEntryDto": {
+        "required": [
+          "name",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "description": "One readiness check: its name and `Healthy`, `Degraded` or `Unhealthy`; never error details."
+      },
       "HealthDto": {
         "required": [
           "status"
@@ -2181,6 +2226,25 @@
             ]
           }
         }
+      },
+      "ReadinessDto": {
+        "required": [
+          "status",
+          "checks"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HealthCheckEntryDto"
+            }
+          }
+        },
+        "description": "The answer of `GET /health/ready` (NFR-010)."
       },
       "RejectDraftRequest": {
         "required": [

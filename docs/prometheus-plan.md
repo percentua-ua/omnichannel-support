@@ -2,6 +2,10 @@
 
 Nov 30, 2026
 
+> **Status (Dec 2026):** steps 1, 2 (MongoDB metrics only; ASP.NET Core, HttpClient and runtime metrics not yet)
+> and 4 (data source and a *MongoDB load* dashboard, no alert rules yet) are done. See
+> [ADR 0017](../specs/decisions/0017-prometheus-metrics-over-otlp.md) and the README's Observability section.
+
 ## What Prometheus would add
 
 SupportHub does not need Prometheus today; this is the plan for when it does. Prometheus stores **metrics**: numbers sampled every few seconds (requests per second, queue depth, memory, tokens used), kept cheaply for weeks and queried with PromQL.
