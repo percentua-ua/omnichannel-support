@@ -101,7 +101,7 @@ jobs:
     env:
       Anthropic__ApiKey: ${{ secrets.ANTHROPIC_API_KEY }}
       RUNS: ${{ inputs.runs || '3' }}
-      MAX_COST_USD: "5"
+      MAX_COST_USD: "1"
     steps:
       - uses: actions/checkout@v4
 

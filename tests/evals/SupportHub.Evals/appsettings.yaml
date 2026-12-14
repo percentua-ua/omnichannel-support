@@ -21,7 +21,7 @@ Evals:
   Runs: 3
   Parallelism: 4
   Tolerance: 0.34
-  MaxCostUsd: 5.00
+  MaxCostUsd: 1.00
   # Tenant whose Tenants:<id>:Anthropic:ApiKey (API user secrets) is used when Anthropic__ApiKey isn't set; the first
   # tenant in src/backend/SupportHub.Api/appsettings.yaml. --key-tenant overrides it.
   KeyTenant: perfume

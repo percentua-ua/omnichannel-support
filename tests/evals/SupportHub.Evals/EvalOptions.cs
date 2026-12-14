@@ -13,7 +13,7 @@ internal sealed class EvalSettings
     public int Runs { get; set; } = 3;
     public int Parallelism { get; set; } = 4;
     public double Tolerance { get; set; } = 0.34;
-    public double MaxCostUsd { get; set; } = 5.00;
+    public double MaxCostUsd { get; set; } = 1.00;
 
     // EVL-003: whose key in the API's user secrets to use when Anthropic:ApiKey isn't set; --key-tenant overrides it.
     public string? KeyTenant { get; set; }

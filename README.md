@@ -928,7 +928,7 @@ dotnet run --project tests/evals/SupportHub.Evals -- --runs 3 --judge --update-b
 ```
 
 The Anthropic key comes from `Anthropic__ApiKey` or the API's user secrets; the run stops at `Evals:MaxCostUsd`
-(5 USD). Exit code: 0 ok, 1 a critical case below 1.00 or a regression against the baseline, 2 not completed.
+(1 USD). Exit code: 0 ok, 1 a critical case below 1.00 or a regression against the baseline, 2 not completed.
 
 Each run writes `tests/evals/results/<yyyyMMdd-HHmmss>/` (gitignored):
 
@@ -984,7 +984,7 @@ Two workflows in [`.github/workflows/`](.github/workflows):
   (`SupportHub.Core/Ai/`, `samples/*/prompts.yaml`, the API's `appsettings.yaml`, `tests/evals/` runner, baseline or
   calibration, `test-cases/eval-cases/`), when the PR has the **`run-evals`** label, or when started by hand
   (Actions → PR checks → Run workflow, with the number of runs). It prints the `--dry-run` cost estimate to the job
-  summary, then runs `--judge --max-cost-usd 5` against `tests/evals/baseline.json`: exit 1 (quality below baseline)
+  summary, then runs `--judge --max-cost-usd 1` against `tests/evals/baseline.json`: exit 1 (quality below baseline)
   or 2 (run not completed) fails the check. `summary.md` goes into the job summary; the whole results folder is the
   `eval-results` artifact (30 days) - download it to label verdicts in `judge-labeler.html`. CI never updates the
   baseline or archives a run; do that locally (see [LLM evaluations](#llm-evaluations-and-the-llm-judge)).
