@@ -1,18 +1,39 @@
 # OmniChannelSupport
 
-OmniChannelSupport is a multi-tenant customer-support inbox with AI-drafted replies. It's primarily for online shops that
+A multi-tenant customer-support inbox with AI-drafted replies, primarily for online shops that
 handle customer questions on several messengers and want to spend less time on routine answers. Each shop (tenant) has
 its own channels, knowledge base and database. The AI drafts the reply, and a person sends it.
 
-[![Watch the demo](docs/media/omnichannelsupport-demo.png)](docs/media/omnichannelsupport-demo.mp4)
+## Contents
 
-*The demo shows how customers can get answers to their Instagram questions using knowledge stored in Confluence. It also covers adding new Markdown files that become available to the AI immediately, answering questions about photos, managing customer sessions, and monitoring everything through Grafana dashboards, logs, and traces.*
+- [Demos](#demos)
+- [Features](#features)
+- [Architecture](#architecture)
+- [How a message flows](#how-a-message-flows)
+- [Quick start](#quick-start)
+- [Documentation](#documentation)
+- [Known gaps](#known-gaps)
 
-<a href="docs/media/evals-demo.mp4"><img src="docs/media/evals-demo.png" alt="Watch the evals demo" width="360"></a>
+## Demos
 
-*The evals demo shows how AI reply quality is tested: golden cases, code checks, an LLM judge calibrated against human
-labels, and the GitHub Actions check that runs them on every pull request with a 1 USD cost cap. More in
-[Development](docs/development.md#llm-evaluations-and-the-llm-judge).*
+<table>
+  <tr>
+    <th width="50%">The app</th>
+    <th width="50%">How AI replies are tested</th>
+  </tr>
+  <tr>
+    <td><a href="docs/media/omnichannelsupport-demo.mp4"><img src="docs/media/omnichannelsupport-demo.png" alt="Watch the app demo"></a></td>
+    <td><a href="docs/media/evals-demo.mp4"><img src="docs/media/evals-demo.png" alt="Watch the evals demo"></a></td>
+  </tr>
+  <tr>
+    <td valign="top">An Instagram question answered from Confluence, a new Markdown file used at once, a photo question,
+    sign-in sessions, and Grafana dashboards, logs and traces. 3.5 min.</td>
+    <td valign="top">Golden cases, code checks, an LLM judge calibrated against human labels, and the GitHub Actions
+    check on every pull request (1 USD cost cap). 3 min. <a href="docs/development.md#llm-evaluations-and-the-llm-judge">More</a></td>
+  </tr>
+</table>
+
+## Features
 
 - **One inbox for every channel.** Messages from Instagram, WhatsApp, Telegram and Viber arrive in a single
   real-time inbox for each business (tenant).

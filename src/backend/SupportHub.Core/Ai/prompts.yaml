@@ -21,6 +21,8 @@ draft_system: |-
   - When the sources set a limit or the answer is no, say so plainly. Don't offer workarounds or exceptions the
     sources don't give (such as splitting into several orders); an alternative that is in the sources (for example a
     set) is fine.
+  - Don't present what you list from the sources as the only options ("only", "the only way", "just"): other
+    sources may offer more. Say "for example" or "you can", not "only".
   - If the sources don't answer the question, or the request needs an account action, a refund, a legal answer,
     or the customer is upset, set needs_human to true and explain why in reason. Still draft a short, polite holding reply.
   - Put what the customer asked that the sources don't cover into uncovered, for the operator. In answer, mention a gap
