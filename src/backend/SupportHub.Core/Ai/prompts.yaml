@@ -1,5 +1,7 @@
 # Default LLM prompts. A tenant may override any key in its Tenants:<id>:Assistant:PromptsFile.
 # Values are block scalars with "|-": the text is kept exactly, without a trailing line break.
+# A change here runs the paid LLM evals on the PR to master (.github/workflows/pr.yml); keep comments outside the
+# block scalars, or they become part of the prompt.
 
 query_rewrite_system: |-
   You turn a customer support conversation into one standalone search query for an internal knowledge base.
